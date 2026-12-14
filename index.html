@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ede6cf">
+  <title>纸上汴京 · 溪桥柳岸</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <canvas id="world" tabindex="0" aria-label="溪桥柳岸。方向键或点按地面漫游，Tab 俯览，在驴队、店棚、场院、老柳、农舍或两路行人旁停下按 E 读画。" aria-keyshortcuts="Tab E V"></canvas>
+  <aside id="scene-note" hidden aria-live="polite" aria-label="读画，按 E 或 Esc 返回">
+    <section id="caravan-text" hidden>
+    <h2>驴背上有什么？</h2>
+    <p>顺着树干两边找一找，能数出几头驴？再看看队伍两头的人。</p>
+    <p>郑学富读这段画时，数出五头驴，前后各有一人照应。驴背上捆着包裹，里面装了什么，画里看不清。</p>
+    <small>据郑学富《〈清明上河图〉中有哪些交通工具》</small>
+    </section>
+    <section id="inn-text" hidden>
+      <h2>棚下的凳子，留给谁坐？</h2>
+      <p>过了小桥，路旁的屋檐下又伸出一层凉棚。靠路的长凳空着，再绕到屋旁看看。</p>
+      <p>杨新读到这里，认为这是供赶路人歇脚的小店，屋后忙碌的是店主人。那队驴会不会停下来，画中没有交代。</p>
+      <small>据杨新《近看〈清明上河图〉》</small>
+    </section>
+    <section id="yard-text" hidden>
+      <h2>屋门朝着哪里开？</h2>
+      <p>从歇脚店顺着短篱往左走。树干间露出几层低低的茅檐，屋前却空出了一大片地方。</p>
+      <p>杨新把这块空地认作谷场。几间茅舍的门朝着它开，石碾闲放着。再往高处看，老树的枝杈间还藏着鸟窝。</p>
+      <small>据杨新《近看〈清明上河图〉》</small>
+    </section>
+    <section id="grove-text" hidden>
+      <h2>柳树哪里最年轻？</h2>
+      <p>从弯曲的树根往上看。粗干上尽是疙瘩，到了顶上，却分出一大片细细的新枝。</p>
+      <p>杨新留意到，有的老柳连树心都空了。再顺着枝条间的空隙看，远处还有一条路。</p>
+      <small>据杨新《近看〈清明上河图〉》</small>
+    </section>
+    <section id="farm-text" hidden>
+      <h2>井边的水往哪里去？</h2>
+      <p>屋前一头牛站着，一头牛卧着。走到田边，找找弯腰提桶的人，再看细埂把地分成了多少小块。</p>
+      <p>杨新把这些小块田地认作菜地，认为井水用来浇地。至于肩担里装的是什么，画上看不真切。</p>
+      <small>据杨新《近看〈清明上河图〉》</small>
+    </section>
+    <section id="near-text" hidden>
+      <h2>这一队驴背上坐着谁？</h2>
+      <p>开卷那几头驴背上捆着货物。这里的两头驴各驮着一个人，前后还有人步行，中间有人挑着担。</p>
+      <p>杨新认为，他们正沿着土墙出城。再往树后看，另一支队伍却朝不同的方向走。</p>
+      <small>据杨新《近看〈清明上河图〉》</small>
+    </section>
+    <section id="far-text" hidden>
+      <h2>轿顶为什么有枝条？</h2>
+      <p>沿弯路找那乘小轿。两根长杠架在肩上，轿顶有一圈枝条，轿后还有骑马的人。</p>
+      <p>杨新引《东京梦华录》说，清明时人们会用杨柳和杂花装饰轿顶。画家把这点线索藏在了远处。</p>
+      <small>据杨新《近看〈清明上河图〉》</small>
+    </section>
+  </aside>
+  <p id="status" role="status">正在展卷…</p>
+  <p id="inscription" hidden><span>清明上河图</span><small>郊外　溪桥驴队</small></p>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

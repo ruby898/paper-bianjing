@@ -1,0 +1,4 @@
+{
+  "paper": { "file": "paper/card_albedo.png", "repeat": 2, "flipY": true },
+  "paperNormal": { "file": "paper/card_normal.jpg", "repeat": 2, "flipY": true }
+}

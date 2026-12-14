@@ -1,0 +1,30 @@
+* {box-sizing:border-box}
+body {margin:0; overflow:hidden; background:#ede6cf; color:#382c21; font-family:"Songti SC","STSong",serif; user-select:none}
+canvas {display:block; width:100vw; height:100vh; height:100dvh; touch-action:none; outline:none; cursor:pointer}
+#status {position:absolute; inset:48% 0 auto; margin:0; text-align:center; pointer-events:none}
+#inscription {
+  position:fixed; margin:0; pointer-events:none;
+  right:calc(env(safe-area-inset-right) + clamp(14px,2vw,32px));
+  bottom:calc(env(safe-area-inset-bottom) + clamp(16px,3vh,30px));
+  writing-mode:vertical-rl; white-space:nowrap;
+  font:500 clamp(16px,2.5vh,20px)/1.25 "Kaiti SC","STKaiti","Songti SC",serif;
+  letter-spacing:.16em; color:#302e20;
+  text-shadow:0 0 2px #fffce8,0 0 4px #fffce8,0 0 8px #fffce8,0 0 14px #fffce8;
+}
+#inscription small {display:block; margin-block-start:.36em; font-size:.7em; letter-spacing:.13em}
+#inscription span span, #inscription small span {display:inline-block}
+#scene-note:not([hidden]) ~ #inscription {visibility:hidden}
+#scene-note {
+  position:fixed; right:clamp(12px,4vw,64px); bottom:clamp(12px,5vh,56px);
+  width:min(23rem,calc(100vw - 32px)); padding:1.25rem 1.55rem;
+  max-height:calc(100vh - 32px); max-height:calc(100dvh - clamp(12px,5vh,56px) - 12px);
+  overflow-y:auto; overscroll-behavior:contain;
+  background:#f3f1e4; box-shadow:0 4px 24px #31261435;
+  outline:1px solid #99896480; outline-offset:-6px; line-height:1.7;
+}
+#scene-note h2 {margin:0; font-size:1.26rem; font-weight:600; color:#773b2c}
+#scene-note p {margin:.48rem 0; text-align:justify}
+#scene-note small {display:block; font-size:.76rem; color:#665d49}
+@media(max-height:430px) {
+  #scene-note {font-size:.85rem; padding:1rem; line-height:1.45}
+}

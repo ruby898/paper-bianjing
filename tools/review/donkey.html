@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>驮驴纸件环视检查</title>
+<style>
+  body {margin:0; background:#e6e2d2}
+  canvas {display:block; width:100vw; height:100vh}
+</style>
+<canvas aria-label="驮驴八面检查，方向键旋转，空格切换步态"></canvas>
+<script type="module">
+  import * as T from 'three';
+  import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+  import {createMaterials} from '../../src/paper/render/materials.js';
+  import {traveller} from '../../src/scenes/01-countryside/traveller.js';
+  import {donkey} from '../../src/scenes/01-countryside/caravan.js';
+
+  // Render the shipping meshes and rig. This page has no capture or save path.
+  const canvas=document.querySelector('canvas');
+  const renderer=new T.WebGLRenderer({canvas,antialias:true});
+  const scene=new T.Scene();
+  scene.background=new T.Color('#e6e2d2');
+  const sun=new T.DirectionalLight(0xfff7df,1.65);
+  sun.position.set(-2,4,3);
+  scene.add(sun,new T.HemisphereLight(0xfffefa,0xffeddb,2.1));
+  const materials=createMaterials({quality:'med'});
+  const query=new URLSearchParams(location.search);
+  const scholar=query.has('scholar');
+  const [assets]=await Promise.all([
+    new GLTFLoader().loadAsync(scholar?'/scholar.glb':'/scenes/01-countryside/paper.glb?v=willow-light'),
+    materials.ready
+  ]);
+  const camera=new T.OrthographicCamera(-1,1,1,-1,.1,20);
+  const shop=!scholar && [
+    ['tree','old_willow','老柳',1.62,1.22,0],
+    ['chair','branch_litter','枝饰轿',.93,.6,0],
+    ['inn','wayside_inn','歇脚店',1.65,.615,.37],
+    ['yard','thatch_house','村舍',1.31,.525,0],
+    ['stone','stone_roller','石碾',.63,.245,0],
+  ].find(([id])=>query.has(id));
+  function walkingScholar(){
+    const root=new T.Group();
+    const player=traveller(assets,materials,root);
+    const {x,z}=player.position;
+    player.teleport(x,z,0,1);
+    const anchor=player.position.clone();
+    const pivot=new T.Group();
+    pivot.add(root);
+    root.position.copy(anchor).negate();
+    return {root:pivot,pose(dt){
+      player.update(dt,{x:0,z:1});
+      player.position.copy(anchor);
+    }};
+  }
+  const actor=scholar?walkingScholar():shop?{root:assets.scene.getObjectByName(shop[1]).clone(),pose(){}}:donkey(assets.scene,materials);
+  if(shop){
+    document.title=shop[2]+'纸件环视检查';
+    canvas.setAttribute('aria-label',shop[2]+'八面检查，方向键旋转和俯仰');
+    actor.root.traverse(o=>{if(o.isMesh)o.material=materials.paper({vary:false})});
+    actor.root.position.y=-shop[4];
+    actor.root.children.forEach(o=>o.position.z-=shop[5]);
+  }else if(scholar){
+    document.title='小书生纸件环视检查';
+    canvas.setAttribute('aria-label','小书生八面检查，方向键旋转，空格切换步态');
+    actor.root.position.y=-.30;
+  }else actor.root.position.y=-.39;
+  scene.add(actor.root);
+  let yaw=0, pitch=14, time=0, last=0, frame=0;
+  actor.pose(0,0,0);
+  function draw(){
+    if(!innerWidth || !innerHeight)return;
+    const cols=innerWidth>innerHeight?4:2,rows=8/cols;
+    const w=innerWidth/cols,h=innerHeight/rows;
+    const half=(scholar ? .385 : shop ? shop[3] : .61)/Math.min(w,h);
+    Object.assign(camera,{left:-w*half,right:w*half,top:h*half,bottom:-h*half});
+    camera.updateProjectionMatrix();
+    const a=pitch*Math.PI/180;
+    camera.position.set(0,4*Math.sin(a),4*Math.cos(a));
+    camera.lookAt(0,0,0);
+    renderer.setScissorTest(true);
+    for(let i=0;i<8;i++){
+      const x=i%cols*w,y=(rows-1-Math.floor(i/cols))*h;
+      renderer.setViewport(x,y,w,h);
+      renderer.setScissor(x,y,w,h);
+      actor.root.rotation.y=(yaw+i*45)*Math.PI/180;
+      renderer.render(scene,camera);
+    }
+  }
+  function resize(){
+    if(!innerWidth || !innerHeight)return;
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    renderer.setSize(innerWidth,innerHeight,false);
+    draw();
+  }
+  function step(now){
+    const dt=Math.min((now-last)/1000,.05);
+    time+=dt;
+    last=now;
+    if(scholar)actor.pose(dt);
+    else actor.pose(time*.46*Math.PI/.252,1,time);
+    draw();
+    frame=requestAnimationFrame(step);
+  }
+  addEventListener('keydown',e=>{
+    if(e.code==='ArrowLeft')yaw-=5;
+    if(e.code==='ArrowRight')yaw+=5;
+    if(e.code==='ArrowUp')pitch=Math.min(80,pitch+5);
+    if(e.code==='ArrowDown')pitch=Math.max(0,pitch-5);
+    if(!shop && e.code==='Space' && !e.repeat){
+      if(frame){cancelAnimationFrame(frame);frame=0}
+      else {last=performance.now();frame=requestAnimationFrame(step)}
+    }
+    draw();
+  });
+  addEventListener('resize',resize);
+  resize();
+</script>
+</html>

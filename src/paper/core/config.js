@@ -1,0 +1,25 @@
+// Papertrails 5a284f7 modules used by this hand-placed scroll.
+import * as shared from './config/shared.js';
+import { palette, lights, QUALITY, post, dof } from './config/render.js';
+import { spring } from './config/fold.js';
+import { player, camera } from './config/player.js';
+import { world, book } from './config/world.js';
+import { audio } from './config/audio.js';
+
+export const TILE_SIZE = shared.TILE_SIZE;
+export const CONFIG = {
+  ...shared, palette, spring, player, world, book, audio, QUALITY,
+  camera:{...camera,distance:13.4,pitchDeg:45,screenUp:.48,screenRight:-.79},
+  // White stock in spring daylight. Keep the upstream fibre, shadow and grading passes.
+  lights:{
+    ...lights,background:'#cbd1bb',
+    key:{...lights.key,color:'#fff1db'},
+    fill:{...lights.fill,color:'#d9e5e0'},
+    hemi:{...lights.hemi,sky:'#f5faf6',ground:'#c8bca4',intensity:.56},
+    fade:{...lights.fade,color:'#c0c6af',colorRight:'#c2ccc4',amount:.36},
+    paper:{...lights.paper,fibreCloud:.054,crumple:.62},
+  },
+  post:{...post,tint:[1,.99,1],greenDesat:.3,split:.009,contrast:1.04},
+  dof:{...dof,focusBand:.62,farGain:.48,maxBlurPx:8.4},
+};
+export const qualitySettings = (level) => QUALITY[level] ?? QUALITY.med;
