@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>纸上汴京 · 资产展示馆</title>
+<link rel="stylesheet" href="./gallery.css">
+<header><b>汴</b><h1>资产展示馆</h1><span id="stats">读取模型…</span><a href="/">返回画卷 ↗</a></header>
+<main>
+<section><div class="filters">
+<input type="search" placeholder="搜索名称或模型 ID" aria-label="搜索名称或模型 ID">
+<select id="chapter" aria-label="来源"></select><select id="category" aria-label="类别"></select>
+</div><nav><span id="count"></span><button id="layout">列表</button></nav>
+<div id="items"></div></section>
+<article>
+<h2 id="title">正在展卷…</h2><small id="subtitle"></small>
+<div id="viewer"></div>
+<div id="angles"></div>
+<div class="actions"><button id="reset">复位</button><button id="spin">自动旋转</button><button id="play" hidden>播放动作</button></div>
+<div id="info"></div>
+</article></main>
+<script type="module" src="./gallery.js"></script></html>

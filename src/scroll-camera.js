@@ -17,10 +17,11 @@ export function framing(aspect,pose,zoom){
 
 // Allow a little more than half the visible road on either side. The
 // opening and closing distances move together and never depend on heading.
-export function revealMargin(aspect){
+export function revealMargin(aspect,zoom=1){
   const {distance}=framing(aspect,null,1);
   const halfWidth=distance*aspect*Math.tan(CONFIG.camera.fov*Math.PI/360);
-  return T.MathUtils.clamp(halfWidth+1.68-5.4,0,2.2);
+  const base=T.MathUtils.clamp(halfWidth+1.68-5.4,0,2.2);
+  return zoom>1 ? base+halfWidth*(zoom-1)*1.25 : base;
 }
 
 // Critically damped angle offset. Keep angular velocity across direction
@@ -41,9 +42,9 @@ function easedAngle(){
 // of the viewport. Bound the actual four intersections with the page.
 function pageFrame(camera,paper){
   const ray=new T.Vector3(),eye=new T.Vector3(),point=new T.Vector3();
-  const {left,right,top,bottom,trim}=paper;
   const clamp=T.MathUtils.clamp;
   return (focus,feet)=>{
+    const {left,right,top,bottom,trim}=paper;
     // Near the trim a diagonal view cuts off the traveller before the
     // feet reach the edge. Ease the actual view (including sight assist)
     // towards the page axes and leave room above the hat.
@@ -70,7 +71,7 @@ function pageFrame(camera,paper){
     const edge=1-T.MathUtils.smoothstep(Math.min(roomX,roomZ),.48,1.05);
     if(edge>0 || rim>0){
       // Leave enough depth behind the focus for the far corners.
-      const length=Math.min(1+edge*1.9+rim*2.4,camera.far*.8/distance);
+      const length=Math.max(1,Math.min(1+edge*1.9+rim*2.4,camera.far*.8/distance));
       camera.position.sub(focus).multiplyScalar(length).add(focus);
       camera.fov=T.MathUtils.radToDeg(2*Math.atan(tangent/length));
       camera.updateProjectionMatrix();
@@ -106,7 +107,7 @@ function pageFrame(camera,paper){
     if(visible())return;
     // When both the frame and a corner constrain the view, use the
     // longest distance that still shows the traveller from hat to feet.
-    let lo=.18*fit,hi=fit;
+    let lo=.08*fit,hi=fit;
     for(let i=0;i<12;i++){
       const s=(lo+hi)/2;
       place(s);
@@ -117,34 +118,54 @@ function pageFrame(camera,paper){
 }
 
 // Keep overview pan and zoom separate from the five follow-camera poses.
-export function scrollCamera(canvas,follow,controls,audio,reduced,pitchDip,paper,localDip=()=>0){
+export function scrollCamera(canvas,follow,controls,audio,reduced,pitchDip,paper,localDip=()=>0,onOverviewPick=null){
   const {camera}=follow;
   const keepInside=pageFrame(camera,paper);
   const turn=easedAngle(), lower=easedAngle();
   let walkingTime=0;
-  const west=paper.left,east=paper.right;
-  const middle=(west+east)/2;
-  const center=new T.Vector3(middle,0,0);
-  let overview=false, drag=null, zoom=1, target=1, mapZoom=1, pose=null;
+  let lastLeft=paper.left;
+  const center=new T.Vector3((paper.left+paper.right)/2,0,0);
+  let overview=false, drag=null, dragStart=null, dragged=false, zoom=1, target=1, mapZoom=1, pose=null;
   const events=new AbortController();
   const {signal}=events;
   function releaseDrag(e){
     if(!drag || (e?.pointerId!=null && e.pointerId!==drag.pointerId))return;
     const id=drag.pointerId;
     drag=null;
+    dragStart=null;
+    dragged=false;
     if(canvas.hasPointerCapture?.(id))canvas.releasePointerCapture(id);
   }
   const views=createViews({follow:{setPose(value){pose=value}}});
   function scale(factor){
-    if(overview)mapZoom=T.MathUtils.clamp(mapZoom*factor,Math.min(.32,8*camera.aspect/(east-west)),1);
+    if(overview){
+      const baseSpan=span(1);
+      const minZoom=Math.min(1,14/Math.max(1,baseSpan));
+      mapZoom=T.MathUtils.clamp(mapZoom*factor,minZoom,1);
+    }
     else {
-      target=T.MathUtils.clamp(target*factor,.72,1.35);
+      const maxZoom=2.45/T.MathUtils.clamp(1.52/camera.aspect,1,1.68);
+      target=T.MathUtils.clamp(target*factor,.72,maxZoom);
       follow.reconsider();
     }
   }
   canvas.addEventListener('wheel',event=>{
     if(event.metaKey)return;
     event.preventDefault();
+    if(overview){
+      if(event.ctrlKey){
+        // Trackpad pinch-to-zoom (gentle curve, clamped so both riverbanks remain visible).
+        scale(Math.exp(T.MathUtils.clamp(event.deltaY*.0045,-.16,.16)));
+        return;
+      }
+      if(Math.abs(event.deltaX)>Math.abs(event.deltaY)*.45 && Math.abs(event.deltaX)>0 && canvas.clientHeight){
+        // Two-finger horizontal trackpad swipe pans the zoomed overview scroll left/right.
+        const unit=span()/canvas.clientHeight;
+        center.x+=event.deltaX*unit;
+        center.z+=event.deltaY*unit;
+        return;
+      }
+    }
     scale(Math.exp(T.MathUtils.clamp(event.deltaY*.0015,-.23,.23)));
   },{passive:false,signal});
   window.addEventListener('keydown',event=>{
@@ -164,7 +185,7 @@ export function scrollCamera(canvas,follow,controls,audio,reduced,pitchDip,paper
       case 'Equal': case 'NumpadAdd': scale(.88);break;
       case 'Minus': case 'NumpadSubtract': scale(1/.88);break;
       case 'Digit0':
-        if(overview){center.set(middle,0,0);mapZoom=1}
+        if(overview){center.set((paper.left+paper.right)/2,0,0);mapZoom=1}
         else {target=1;views.set(0);follow.reconsider()}
         break;
     }
@@ -175,28 +196,43 @@ export function scrollCamera(canvas,follow,controls,audio,reduced,pitchDip,paper
     if(drag || event.button!==0)return;
     canvas.setPointerCapture?.(event.pointerId);
     drag=event;
+    dragStart={x:event.clientX,y:event.clientY};
+    dragged=false;
   },{capture:true,signal});
   canvas.addEventListener('pointermove',event=>{
     if(!drag||drag.pointerId!==event.pointerId||!canvas.clientHeight)return;
+    if(dragStart && Math.hypot(event.clientX-dragStart.x,event.clientY-dragStart.y)>6)dragged=true;
+    if(!dragged)return;
     const unit=span()/canvas.clientHeight;
     center.x+=(drag.clientX-event.clientX)*unit;
     center.z+=(drag.clientY-event.clientY)*unit;
     drag=event;
   },{signal});
-  for(const type of ['pointerup','pointercancel','lostpointercapture'])
+  canvas.addEventListener('pointerup',event=>{
+    if(!drag||drag.pointerId!==event.pointerId)return;
+    const wasTap=overview && !dragged;
+    releaseDrag(event);
+    if(wasTap && onOverviewPick)onOverviewPick(event);
+  },{signal});
+  for(const type of ['pointercancel','lostpointercapture'])
     canvas.addEventListener(type,releaseDrag,{signal});
   window.addEventListener('blur',releaseDrag,{signal});
   globalThis.document?.addEventListener('visibilitychange',()=>{
     if(document.hidden)releaseDrag();
   },{signal});
-  function span(){
+  function span(z=mapZoom){
     // Keep both near corners on the page despite the perspective tilt.
     const height=paper.bottom-paper.top+2*paper.trim;
-    const width=east-west+2*paper.trim;
-    return Math.max(height*.97,width/camera.aspect+height*.1,width/(camera.aspect*(1-.342*height/160)))*mapZoom;
+    const width=paper.right-paper.left+2*paper.trim;
+    return Math.max(height*.97,width/camera.aspect+height*.1,width/(camera.aspect*(1-.342*height/160)))*z;
   }
   function update(dt,player){
+    if(paper.left!==lastLeft){
+      lastLeft=paper.left;
+      if(mapZoom>=.99)center.x=(paper.left+paper.right)/2;
+    }
     if(overview){
+      const west=paper.left,east=paper.right,middle=(west+east)/2;
       const dist=Math.min(80,span()/(2*Math.tan(16*Math.PI/180)));
       const tangent=span()/(2*dist);
       // In a narrow split view keep the top ray below the horizon.
@@ -245,5 +281,15 @@ export function scrollCamera(canvas,follow,controls,audio,reduced,pitchDip,paper
     follow.update(dt,player);
     keepInside(follow.target,player.position);
   }
-  return {update,dispose(){releaseDrag();events.abort()},get overview(){return overview},get focus(){return overview?center:follow.focusPoint}};
+  function closeOverview(nextZoom){
+    if(!overview)return;
+    overview=false;
+    if(nextZoom!==undefined){
+      const maxZoom=2.45/T.MathUtils.clamp(1.52/camera.aspect,1,1.68);
+      zoom=target=T.MathUtils.clamp(nextZoom,.72,maxZoom);
+    }
+    controls.resetInput();
+    releaseDrag();
+  }
+  return {update,closeOverview,dispose(){releaseDrag();events.abort()},get overview(){return overview},get zoom(){return zoom},get focus(){return overview?center:follow.focusPoint}};
 }

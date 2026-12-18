@@ -1,0 +1,262 @@
+import {CONFIG} from '../../paper/core/config.js';
+import {
+  MARKET_LEFT,
+  road as marketRoad,
+  marketPaper,
+  DITCH_Z,
+} from '../04-riverside-market/terrain.js';
+
+export const GATE_SEAM_X = MARKET_LEFT; // -132.2
+export const GATE_LEFT = -157.2;        // 25.0u = 4600 px @ 184 px/u
+
+export const gatePaper = {
+  left: GATE_LEFT,
+  right: GATE_SEAM_X,
+  top: marketPaper.top,
+  bottom: marketPaper.bottom,
+  trim: marketPaper.trim,
+};
+
+function ramp(t) {
+  const k = Math.min(1, Math.max(0, t));
+  return k * k * (3 - 2 * k);
+}
+
+function sampleCurve(pts, tVal) {
+  if (tVal <= pts[0][0]) return pts[0][1];
+  if (tVal >= pts.at(-1)[0]) return pts.at(-1)[1];
+  let i = 1;
+  while (i < pts.length - 1 && tVal > pts[i][0]) i++;
+  const a = pts[i - 1], b = pts[i];
+  const t = (tVal - a[0]) / (b[0] - a[0]);
+  const w = 0.55 * t + 0.45 * ramp(t);
+  return a[1] + (b[1] - a[1]) * w;
+}
+
+function sampleCurveDesc(pts, x) {
+  if (x >= pts[0][0]) return pts[0][1];
+  if (x <= pts.at(-1)[0]) return pts.at(-1)[1];
+  let i = 1;
+  while (i < pts.length - 1 && x < pts[i][0]) i++;
+  const a = pts[i - 1], b = pts[i];
+  const t = (x - a[0]) / (b[0] - a[0]);
+  const w = 0.55 * t + 0.45 * ramp(t);
+  return a[1] + (b[1] - a[1]) * w;
+}
+
+// ---- Curved S-Arc City Moat (弧形护城河：桥北先宽展成湾，再弧形折向西北延伸至城墙北侧) ----------
+// Receives the Ch04 drainage ditch at (GATE_SEAM_X, DITCH_Z = -2.65), widens into a gentle curved
+// basin north of the bridge, and sweeps in a graceful NW arc toward the north flank of the city wall.
+const moatEastPts = [
+  [-10.2, -146.2],
+  [-7.2,  -142.4],
+  [-4.6,  -139.2],
+  [-2.2,  -137.5],
+  [ 0.4,  -137.7],
+  [ 2.4,  -137.4],
+  [ 6.0,  -136.5],
+  [ 10.2, -135.4],
+];
+
+const moatWestPts = [
+  [-10.2, -150.2],
+  [-7.2,  -147.2],
+  [-4.6,  -144.6],
+  [-2.2,  -142.9],
+  [ 0.4,  -142.0],
+  [ 2.4,  -141.5],
+  [ 6.0,  -140.7],
+  [ 10.2, -139.6],
+];
+
+export function moatEastBank(z) { return sampleCurve(moatEastPts, z); }
+export function moatWestBank(z) { return sampleCurve(moatWestPts, z); }
+
+// ---- Flat Timber Moat Bridge Contract (护城河平桥) ---------------------------------------------
+export const MOAT_BRIDGE_CENTER = {x: -139.55, z: 1.65};
+export const MOAT_BRIDGE_HALF_LEN = 2.65; // x in [-142.20, -136.90]
+export const MOAT_BRIDGE_HALF_W = 1.25;   // structural width 2.5u
+export const MOAT_BRIDGE_WALK_W = 1.02;   // walkable clearance inside railings
+export const MOAT_BRIDGE_Y = 0.36;        // gentle elevated flat timber deck
+
+export function moatBridgeDeckY(x) {
+  const dx = Math.abs(x - MOAT_BRIDGE_CENTER.x);
+  if (dx >= MOAT_BRIDGE_HALF_LEN) return 0.012;
+  const flatHalf = MOAT_BRIDGE_HALF_LEN - 0.65;
+  if (dx <= flatHalf) return MOAT_BRIDGE_Y;
+  const t = (MOAT_BRIDGE_HALF_LEN - dx) / 0.65;
+  return 0.012 + (MOAT_BRIDGE_Y - 0.012) * ramp(t);
+}
+
+export function onMoatBridge(x, z, margin = 0) {
+  return (
+    Math.abs(x - MOAT_BRIDGE_CENTER.x) <= MOAT_BRIDGE_HALF_LEN + margin &&
+    Math.abs(z - MOAT_BRIDGE_CENTER.z) <= MOAT_BRIDGE_WALK_W + margin
+  );
+}
+
+// ---- Battered City Wall & Square-Lintel Gate Arch Contract (汴京城墙与城门洞) -------------------
+// Diagonal NW -> SE wall matching 05-04-city-gate-tower.png
+export const GATE_CENTER = {x: -147.8, z: 0.85};
+export const GATE_WALL_SLOPE = 0.24; // x_wall(z) = GATE_CENTER.x + GATE_WALL_SLOPE * (z - GATE_CENTER.z)
+export const GATE_WALL_YAW = Math.atan2(GATE_WALL_SLOPE, 1); // ~0.2355 rad
+export const GATE_ARCH_HALF_W = 1.25; // passable gate opening z in [-0.40, +2.10]
+
+export function wallCenterX(z) {
+  return GATE_CENTER.x + GATE_WALL_SLOPE * (z - GATE_CENTER.z);
+}
+
+export function dryLand(x, z) {
+  // East-west feeder ditch joining Ch04 drainage ditch to the moat east bank
+  if (x <= GATE_SEAM_X + 0.1 && x >= moatEastBank(z) - 0.2 && Math.abs(z - DITCH_Z) < 0.24) {
+    return -(0.24 - Math.abs(z - DITCH_Z));
+  }
+  const dEast = x - moatEastBank(z);
+  const dWest = moatWestBank(z) - x;
+  return Math.max(dEast, dWest);
+}
+
+// ---- Main Street Curve (seamless from Ch04 -> Moat Bridge -> City Gate Arch -> Inner City) -----
+const seamRoadZ = marketRoad(GATE_SEAM_X); // ~0.75
+
+const roadPts = [
+  [GATE_SEAM_X, seamRoadZ],
+  [-134.8, 1.35], // 05-01 east moat approach past big ox-cart & bamboo canopy
+  [-136.9, 1.65], // 05-03 moat bridge east ramp
+  [-142.2, 1.65], // 05-03 moat bridge west ramp
+  [-144.6, 1.18], // 05-04 outer gate approach
+  [-147.8, 0.85], // 05-04 center of city gate arch passage
+  [-151.8, 0.78], // 05-05 inner gate & eastbound Bactrian camel caravan
+  [-155.0, 0.75], // 05-06 inner tax office & bow-testing artisan
+  [GATE_LEFT, 0.75], // seamless handoff to Chapter 06 Sunyang Zhengdian
+];
+
+export function road(x) { return sampleCurveDesc(roadPts, x); }
+
+const probe = 0.42;
+
+export function waterClearance(x, z) {
+  // On the Moat Bridge: railings bound the walkway, overriding the moat water underneath!
+  const dx = Math.abs(x - MOAT_BRIDGE_CENTER.x);
+  if (dx <= MOAT_BRIDGE_HALF_LEN + 0.15) {
+    const railSpace = MOAT_BRIDGE_WALK_W - Math.abs(z - MOAT_BRIDGE_CENTER.z);
+    if (railSpace > -0.05) {
+      if (dx <= MOAT_BRIDGE_HALF_LEN - 0.15) return Math.min(probe, railSpace);
+      const d = dryLand(x, z);
+      return Math.max(Math.min(probe, railSpace), d > 0 ? Math.min(probe, d) : railSpace);
+    }
+  }
+  const d = dryLand(x, z);
+  if (d <= 0) return d;
+  return Math.min(probe, d);
+}
+
+const pack = 2 * CONFIG.player.radius;
+export const bounds = {
+  left: GATE_LEFT + pack,
+  right: GATE_SEAM_X,
+  top: gatePaper.top + CONFIG.TRAVELLER_HEIGHT * 0.7,
+  bottom: gatePaper.bottom,
+};
+
+export function createCityGatePath() {
+  const obstacles = [];
+  const dynamicObstacles = [];
+  const radius = CONFIG.player.radius;
+
+  function addCircle(x, z, r) {
+    obstacles.push((u, v) => Math.hypot(u - x, v - z) - r);
+  }
+  function addDynamicCircle(getPos, r) {
+    dynamicObstacles.push((u, v) => {
+      const p = getPos();
+      return Math.hypot(u - p.x, v - p.z) - r;
+    });
+  }
+  function addBox(x, z, w, h, angle = 0) {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    obstacles.push((u, v) => {
+      const a = Math.abs((u - x) * c - (v - z) * s) - w;
+      const b = Math.abs((u - x) * s + (v - z) * c) - h;
+      return Math.max(a, b);
+    });
+  }
+
+  function interiorClearance(x, z) {
+    let space = waterClearance(x, z);
+    for (const dist of obstacles) space = Math.min(space, dist(x, z));
+    for (const dist of dynamicObstacles) space = Math.min(space, dist(x, z));
+    return space;
+  }
+
+  function clearance(x, z) {
+    const frame = Math.min(x - bounds.left, z - bounds.top, bounds.bottom - z);
+    return Math.min(frame, interiorClearance(x, z));
+  }
+
+  const isWalkable = (x, z) => clearance(x, z) >= radius;
+
+  function heightAt(x, z) {
+    if (onMoatBridge(x, z, 0.25)) return moatBridgeDeckY(x);
+    return 0.012;
+  }
+
+  function nearRoad(x, z) {
+    if (onMoatBridge(x, z, 0.2)) return true;
+    return x <= GATE_SEAM_X + 0.5 && x >= GATE_LEFT && Math.abs(z - road(x)) <= 1.05;
+  }
+
+  function surfaceAt(x, z) {
+    if (onMoatBridge(x, z, 0)) return 'bridge';
+    if (dryLand(x, z) < 0) return 'water';
+    return nearRoad(x, z) ? 'path' : 'grass';
+  }
+
+  function pick(x, z) {
+    return isWalkable(x, z) ? {x, z} : null;
+  }
+
+  function pickElevatedRay({origin: o, direction: d}) {
+    if (!(d.y < 0) || !(o.y > 0)) return null;
+    const t = (MOAT_BRIDGE_Y - o.y) / d.y;
+    if (t < 0) return null;
+    const px = o.x + t * d.x, pz = o.z + t * d.z;
+    if (onMoatBridge(px, pz, 0.05) && isWalkable(px, pz)) return {x: px, z: pz};
+    return null;
+  }
+
+  function pickRay(ray) {
+    const br = pickElevatedRay(ray);
+    if (br) return br;
+    const {origin: o, direction: d} = ray;
+    if (!(d.y < 0) || !(o.y > 0)) return null;
+    const t = (0.012 - o.y) / d.y;
+    if (t < 0) return null;
+    return pick(o.x + t * d.x, o.z + t * d.z);
+  }
+
+  function along({x, z}, dir) {
+    if (!dir || (x <= bounds.left + radius + 0.012 && dir < 0)) return {x: 0, z: 0};
+    if (!nearRoad(x, z)) return {x: dir, z: 0};
+    const dz = dir * (road(x + 0.04) - road(x - 0.04)) / 0.08 + (road(x) - z) * 1.9;
+    const len = Math.hypot(1, dz);
+    return {x: dir / len, z: dz / len};
+  }
+
+  return {
+    bounds,
+    addCircle,
+    addDynamicCircle,
+    addBox,
+    interiorClearance,
+    clearance,
+    isWalkable,
+    heightAt,
+    surfaceAt,
+    pick,
+    pickElevatedRay,
+    pickRay,
+    along,
+    nearRoad,
+  };
+}

@@ -20,15 +20,15 @@ def build(Card, stroke, oval):
         c.profile(rect(-.74,0,1.48,.676),lime,.018)
         c.add(rect(-.74,0,1.48,.103),'9d9170',.011)
         for u in [-.714,-.197,.197,.714]:
-            c.add(rect(u-.023,0,.046,.678),timber,.024,.013,dark)
-        c.add(rect(-.75,.605,1.5,.052),dark,.025,.014)
+            c.add(rect(u-.023,0,.046,.678),timber,.024,.010,dark)
+        c.add(rect(-.75,.605,1.5,.052),dark,.025,.011)
         if side==1:
             c.outline(rect(-.174,.012,.348,.597),'3e3730',.018)
             for j in range(5):
                 c.add(rect(-.167+j*.041,.017,.038,.574),['91603e','a67349'][j%2],.025)
             for v in [.068,.412,.547]:
                 c.add(rect(-.171,v,.212,.022),dark,.027)
-            c.add(rect(-.189,.005,.378,.031),timber,.051,.047)
+            c.add(rect(-.189,.005,.378,.031),timber,.051,.038)
         for x in [-.46,.46]:
             c.outline(rect(x-.144,.255,.288,.241),'63533d',.017,.006)
             for j in range(-2,3):
@@ -42,7 +42,7 @@ def build(Card, stroke, oval):
         c=Card()
         c.profile([(-.46,0),(.46,0),(.46,.676),(0,1.012),(-.46,.676)],'d5b883',.021)
         for u in [-.43,0,.43]:
-            c.add(rect(u-.021,0,.042,.99 if not u else .675),timber,.02,.008)
+            c.add(rect(u-.021,0,.042,.99 if not u else .675),timber,.02,.006)
         for u in [-1,1]:
             ink(c,(0,.992),(.45*u,.66),.043,dark,.023)
             for j in range(3):

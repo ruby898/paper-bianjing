@@ -3,17 +3,17 @@ import {road,stream,lane,bank,shore,dryLand,nearTrail,coreTrails,paper} from './
 
 export const innSite=[-9.46,-2.12,0,true];
 export const houses=[
-  [2.91,-3.46,-.2],[4.65,-2.85,.24],
+  [2.91,-3.46,-.2],[4.76,-2.32,.14,false,.84],
   innSite,[7.1,-2.12,-.27],
   [3.03,2.71],
-  [6.7,-7.78,-.32,false,.78],[8.05,-8.21,-.35,false,.69],
+  [6.7,-7.78,-.32,false,.78],[8.32,-8.32,-.35,false,.69],
   [3.1,6.45,.19,false,.79],[4.61,6.13,.16,false,.73],
   [-9.35,-4.65,1.31,false,.78],
 ];
 
 // Keep the original sampling mask independent of the extension.
 const oldHouses=houses.slice();
-houses.push([-29.79,-.20,.13],[-27.91,-.32,-.17]);
+houses.push([-29.93,-.26,.08],[-27.77,-.36,-.10],[3.15,-5.55,-.14,false,.82]);
 // Preserve the clearing between the bridge and the roadside shop.
 const clearings=[...oldHouses,[-5.13,-2.54],[-11.51,-3.42]];
 // Keep the original meadow mask when sampling. A change in one village
@@ -21,15 +21,14 @@ const clearings=[...oldHouses,[-5.13,-2.54],[-11.51,-3.42]];
 const meadowMask=[...clearings,[-6.92,-6.58],[-8.63,-6.93]];
 function plantCore(cut) {
   const trees=[
-    [3.65,-4.66,1.03,.12],[1.13,-3.84,.98,-.03],[4.52,-1.48,1.12,-.24],
+    [1.13,-3.84,.98,-.03],[2.25,1.35,.92,-.18],
     [-3.95,-1.31,.81,-.18],[-9.76,5.93,.76,.24],
     [-4.63,1.69,.83,.19],[4.22,2.35,.96,-.14],
-    [-6.53,1.79,.85,-.28],[5.91,2.66,1.15,.16],[7.92,-1.26,.95,.2],
-    [-11.14,1.74,1,.14],[-5.63,-4.55,1.07,.24],[2.47,-4.36,.91,.3],
+    [-6.53,1.79,.85,-.28],[5.91,2.66,1.15,.16],
+    [-11.14,1.74,1,.14],[-5.63,-4.55,1.07,.24],
     [-.38,-4.95,.85,.23],[-1.52,-6.45,.89,-.3],
-    [1.72,-6.18,.89,.35],[4.74,-5.66,.93,.18],[-6.57,-1.77,.97,.15],
+    [1.72,-6.18,.89,.35],[-6.57,-1.77,.97,.15],
     [-5.73,-4.07,.82,-.12],[-7.15,-3.82,.78,-.27],
-    [1.25,-4.66,.79,.31],[3.55,-4.87,.81,.12],[5.89,-3.42,.89,-.14],
     [2.68,4.33,.75,.2]
   ];
   // Sparse split crowns frame the moving train. The gap between them
@@ -55,9 +54,11 @@ function plantCore(cut) {
     for(let i=0;i<count;i++){
       const x=cx+(i-(count-1)/2)*.57;
       const z=cz+.41*windbreak()-.19+.28*(i%2);
+      const s=.51+windbreak()*.31, a=windbreak()-.5;
+      if(i%2===1)continue;
       if((x>bank(z,-1)-.18 && x<bank(z,1)+.18) || clearings.some(([u,v])=>Math.abs(u-x)<.94 && Math.abs(v-z)<.91))continue;
       if(Math.abs(z-road(x))<.89 || nearTrail(x,z,.4) || trees.some(([u,v])=>Math.hypot(u-x,v-z)<.56))continue;
-      cut('copse',x,z,.51+windbreak()*.31,windbreak()-.5);
+      cut('copse',x,z,s,a);
     }
   }
   for(const side of [-1,1]){
@@ -75,15 +76,15 @@ function plantCore(cut) {
     }
   }
   const clumps=[];
-  for(let i=0;i<320;i++){
+  for(let i=0;i<180;i++){
     const x=rng()*21-12,z=rng()*10-5;
     if(nearTrail(x,z,.33) || Math.abs(z-road(x))<.95 || Math.abs(x-stream(z))<1.27)continue;
     if((x<2.3 && x> -3.65 && z>0) || Math.abs(z-lane(x))<.65 || (x<1.48 && x> -4 && z<.4) || (z>0 && z<3.75 && Math.abs(x-stream(z))<1.72))continue;
     if(x< -3.2 && x> -6.9 && z> .66 && z<3.23)continue;
     if(x< -3.95 && x> -6.55 && z< -.75 && z> -3.65)continue;
     if(clearings.some(([u,v])=>Math.abs(u-x)<1.48 && Math.abs(v-z)<1.18))continue;
-    if(clumps.some(([u,v])=>Math.hypot(u-x,v-z)<.69))continue;
-    if(trees.some(([u,v])=>Math.hypot(u-x,v-z)<.4))continue;
+    if(clumps.some(([u,v])=>Math.hypot(u-x,v-z)<1.45))continue;
+    if(trees.some(([u,v])=>Math.hypot(u-x,v-z)<.55))continue;
     clumps.push([x,z]);
     cut('flowers',x,z,.46+rng()*.57,rng()-.5);
   }
@@ -93,16 +94,16 @@ function plantCore(cut) {
 export const fences=[
   [-.96,-6.16,6],[2.84,-6.65,7],[-8.46,-5.38,4],
   [2.6,5.51,6],[6.2,5.33,6],[-.28,5.73,4],[-3.63,-8.31,5],
-  [6.52,-6.66,7],[-10.43,-.77,5],[3.3,-1.98,7],[-6.5,-1.64,4],
-  [6.1,2.45,7],[8.43,1.42,5],[8.86,-.97,5],
+  [6.52,-6.66,7],[-10.43,-.77,5],[3.26,-1.98,4],[-6.25,-1.64,4],
+  [6.1,2.45,7],[8.35,1.42,4],[8.86,-.97,5],
 ];
-export const bales=[[5.23,-1.34],[-7.34,1.75]];
+export const bales=[[5.32,-1.18],[-7.34,1.75]];
 export const well=[-31.55,-1.42];
 export const farmHut=[-32.82,-5.75,.04,1.01];
 export const cattle=[[-33.39,-4.27,.96],[-32.31,-4.63,-.78]];
 export const stoneLog=[-31.29,-4.79,-.61];
-export const walls=[[-29.65,.92,.07,1.83],[-27.88,.82,.045,1.78]];
-export const hedges=[[-30.61,.43,1.58,.96],[-26.91,.35,1.39,.97],[-26.8,-.61,1.54,.95]];
+export const walls=[[-29.85,.92,.06,2.02],[-27.84,.82,.045,1.96]];
+export const hedges=[[-30.86,.58,1.58,.72],[-26.82,.46,1.48,.80],[-26.74,-.56,1.54,.86]];
 // Tagged by type for both reading and collision. Positive z is the near side.
 const oldWillows=[
   [-18.94,-1.38,.86,.18],[-19.43,road(-19.43)+2.78,.93,.32],
@@ -147,19 +148,23 @@ export function generateMargin(seed=3061){
     if(item[1]<-10.9 && Math.abs(item[2])<7.8)item[1]+=paper.left+13.9;
   }
   const extra=mulberry32(seed+104);
-  for(const side of [-1,1])for(let i=0;i<79;i++){
+  for(const side of [-1,1])for(let i=0;i<79;i+=3){
     const x=-18.83+.276*(i<21?i:20-i);
     if(x<=paper.left+.2)continue;
-    items.push([extra()<.24?'flowers':'copse',x,side*(8.03+extra()*1.16),.44+extra()*.4,extra()]);
+    items.push([extra()<.26?'flowers':'copse',x,side*(8.08+extra()*1.10),.44+extra()*.36,extra()]);
   }
-  return items.filter(([,x,z])=>dryLand(x,z)>.17 && !nearTrail(x,z,.44) &&
-    !(x< -15.8 && Math.abs(z-road(x))<.95) && !(x< -32 && z> -7.2 && z<2) &&
-    !(x< -11.9 && x> -17.62 && z> -5.18 && z< -.76) &&
-    !houses.some(([u,v])=>Math.abs(u-x)<1.05 && Math.abs(v-z)<.88));
+  return items.filter(([,x,z],idx)=>{
+    const keepRightTree=x>9.9 && x<10.6 && z>-4.5 && z<-3.5;
+    if(!keepRightTree && (Math.abs(z)>7.6 || x>8.9) && idx%3!==0)return false;
+    return dryLand(x,z)>.17 && !nearTrail(x,z,.44) &&
+      !(x< -15.8 && Math.abs(z-road(x))<.95) && !(x< -32 && z> -7.2 && z<2) &&
+      !(x< -11.9 && x> -17.62 && z> -5.18 && z< -.76) &&
+      !houses.some(([u,v])=>Math.abs(u-x)<1.05 && Math.abs(v-z)<.88);
+  });
 }
 export const plants=[];
 plantCore((kind,x,z,...rest)=>{
-  if(dryLand(x,z)>.14)plants.push([kind,x,z,...rest]);
+  if(dryLand(x,z)>.14 && !(kind==='copse' && Math.abs(x-3.15)<.94 && Math.abs(z+5.55)<.91))plants.push([kind,x,z,...rest]);
 });
 // Sparse folds at the waterline leave the reflected silhouettes legible.
 for(const [side,sites] of [

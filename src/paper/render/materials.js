@@ -540,6 +540,16 @@ diffuseColor.rgb *= max( 0.0, 1.0 + paperTooth * uPaperFibre.y * 6.25 + ( paperC
 #ifndef PAPER_NO_VARY
 diffuseColor.rgb *= ( 1.0 + vPaperTone * uPaperLight.w ) * vec3( 1.0 + vPaperTone * uPaperLight.w * 0.35, 1.0, 1.0 - vPaperTone * uPaperLight.w * 0.5 );
 #endif
+#ifndef PAPER_FIBRE_WORLD
+if ( vPaperW.y > 0.035 ) {
+  // Subtle Song cut-paper fold ink-crease & warm paper-core highlight along sharp structural folds
+  float paperFold = smoothstep( 0.22, 0.78, length( fwidth( normalize( vPaperNrm ) ) ) );
+  vec3 songInk = vec3( 0.26, 0.17, 0.11 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, songInk, paperFold * 0.24 );
+  float paperRidge = paperFold * smoothstep( 0.45, 0.90, vPaperNrm.y );
+  diffuseColor.rgb = mix( diffuseColor.rgb, uPaperRimCol.rgb, paperRidge * 0.16 );
+}
+#endif
 `;
 
 const FRAG_POOL = /* glsl */ `

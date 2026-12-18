@@ -13,7 +13,8 @@ canvas {display:block; width:100vw; height:100vh; height:100dvh; touch-action:no
 }
 #inscription small {display:block; margin-block-start:.36em; font-size:.7em; letter-spacing:.13em}
 #inscription span span, #inscription small span {display:inline-block}
-#scene-note:not([hidden]) ~ #inscription {visibility:hidden}
+#scene-note:not([hidden]) ~ #inscription,
+#overview-hud:not([hidden]) ~ #inscription {visibility:hidden}
 #scene-note {
   position:fixed; right:clamp(12px,4vw,64px); bottom:clamp(12px,5vh,56px);
   width:min(23rem,calc(100vw - 32px)); padding:1.25rem 1.55rem;
@@ -25,6 +26,45 @@ canvas {display:block; width:100vw; height:100vh; height:100dvh; touch-action:no
 #scene-note h2 {margin:0; font-size:1.26rem; font-weight:600; color:#773b2c}
 #scene-note p {margin:.48rem 0; text-align:justify}
 #scene-note small {display:block; font-size:.76rem; color:#665d49}
+#overview-hud {position:fixed; inset:0; pointer-events:none; z-index:4}
+#overview-labels {position:fixed; inset:0; pointer-events:none}
+.chapter-tag {
+  position:fixed; transform:translate(-50%,-100%);
+  padding:0 4px 4px; white-space:nowrap;
+  font:600 clamp(18px,2.7vh,25px)/1.2 "Kaiti SC","STKaiti","Songti SC",serif;
+  letter-spacing:.26em; text-indent:.26em; color:#2d241b;
+  text-shadow:0 0 3px #ede6cf,0 0 8px #ede6cf;
+}
+#overview-title {
+  position:fixed;
+  top:calc(env(safe-area-inset-top) + clamp(16px,3vh,32px));
+  right:calc(env(safe-area-inset-right) + clamp(20px,3vw,44px));
+  text-align:right;
+  text-shadow:0 0 3px #ede6cf,0 0 8px #ede6cf;
+}
+#overview-title h1 {
+  margin:0; font:600 clamp(24px,3.6vh,34px)/1.2 "Kaiti SC","STKaiti","Songti SC",serif;
+  letter-spacing:.22em; color:#2a2118;
+}
+#overview-title .era {
+  margin:.28em 0 0;
+  font:500 clamp(14px,1.9vh,18px)/1.35 "Kaiti SC","STKaiti","Songti SC",serif;
+  letter-spacing:.16em; color:#493c2d;
+}
+#overview-title .spec {
+  margin:.22em 0 0;
+  font:400 clamp(12px,1.45vh,14px)/1.4 "Songti SC","STSong",serif;
+  letter-spacing:.08em; color:#645845;
+}
+#overview-hint {
+  position:fixed; left:50%; transform:translateX(-50%);
+  bottom:calc(env(safe-area-inset-bottom) + clamp(12px,2.2vh,22px));
+  margin:0; white-space:nowrap;
+  font:400 clamp(13px,1.7vh,15px)/1.35 "Songti SC","STSong",serif;
+  letter-spacing:.14em; color:#4f4434;
+  text-shadow:0 0 3px #ede6cf,0 0 8px #ede6cf;
+}
 @media(max-height:430px) {
   #scene-note {font-size:.85rem; padding:1rem; line-height:1.45}
+  #overview-title .spec {display:none}
 }

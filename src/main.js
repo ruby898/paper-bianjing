@@ -10,6 +10,7 @@ import { createFollowCamera } from './paper/camera/follow.js';
 import { createControls } from './paper/player/controls.js';
 import { createPaperAudio } from './paper/audio/paper.js';
 import { scrollCamera,revealMargin } from './scroll-camera.js';
+import { createScrollWorld } from './scroll-world.js';
 import { showInscription } from './inscription.js';
 import { villagers } from './scenes/01-countryside/villagers.js';
 import { crossroads } from './scenes/01-countryside/crossroads.js';
@@ -42,26 +43,92 @@ async function start(){
   const lights=createLights({scene,quality});
   const post=createPost({renderer,scene,camera,quality});
   const loader=new GLTFLoader();
-  const [gltf,avatar]=await Promise.all([
+  const [gltf,avatar,townsfolkGltf,vehiclesGltf,treesGltf]=await Promise.all([
     loader.loadAsync('./scenes/01-countryside/paper.glb?v=willow-light'),
     loader.loadAsync('./scholar.glb'),
+    loader.loadAsync('./shared/townsfolk.glb'),
+    loader.loadAsync('./shared/vehicles.glb'),
+    loader.loadAsync('./shared/trees.glb'),
     materials.ready,
   ]);
-  const creek=landscape(scene,materials,stage);
+  const creek=landscape(scene,materials,stage,{openLeft:true});
   arrange((...args)=>plant(stage,gltf.scene,materials,...args));
   const village=villagers(gltf.scene,materials,scenery.getObjectByName('well-rim'));
   scenery.add(village.root);
   const inn=placeInn(stage,gltf.scene,materials,village.host);
   const yard=placeYard(stage,gltf.scene,materials);
   const west=crossroads(stage,gltf.scene,materials,scenery,village);
-  const procession=caravan(gltf.scene,materials);
-  const player=traveller(avatar,materials,scene);
+  const procession=caravan(gltf.scene,materials,stage);
+  let note=null;
+  const scroll=createScrollWorld({
+    seamX:paper.left,
+    paper,
+    basePath:path,
+    loaders:[
+      async()=>{
+        const {mountWharf}=await import('./scenes/02-wharf/index.js');
+        const seg=await mountWharf({scene,scenery,materials,stage,sharedAssets:gltf.scene,openLeft:true});
+        note?.addPoints(seg.points);
+        return seg;
+      },
+      async()=>{
+        const {mountRainbowBridge}=await import('./scenes/03-rainbow-bridge/index.js');
+        const seg=await mountRainbowBridge({scene,scenery,materials,stage,sharedAssets:gltf.scene,townsfolkAssets:townsfolkGltf.scene,openLeft:true});
+        note?.addPoints(seg.points);
+        return seg;
+      },
+      async()=>{
+        const {mountRiversideMarket}=await import('./scenes/04-riverside-market/index.js');
+        const seg=await mountRiversideMarket({scene,scenery,materials,stage,sharedAssets:gltf.scene,townsfolkAssets:townsfolkGltf.scene,vehiclesAssets:vehiclesGltf.scene,treeAssets:treesGltf.scene,openLeft:true});
+        note?.addPoints(seg.points);
+        return seg;
+      },
+      async()=>{
+        const {mountCityGate}=await import('./scenes/05-city-gate/index.js');
+        const seg=await mountCityGate({scene,scenery,materials,stage,sharedAssets:gltf.scene,townsfolkAssets:townsfolkGltf.scene,vehiclesAssets:vehiclesGltf.scene,treeAssets:treesGltf.scene});
+        note?.addPoints(seg.points);
+        return seg;
+      },
+    ],
+  });
+  const player=traveller(avatar,materials,scene,scroll.path);
   const audio=createPaperAudio();
-  const controls=createControls({domElement:canvas,camera,traveller:player,path,inspect:event=>note.inspect(event)});
-  const view=scrollCamera(canvas,follow,controls,audio,reduced,bridgeDip,paper,porchDip);
+  const controls=createControls({domElement:canvas,camera,traveller:player,path:scroll.path,inspect:event=>note.inspect(event)});
+  const mapRay=new T.Raycaster(), mapNdc=new T.Vector2();
+  let view=null;
+  function jumpFromOverview(event){
+    const r=canvas.getBoundingClientRect();
+    if(!r.width || !r.height)return;
+    mapNdc.set((event.clientX-r.left)*2/r.width-1,1-(event.clientY-r.top)*2/r.height);
+    mapRay.setFromCamera(mapNdc,camera);
+    let hit=scroll.path.pickRay(mapRay.ray);
+    // If the user clicked right on a roof/tree edge, nudge to the nearest walkable spot within 1.1 units.
+    if(!hit && mapRay.ray.direction.y<0){
+      const t=(.012-mapRay.ray.origin.y)/mapRay.ray.direction.y;
+      if(t>0){
+        const gx=mapRay.ray.origin.x+t*mapRay.ray.direction.x;
+        const gz=mapRay.ray.origin.z+t*mapRay.ray.direction.z;
+        outer: for(const rad of [.35,.72,1.1]){
+          for(let i=0;i<12;i++){
+            const a=i*Math.PI/6;
+            const cand=scroll.path.pick(gx+rad*Math.cos(a),gz+rad*Math.sin(a));
+            if(cand){hit=cand;break outer;}
+          }
+        }
+      }
+    }
+    if(!hit)return;
+    player.teleport(hit.x,hit.z);
+    view.closeOverview(1.28);
+    stage.setOverview(false);
+    follow.snap(player);
+    view.update(0,player);
+    stage.update(0,state.time,player,procession.root.children,reduced.matches,margin);
+  }
+  view=scrollCamera(canvas,follow,controls,audio,reduced,bridgeDip,scroll.paper,porchDip,jumpFromOverview);
   procession.root.name='life_animals';
   scene.add(procession.root);
-  const note=sceneNotes({canvas,panel:document.querySelector('#scene-note'),scene,camera,player,procession,inn,yard,points:west.points,view,controls});
+  note=sceneNotes({canvas,panel:document.querySelector('#scene-note'),scene,camera,player,procession,inn,yard,points:west.points,view,controls});
   let margin=0;
   let motionTime=0;
   function resize(){
@@ -77,9 +144,53 @@ async function start(){
   resize();
   view.update(0,player);
   follow.snap(player);
+  if(import.meta.env.DEV && parent!==window && new URLSearchParams(location.search).get('compare')==='1'){
+    const {mountReview}=await import('../tools/review/live-view.js');
+    controls.dispose();
+    view.dispose();
+    note.dispose();
+    audio.dispose();
+    mountReview({scroll,stage,camera,lights,post,player,materials,hint});
+    return;
+  }
+  const hud=document.querySelector('#overview-hud');
+  const tagCountryside=hud?.querySelector('[data-chapter="countryside"]');
+  const tagWharf=hud?.querySelector('[data-chapter="wharf"]');
+  const tagBridge=hud?.querySelector('[data-chapter="rainbow-bridge"]');
+  const tagMarket=hud?.querySelector('[data-chapter="riverside-market"]');
+  const tagGate=hud?.querySelector('[data-chapter="city-gate"]');
+  const hudPt=new T.Vector3();
+  function syncOverviewHud(){
+    if(!hud)return;
+    const on=view.overview && !note.open;
+    hud.hidden=!on;
+    hud.setAttribute('aria-hidden',String(!on));
+    if(!on)return;
+    const w=canvas.clientWidth, h=canvas.clientHeight;
+    if(!w || !h)return;
+    const placeTag=(el,x,show)=>{
+      if(!el)return;
+      if(!show){el.hidden=true;return;}
+      hudPt.set(x,.02,scroll.paper.top-.45).project(camera);
+      const sx=(hudPt.x*.5+.5)*w;
+      const sy=(-.5*hudPt.y+.5)*h;
+      const visible=hudPt.z>=-1 && hudPt.z<=1 && sx>=-60 && sx<=w+60 && sy>=-20 && sy<=h+20;
+      el.hidden=!visible;
+      if(visible){
+        el.style.left=`${sx.toFixed(1)}px`;
+        el.style.top=`${Math.max(44,sy-14).toFixed(1)}px`;
+      }
+    };
+    placeTag(tagCountryside,(paper.left+paper.right)/2,true);
+    placeTag(tagWharf,(-70.4+paper.left)/2,scroll.segmentCount>=2);
+    placeTag(tagBridge,(-92.2-70.4)/2,scroll.segmentCount>=3);
+    placeTag(tagMarket,(-132.2-92.2)/2,scroll.segmentCount>=4);
+    placeTag(tagGate,(scroll.paper.left-132.2)/2,scroll.segmentCount>=5);
+  }
   function update(dt){
     if(note.open)return;
     const p=player.position;
+    scroll.ensureLoaded(p.x,view.overview);
     stage.setOverview(view.overview);
     if(!view.overview){
       state.time+=dt;
@@ -92,14 +203,17 @@ async function start(){
         motionTime+=dt;
         village.update(motionTime);
         west.update(dt,motionTime,player.position);
+        scroll.update(dt,motionTime,player.position);
       }
       procession.update(dt,player.speed>.05);
       creek.time.value=motionTime;
-      stage.update(dt,state.time,player,procession.root.children,reduced.matches,margin);
+      const activeMargin=revealMargin(camera.aspect,view.zoom);
+      stage.update(dt,state.time,player,procession.root.children,reduced.matches,activeMargin);
       materials.update(dt);
     }
     view.update(dt,player);
     lights.update(dt,player,camera);
+    syncOverviewHud();
   }
   function render(dt){
     post.enabled=!view.overview;

@@ -15,8 +15,9 @@ try {
     if (n > 1200) throw Error('加载超时');
     await pause(50);
   }
-  for (let frame = 1; frame <= 60; frame++) {
-    await pause(5);
+  const totalFrames=shot.startsWith('02-')?90:60;
+  for (let frame = 1; frame <= totalFrames; frame++) {
+    await pause(shot.startsWith('02-')?16:5);
     if (!queue.size) throw Error('没有可执行的渲染帧');
     for (const id of [...queue.keys()]){
       const tick=queue.get(id);

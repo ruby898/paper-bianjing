@@ -12,10 +12,14 @@ export function sceneNotes({canvas,panel,scene,camera,player,procession,inn,yard
     {id:'inn',objects:[inn],distance:p=>Math.hypot(p.x-inn.position.x-.4,p.z-inn.position.z-.95)},
     {id:'caravan',objects:animals,distance:p=>Math.min(...animals.map(a=>Math.hypot(p.x-a.position.x,p.z-a.position.z)))},
   ];
-  const subjects=yard?[{id:'yard',objects:[yard.stone,...yard.homes]},...points]:points;
-  for(const {id,objects,anchors=objects} of subjects){
-    notes.push({id,objects,distance:p=>Math.min(...anchors.map(o=>Math.hypot(p.x-o.position.x,p.z-o.position.z)))});
+  function addPoints(list){
+    for(const {id,objects,anchors=objects} of list){
+      if(!objects?.length || !anchors?.length)continue;
+      notes.push({id,objects,distance:p=>Math.min(...anchors.map(o=>Math.hypot(p.x-o.position.x,p.z-o.position.z)))});
+    }
   }
+  const subjects=yard?[{id:'yard',objects:[yard.stone,...yard.homes]},...points]:points;
+  addPoints(subjects);
   const ready=()=>!view.overview && panel.hidden && player.speed<.05;
   const nearby=()=>notes.filter(note=>note.distance(player.position)<3);
   function open(note){
@@ -77,5 +81,5 @@ export function sceneNotes({canvas,panel,scene,camera,player,procession,inn,yard
       if(note)return ()=>open(note);
     }
   }
-  return {inspect,dispose(){events.abort()},get open(){return !panel.hidden}};
+  return {inspect,addPoints,dispose(){events.abort()},get open(){return !panel.hidden}};
 }

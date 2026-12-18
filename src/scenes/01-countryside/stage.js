@@ -9,18 +9,36 @@ import {bridgeX} from './route.js';
 const riseRadius=5.4, foldRadius=6.8;
 
 const trees=['willow','copse','bank_tree','fan_tree','slender_tree','nest_tree','old_willow'];
+export function foldOpenness(node){
+  for(let o=node;o;o=o.parent){
+    const f=o.userData?.fold;
+    if(f){
+      const st=o.userData.foldStage;
+      if(st && !st.stepped)return 1;
+      if(st?.overview)return 1;
+      return T.MathUtils.smoothstep(f.progress,.55,.95);
+    }
+  }
+  return 1;
+}
+
 export function paperStage(scene){
   const pieces=[], occluders=[], ray=new T.Raycaster();
+  const stageState={stepped:false,overview:false};
   let sightDirty=true;
-  function add(group,kind){
+  function add(group,kind,attach=true){
     sightDirty=true;
-    group.name=kind;
-    scene.add(group);
+    if(attach){
+      group.name=kind;
+      scene.add(group);
+    }
     const fold=createFoldInstance(group,{tileId:kind+'-'+pieces.length});
+    group.userData.fold=fold;
+    group.userData.foldStage=stageState;
     const plant=trees.includes(kind)||kind==='reed'||kind==='flowers';
     if(['house','inn','thatch_house'].includes(kind)||(trees.includes(kind)&&kind!=='copse'))occluders.push(group);
     pieces.push({group,kind,fold,plant});
-    if(overview){
+    if(stageState.overview){
       fold.previewOpen(true);
       applyLayers(group,kind,fold,true);
     }
@@ -41,17 +59,20 @@ export function paperStage(scene){
   }
 
   function update(dt,time,player,actors,reduced=false,margin=0){
-    if(overview)return;
+    stageState.stepped=true;
+    if(stageState.overview)return;
     sightDirty=true;
     const pos=player.position;
     const occupied=(Math.abs(pos.x-bridgeX)<2.1 && Math.abs(pos.z-.18)<.95) ||
       actors.some(({position:p})=>Math.abs(p.x-bridgeX)<2.15 && Math.abs(p.z-.18)<.95);
     for(const {group,kind,fold,plant} of pieces){
-      const dx=group.position.x-pos.x;
-      const dz=(group.position.z-pos.z)*.58;
+      const ref=group.userData.foldAnchor||group;
+      const dx=ref.position.x-pos.x;
+      const dz=(ref.position.z-pos.z)*.58;
       const dist=Math.hypot(dx,dz);
-      const open=dist<margin+(fold.target?foldRadius:riseRadius) || (kind==='bridge' && occupied);
-      if(reduced)fold.snap(open?1:0);
+      const onRainbow=kind==='rainbow_bridge' && pos.x<-71.0 && pos.x>-94.5;
+      const open=dist<margin+(fold.target?foldRadius:riseRadius) || (kind==='bridge' && occupied) || onRainbow || kind==='city_gate';
+      if(reduced || kind==='city_gate')fold.snap(open?1:0);
       else {
         fold.setTarget(open?1:0,time===0 && open ? dist*.062 : 0);
         fold.update(dt);
@@ -73,8 +94,10 @@ export function paperStage(scene){
       }else if(node.userData.ridge){
         node.position.y=.028+1.38*T.MathUtils.clamp(progress,0,1);
         node.scale.y=.04+.96*p;
-      }else if(kind!=='bridge'){
-        node.scale.z=.045+.955*p;
+      }else if(kind!=='bridge' && kind!=='rainbow_bridge' && kind!=='city_gate' && kind!=='moat_bridge'){
+        // Keep slightly thicker separation on folded house/inn walls so printed beams/windows never z-fight through DoubleSide.
+        const minZ=(kind==='house'||kind==='inn')&&!node.userData.flatHeight?.24:.045;
+        node.scale.z=minZ+(1-minZ)*p;
         // The moving figure needs room on both sides of the crease when flat.
         if(node.userData.flatHeight)node.position.y=node.userData.flatHeight*(1-p);
       }
@@ -82,15 +105,14 @@ export function paperStage(scene){
       if(node.userData.slotYaw!==undefined)node.parent.rotation.y=-node.userData.slotYaw*(1-p);
       node.castShadow=progress>.04;
     }
-    if(kind==='bridge'){
+    if(kind==='bridge' || kind==='moat_bridge'){
       group.scale.y=.035+.965*T.MathUtils.smoothstep(preview?1:fold.progress,0,.95);
     }
   }
 
-  let overview=false;
   function setOverview(enabled){
-    if(overview===enabled)return;
-    overview=enabled;
+    if(stageState.overview===enabled)return;
+    stageState.overview=enabled;
     sightDirty=true;
     for(const {group,kind,fold} of pieces){
       fold.previewOpen(enabled);

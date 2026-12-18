@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {track} from './route.js';
+import {foldOpenness} from './stage.js';
 
 function attachPart(assets,material){
   return (parent,name,x=0,y=0,z=0)=>{
@@ -73,7 +74,7 @@ export function donkey(assets,materials,bodyType='donkey',horse=false){
 
 // One procession per visit. Each actor remains in the scene at the far bank.
 // Its simulation is independent of camera movement, visibility and fold state.
-export function caravan(assets,materials){
+export function caravan(assets,materials,stage=null){
   const root=new T.Group();
   const members=[];
   // Two handlers flank the five laden animals. The smaller leading
@@ -82,20 +83,30 @@ export function caravan(assets,materials){
     [3.74,.97],[4.7,1],[5.46,1.04,'rear']];
   for(const [gap,size,role] of order){
     const actor=role?walker(assets,materials,role):donkey(assets,materials);
+    if(stage){
+      // Wrap interior children in a ground-level crease so the caravan pops up like paper cutouts.
+      const leaf=new T.Group();
+      leaf.userData={hinge:true,foldAngle:Math.PI/2,flatHeight:.043,wobble:.21};
+      for(const child of [...actor.root.children])leaf.add(child);
+      actor.root.add(leaf);
+      stage.add(actor.root,role||'donkey',false);
+    }
     actor.root.scale.setScalar(size);
     root.add(actor.root);
-    members.push({...actor,start:gap+1.49,size,phase:gap*5});
+    members.push({...actor,start:gap+1.49,size,phase:gap*5,clock:0});
   }
-  let travel=0,clock=0,departed=false;
+  let travel=0,departed=false;
   function update(dt,walking=false){
     departed ||= walking;
     const stop=departed?11.01:.86;
-    clock+=dt;
+    const anyOpen=members.some(m=>foldOpenness(m.root)>0);
     const previous=travel;
-    const pace=Math.min(1,Math.sqrt(Math.max(0,stop-travel)/.35));
+    const pace=anyOpen?Math.min(1,Math.sqrt(Math.max(0,stop-travel)/.35)):0;
     travel=Math.min(stop,travel+dt*.46*pace);
     for(const member of members){
       const {root:rig,start,size}=member;
+      const active=foldOpenness(rig);
+      member.clock+=dt*active;
       const s=rig.userData.routeDistance=start-travel;
       const {x,y,z}=track(s);
       const front=track(s-.19),back=track(s+.19);
@@ -106,7 +117,7 @@ export function caravan(assets,materials){
       rig.rotation.y=Math.atan2(dx,dz);
       rig.rotation.x=Math.atan2(back.y-front.y,length);
       member.phase+=(travel-previous)*length/.38*Math.PI/(size*(rig.name==='donkey' ? .252 : .246));
-      member.pose(member.phase,pace,clock);
+      member.pose(member.phase,pace*active,member.clock);
     }
   }
   update(0);

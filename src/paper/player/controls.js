@@ -84,8 +84,10 @@ export function createControls({ domElement, camera, traveller, path, inspect })
   // ---- route finding (grid A* around the traveller; only used when the straight line is blocked) ---------------
   const RS = C.routeCell ?? 0.15; // cell size (world units)
   const bounds=path?.bounds;
-  // Both ends of a detour may lie far from the only crossing of the creek.
-  const range=bounds ? Math.max(bounds.right-bounds.left,bounds.bottom-bounds.top)+2*RS : C.routeSpan ?? 12;
+  // Cap the A* window to a single scroll segment so multi-chapter scrolls
+  // never grow the grid quadratically; recenter the window around (start,goal).
+  const span = bounds ? Math.max(bounds.right - bounds.left, bounds.bottom - bounds.top) + 2 * RS : C.routeSpan ?? 12;
+  const range = Math.min(span, 48);
   const RN = Math.max(16, Math.ceil(range / RS) | 1); // cells across
   const RNN = RN * RN;
   const rOpen = new Int8Array(RNN); // -1 unknown, 0 blocked, 1 open
@@ -138,8 +140,14 @@ export function createControls({ domElement, camera, traveller, path, inspect })
   /** Plans a route from the traveller to (tx,tz). Fills `route`; false when there is none inside the window. */
   function planRoute(px, pz, tx, tz) {
     route.length = 0; routeI = 0;
-    rX0 = (bounds ? bounds.left + bounds.right : px + tx) / 2 - ((RN - 1) / 2) * RS;
-    rZ0 = (bounds ? bounds.top + bounds.bottom : pz + tz) / 2 - ((RN - 1) / 2) * RS;
+    const halfSpan = ((RN - 1) / 2) * RS;
+    if (bounds && bounds.right - bounds.left <= (RN - 3) * RS) {
+      rX0 = (bounds.left + bounds.right) / 2 - halfSpan;
+    } else {
+      const cx = (px + tx) / 2;
+      rX0 = bounds ? Math.max(bounds.left - RS, Math.min(bounds.right + RS - halfSpan * 2, cx - halfSpan)) : cx - halfSpan;
+    }
+    rZ0 = (bounds ? bounds.top + bounds.bottom : pz + tz) / 2 - halfSpan;
     const sx = Math.round((px - rX0) / RS); const sz = Math.round((pz - rZ0) / RS);
     const gx = Math.round((tx - rX0) / RS); const gz = Math.round((tz - rZ0) / RS);
     if (sx < 0 || sz < 0 || sx >= RN || sz >= RN || gx < 0 || gz < 0 || gx >= RN || gz >= RN) return false;

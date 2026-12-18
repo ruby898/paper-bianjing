@@ -8,16 +8,7 @@ import { buffer } from 'node:stream/consumers';
 import { fileURLToPath } from 'node:url';
 
 process.chdir(fileURLToPath(new URL('../../', import.meta.url)));
-const shots = {
-  '01-01': {page:'review',width:1130,height:700,x:-1.09,z:-2.05,pitch:15,distance:28,fov:8},
-  '01-02': {page:'inlet',width:2668,height:885,x:-10.78,z:-.4,pitch:25,distance:56,fov:9.6,unfold:true},
-  '01-03': {page:'inn',feet:[-9.14,.1],width:1040,height:700,x:-9.18,z:-3.84,pitch:21,distance:24,fov:9.35},
-  '01-04': {page:'yard',feet:[-13.4,-1],width:1420,height:875,x:-14.79,z:-5.12,pitch:18.5,distance:28,fov:10.25},
-  '01-05': {page:'grove',feet:[-22,1],width:2730,height:1565,x:-22.08,z:-1.42,pitch:19,distance:32,fov:10.5},
-  '01-06': {page:'farm',feet:[-31.07,-2.61],width:1770,height:1190,x:-31.14,z:-4.95,pitch:36,distance:29,fov:11.35},
-  '01-07': {page:'near',feet:[-28.7,3.2],width:1230,height:720,x:-28.33,z:1.17,pitch:24,distance:26,fov:7.15},
-  '01-08': {page:'far',feet:[-24.26,-5.1],width:840,height:730,x:-25.05,z:-6.15,pitch:37,distance:23,fov:10.4},
-};
+import {shots} from './shots.js';
 const origin = 'http://127.0.0.1:53619';
 const token = randomUUID();
 const page = (await readFile('index.html', 'utf8'))
@@ -35,6 +26,8 @@ const reviewView = `
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     post.enabled=false;
+    const hudEl=document.querySelector('#overview-hud');
+    if(hudEl)hudEl.hidden=true;
 `;
 const server = await createServer({
   server: { host:'127.0.0.1', port:53619, strictPort:true, cors:false, hmr:false },
@@ -57,9 +50,10 @@ const server = await createServer({
           res.setHeader('Content-Type', 'text/html;charset=utf-8');
           return res.end(page.replace('<body ', '<body data-shot="'+id+'" data-width="'+shots[id].width+'" data-height="'+shots[id].height+'" '));
         }
-        const match = /^\/save-frame\/(01-0[1-8])$/.exec(req.url);
+        const match = /^\/save-frame\/(01-0[1-8]|02-0[1-4])$/.exec(req.url);
         if (!match) return next();
-        const output = 'doc/scenes/01-countryside/implementation/'+match[1]+'.png';
+        const folder = shots[match[1]].dir || '01-countryside';
+        const output = 'doc/scenes/'+folder+'/implementation/'+match[1]+'.png';
         if (req.method !== 'POST' || req.headers.origin !== origin ||
             req.headers['x-token'] !== token || !(Number(req.headers['content-length']) <= shots[match[1]].width*shots[match[1]].height*5)) {
           res.writeHead(403).end();

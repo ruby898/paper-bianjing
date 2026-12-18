@@ -1,0 +1,14 @@
+*{box-sizing:border-box}body{margin:0;color:#3f392b;background:#f7f4eb;font:14px/1.55 system-ui}header,nav,.actions,#angles,.filters{display:flex;align-items:center;gap:10px}
+header{height:76px;padding:0 3vw;border-bottom:1px solid #cfc6b1}b{background:#97412c;color:white;padding:1px 6px;font:24px serif;border-radius:3px}h1,h2{font:600 26px "Songti SC",serif;margin:0}header a{margin-left:auto}a{color:#395f57}span,small{color:#756b5c}
+main{display:grid;grid-template-columns:53% 47%;height:calc(100dvh - 76px)}
+section,article{padding:20px 3vw;min-width:0;overflow:auto}section{display:flex;flex-direction:column}article{background:radial-gradient(ellipse at center,#fffef9,#ebe4d4);border-left:1px solid #d8cfbd}
+button,input,select{background:#fffcf6;border:1px solid #dad2bf;border-radius:5px;color:inherit;padding:7px 10px;font:inherit;cursor:pointer}button:hover{border-color:#99462e}button[aria-pressed=true]{background:#93432f;color:white}input{flex:1;min-width:70px;cursor:text}.filters{flex-wrap:wrap}
+nav{justify-content:space-between;margin:8px 0}nav button{padding:2px 10px}
+#items{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));overflow:auto;align-content:start}
+#items.list{grid-template-columns:1fr}.list button{display:flex;align-items:center;gap:18px}
+#items button{padding:6px 6px 10px}#items button.selected{border:1px solid #a54b30;background:#f8e9dc;color:#87381e}
+canvas{display:block;width:100%}.list canvas{width:74px}
+#viewer{height:clamp(200px,42vh,580px);touch-action:none}#viewer canvas{height:100%;cursor:grab}
+.actions,#angles{justify-content:center;gap:4px;flex-wrap:wrap;margin:10px 0}#angles button{font-size:13px;padding:4px 7px}
+#info{margin-top:18px;border-top:1px solid #d6cbb6;padding-top:14px;line-height:1.9;overflow-wrap:anywhere}#info span{display:inline-block;min-width:74px}
+@media(max-width:780px){header{height:56px}h1{font-size:19px}#stats{display:none}main{display:flex;flex-direction:column;height:auto}article{order:-1}section,article{padding:12px 4vw}#viewer{height:28vh}#info{font-size:12px;margin:6px 0;padding-top:6px}#items{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));max-height:64vh}#angles button{padding:3px 5px}h2{font-size:21px}}

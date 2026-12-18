@@ -1,4 +1,8 @@
-"""Folded paper scholar for the walking rig. Build with Blender in background mode."""
+"""Slotted card scholar for the walking rig. Build with Blender in background mode.
+
+Follows the Papertrails traveller: every part is a flat card with a cream paper core on its cut
+edges, and front cards cross side cards through the centre. No hat, staff or lantern.
+"""
 import math
 from pathlib import Path
 import struct
@@ -20,7 +24,7 @@ pigment = nodes.new('ShaderNodeVertexColor')
 pigment.layer_name = 'ink'
 paper.node_tree.links.new(pigment.outputs['Color'], nodes.get('Principled BSDF').inputs['Base Color'])
 
-# Hand-cut pattern coordinates (right, up, forward). 600 units = the existing 0.6 hero.
+# Pattern coordinates in millimetres: (x, up, forward). +x is the scholar's left. 600 = hero height.
 def xyz(p):
     x, y, z = p
     return Vector((x, -z, y)) * .001
@@ -32,15 +36,56 @@ def linear(h):
     return tuple(channel(v/255) for v in bytes.fromhex(h)) + (1,)
 
 
-# The broad panels are for printed details. Narrow side folds turn the corner.
-folds = [(-.60,1),(.60,1),(.91,.69),(1,.29),(1,-.38),(.78,-.83),
-         (.43,-1),(-.43,-1),(-.78,-.83),(-1,-.38),(-1,.29),(-.91,.69)]
-box = [(-1,1),(1,1),(1,-1),(-1,-1)]
-ink, hair, shine = '272232', '302b32', '50434a'
-cream, edge, gold = 'fff1cd', 'd3a675', 'e7b462'
-skin, blush = 'f5c08c', 'd87858'
-blue, shade, trim, light = '518e8c', '346a70', '234557', '9bc4ad'
-red, darkred = 'b54730', '7b3527'
+def shade(h, k=.91):
+    return bytes(round(v*k) for v in bytes.fromhex(h)).hex()
+
+
+# Card colours. The cream core shows on every cut edge, as on the traveller.
+core = 'fbf6ea'
+robe, ink, skin, hair, hair_edge = '6f8f8a', '3a3230', 'e4c4ab', '3b302c', '5a4b44'
+trousers, shoe = 'ebdcc0', '3e2c22'
+bamboo, cane, lid, wood = 'c9a262', '7f5a31', '9c7440', '6b4329'
+rust, pin, scroll_paper, label = 'bb6140', 'd9b26a', 'efe3c6', 'f4ead2'
+AXIS = {'side': (1, 0, 0), 'front': (0, 0, 1), 'top': (0, 1, 0)}
+
+
+def lift(plane, u, v, w):
+    # side: (forward, up) at x=w. front: (x, up) at forward=w. top: (x, forward) at up=w.
+    if plane == 'side':
+        return (w, v, u)
+    if plane == 'front':
+        return (u, v, w)
+    return (u, w, v)
+
+
+def newell(pts):
+    n = [0, 0, 0]
+    for (x0, y0, z0), (x1, y1, z1) in zip(pts, pts[1:] + pts[:1]):
+        n[0] += (y0-y1)*(z0+z1)
+        n[1] += (z0-z1)*(x0+x1)
+        n[2] += (x0-x1)*(y0+y1)
+    return n
+
+
+def octagon(cu, cv, r, n=8, turn=.5):
+    return [(cu + r*math.cos((i+turn)*math.tau/n), cv + r*math.sin((i+turn)*math.tau/n)) for i in range(n)]
+
+
+def band(line, w):
+    # A strip of width w on the left of a polyline (2D, mitred joins).
+    def left(a, b):
+        dx, dy = b[0]-a[0], b[1]-a[1]
+        l = math.hypot(dx, dy)
+        return (-dy/l, dx/l)
+    side = []
+    for i, p in enumerate(line):
+        ns = [left(line[j], line[j+1]) for j in (i-1, i) if 0 <= j < len(line)-1]
+        nx, ny = sum(n[0] for n in ns), sum(n[1] for n in ns)
+        l = math.hypot(nx, ny)
+        nx, ny = nx/l, ny/l
+        k = w / max(.3, nx*ns[0][0] + ny*ns[0][1])
+        side.append((p[0]+nx*k, p[1]+ny*k))
+    return list(line) + side[::-1]
 
 
 class Piece:
@@ -54,199 +99,178 @@ class Piece:
         self.obj.location = self.origin - (parent.origin if parent else Vector())
         self.vertices, self.faces, self.colors = [], [], []
 
-    def face(self, pts, color):
-        n = len(self.vertices)
+    def face(self, pts, color, out):
+        n = newell(pts)
+        if sum(a*b for a, b in zip(n, out)) < 0:
+            pts = pts[::-1]
+        i = len(self.vertices)
         self.vertices.extend(xyz(p)-self.origin for p in pts)
-        self.faces.append(tuple(range(n, n+len(pts))))
+        self.faces.append(tuple(range(i, i+len(pts))))
         self.colors.append(linear(color))
 
-    def fold(self, rows, color, shape=folds):
-        # Each row gives height, half width, half depth, and centre x,z.
-        rings = [[(x+w*u, y, z+d*v) for u,v in shape] for y,w,d,x,z in rows]
-        self.face(rings[0][::-1], color if isinstance(color,str) else color[0])
-        for i,(low,high) in enumerate(zip(rings,rings[1:])):
-            for j in range(len(shape)):
-                k = (j+1)%len(shape)
-                self.face([low[j],low[k],high[k],high[j]],color if isinstance(color,str) else color[i])
-        self.face(rings[-1], color if isinstance(color,str) else color[-1])
+    def card(self, plane, pts, at, thick, color, back=None, edge=core):
+        """Cut a card from a 2D outline and give it thickness. Faces point outward."""
+        if back is None:
+            back = shade(color) if plane == 'front' else color
+        a = AXIS[plane]
+        pos = [lift(plane, u, v, at+thick/2) for u, v in pts]
+        neg = [lift(plane, u, v, at-thick/2) for u, v in pts]
+        self.face(pos, color, a)
+        self.face(neg, back, tuple(-c for c in a))
+        area = sum(u0*v1-u1*v0 for (u0, v0), (u1, v1) in zip(pts, pts[1:]+pts[:1]))
+        for j in range(len(pts)):
+            k = (j+1) % len(pts)
+            (u0, v0), (u1, v1) = pts[j], pts[k]
+            nu, nv = (v1-v0, u0-u1) if area > 0 else (v0-v1, u1-u0)
+            o = lift(plane, nu, nv, 0)
+            self.face([pos[j], pos[k], neg[k], neg[j]], edge, o)
 
-    def block(self,x,y,z,w,h,d,color):
-        self.fold([(y-h/2,w/2,d/2,x,z),(y+h/2,w/2,d/2,x,z)],color,box)
-
-    def cut(self, pts, depth, color, thick=0, rim=edge):
-        # Decorative cut-outs sit on the card. A negative thickness faces the back.
-        front = [(x,y,depth(x,y) if callable(depth) else depth) for x,y in pts]
-        if (sum(a*v-b*u for (a,b),(u,v) in zip(pts,pts[1:]+pts[:1])) < 0) != (thick<0):
-            front.reverse()
-        self.face(front,color)
-        if thick:
-            back = [(x,y,z-thick) for x,y,z in front]
-            self.face(back[::-1],color)
-            for j in range(len(pts)):
-                self.face([front[j-1],back[j-1],back[j],front[j]],rim)
-
-    def spot(self,x,y,w,h,z,color,n=10):
-        self.cut([(x+w*math.cos(i*math.tau/n),y+h*math.sin(i*math.tau/n)) for i in range(n)],z,color)
+    def rect(self, plane, u0, u1, v0, v1, at, thick, color, **kw):
+        self.card(plane, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], at, thick, color, **kw)
 
     def finish(self):
         mesh = self.obj.data
         mesh.from_pydata(self.vertices, [], self.faces)
         mesh.update()
         mesh.materials.append(paper)
-        col = mesh.color_attributes.new(name='ink',type='FLOAT_COLOR',domain='CORNER')
-        for face,color in zip(mesh.polygons,self.colors):
+        col = mesh.color_attributes.new(name='ink', type='FLOAT_COLOR', domain='CORNER')
+        for face, color in zip(mesh.polygons, self.colors):
             for i in face.loop_indices:
                 col.data[i].color = color
-        for name in ['paper','art']:
+        for name in ['paper', 'art']:
             layer = mesh.uv_layers.new(name=name)
-            for i,loop in enumerate(mesh.loops):
-                x,_,z = self.vertices[loop.vertex_index]
-                layer.data[i].uv = (x*.5+.5,z*.5) if name=='paper' else (-1,-1)
+            for i, loop in enumerate(mesh.loops):
+                x, _, z = self.vertices[loop.vertex_index]
+                layer.data[i].uv = (x*.5+.5, z*.5) if name == 'paper' else (-1, -1)
 
 
-root = bpy.data.objects.new('traveller',None)
+root = bpy.data.objects.new('traveller', None)
 bpy.context.collection.objects.link(root)
-body = Piece('body',pivot=(0,196,0))
-body.obj.parent = root
-# A long flared coat, open below the knee for the two moving paper shoes.
-body.fold([(136,78,73,0,0),(140,80,74,0,0),(149,79,72,0,0),(152,78,71,0,0),
-           (258,55,42,0,0),(280,54,41,0,0),(348,68,48,0,0),
-           (361,65,46,0,0),(377,31,30,0,0)],
-          [ink,trim,light,blue,shade,blue,blue,light])
-# Tucked skirt pleats and a narrow overlap below the sash.
-def skirt(x,y):
-    return 72-(y-152)*29/106
-for sign in [-1,1]:
-    body.cut([(sign*x,y) for x,y in [(25,253),(42,152),(26,152)]],skirt,shade)
-    body.cut([(sign*x,y) for x,y in [(24,248),(25,153),(21,153)]],skirt,light)
-body.cut([(-22,258),(-33,152),(-28,152),(-17,258)],skirt,trim)
-body.fold([(358,24,23,0,1),(400,26,24,0,2)],skin)
-# The lapel follows the creases at shoulder and chest. Each span is planar.
-def lapel(rows):
-    for (y0,x0,z0),(y1,x1,z1) in zip(rows,rows[1:]):
-        for w,d,c in [(11,0,trim),(7,1.4,cream)]:
-            body.cut([(x0-w,y0),(x0+w,y0),(x1+w,y1),(x1-w,y1)],
-                     lambda x,y:z0+d+(y-y0)*(z1-z0)/(y1-y0), c,1.6,trim)
 
-lapel([(374,-26,36),(361,-21,48),(348,-14,50),(321,4,48)])
-lapel([(374,26,38),(361,21,51),(348,14,53),(321,-4,51),(282,-26,46)])
-body.fold([(255,59,46,0,0),(260,60,47,0,0),(277,60,47,0,0),(281,58,46,0,0)],
-          [darkred,red,gold])
-body.cut([(-14,270),(-6,217),(5,205),(-2,267)],lambda x,y:50+(265-y)*.31,red,3,darkred)
-body.cut([(-9,268),(6,235),(17,232),(0,270)],lambda x,y:51+(264-y)*.31,darkred,2)
-body.spot(-7,268,11,11,53,gold,8)
-body.spot(-7,268,6,6,54,'a2c7aa',8)
-# Shoulder tapes run back to the book case.
-for s in [-1,1]:
-    body.cut([(s*x,y) for x,y in [(48,365),(57,361),(41,281),(32,281)]],
-             lambda x,y:49-(y-339)*.04-max(0,y-350)*.6,'81513b',3)
-    body.block(51*s,361,0,10,6,85,'996740')
+# ---- robe: a front panel and a back panel joined by the side profile card ------------------------
+HEM = 82
+body = Piece('body', pivot=(0, HEM, 0))
+body.obj.parent = root
+FRONT, BACK = 22, -40
+
+
+def front_x(y, base=88):
+    return base - (y-HEM)*26/168
+
+
+body.card('front', [(-88, HEM), (88, HEM), (62, 250), (68, 330), (74, 360), (54, 374), (22, 382),
+                    (-22, 382), (-54, 374), (-74, 360), (-68, 330), (-62, 250)], FRONT, 11, robe)
+body.card('front', [(-86, HEM), (86, HEM), (60, 250), (66, 330), (70, 358), (44, 372),
+                    (-44, 372), (-70, 358), (-66, 330), (-60, 250)], BACK, 11, shade(robe, .95))
+body.card('side', [(42, HEM), (31, 190), (30, 256), (36, 322), (32, 360), (20, 380), (-12, 384),
+                   (-34, 372), (-48, 340), (-50, 256), (-52, 190), (-60, HEM)], 0, 11, robe)
+# Black edging at the hem and the knee seam (lan) that names the Song scholar's robe.
+for y0, y1 in [(HEM, HEM+10), (126, 134)]:
+    for at, base in [(FRONT, 88), (BACK, 86)]:
+        body.card('front', [(-front_x(y0, base), y0), (front_x(y0, base), y0),
+                            (front_x(y1, base), y1), (-front_x(y1, base), y1)], at, 15, ink)
+    fwd = lambda y: 42 - (y-HEM)*11/108
+    bwd = lambda y: -60 + (y-HEM)*8/108
+    body.card('side', [(fwd(y0), y0), (bwd(y0), y0), (bwd(y1), y1), (fwd(y1), y1)], 0, 15, ink)
+# Crossed collar, left over right, with the white inner collar showing at the neck.
+body.card('front', [(-27, 382), (-13, 382), (4, 345), (-10, 345)], 28.5, 2, ink)
+body.card('front', [(27, 382), (35, 382), (9.8, 350), (1.8, 350)], 28.5, 2, core)
+body.card('front', [(12, 382), (27, 382), (-44, 292), (-58, 292)], 29.5, 3, ink)
+# Sash with a knot and two hanging tails.
+body.rect('front', -63, 63, 247, 262, FRONT, 17, ink)
+body.rect('front', -61, 61, 247, 262, BACK, 17, ink)
+body.rect('side', -53, 33, 247, 262, 0, 17, ink)
+body.card('front', octagon(10, 254, 8, 4, 0), 32, 3, rust)
+body.card('front', [(6, 249), (13, 249), (11, 184), (4, 187)], 31.5, 2, ink)
+body.card('front', [(15, 249), (22, 249), (26, 190), (19, 188)], 31.5, 2, ink)
+# Book case straps over the shoulders.
+for s in [-1, 1]:
+    body.card('side', band([(-52, 356), (-30, 378), (0, 384), (22, 378), (32, 356)], 8),
+              44*s, 6, wood)
 body.finish()
 
-head = Piece('head',body,(0,380,2))
-# Softly faceted folded face. Keep the printed expression on the flat front.
-head.fold([(380,28,35,0,18),(389,52,53,0,13),(407,72,66,0,6),
-           (433,80,70,0,2),(481,80,70,0,2),(502,67,66,0,0)],skin)
-for s in [-1,1]:
-    head.fold([(408,7,7,77*s,0),(420,14,13,79*s,0),(439,12,11,79*s,0),
-               (445,5,5,78*s,0)],skin)
-    head.spot(84*s,427,4,8,14,blush)
-    head.spot(26*s,437,6.7,10,73,'35262a')
-    head.spot(26*s-1.6,441,2,2.5,74,cream)
-    head.cut([(s*x,y) for x,y in [(15,455),(27,461),(36,460),(39,457),(28,457),(16,451)]],73,hair)
-    head.spot(35*s,419,8,4,73,'e89671')
-head.cut([(-10,412),(-2,409),(5,410),(10,414),(6,408),(0,406),(-7,408)],73,'98493a')
-# Swept hair and cut side locks, a tied indigo band, two flyaway tails.
-head.fold([(465,81,73,0,1),(485,86,76,0,0),(506,84,75,0,-1),
-           (524,70,65,0,-4),(538,44,46,0,-7),(542,24,26,0,-8)],hair)
-head.fold([(388,48,19,0,-39),(410,71,33,0,-43),(459,82,39,0,-39),
-           (484,84,39,0,-38)],hair)
-for s in [-1,1]:
-    head.fold([(422,3,6,72*s,24),(455,12,30,71*s,21),(483,17,32,68*s,20)],hair)
-    head.cut([(s*x,y) for x,y in [(67,484),(69,438),(55,460),(34,472),(4,480),(4,492)]],
-             lambda x,y:78-max(abs(x)-46,0)*.98,hair,3,ink)
-head.cut([(-43,486),(-38,459),(-11,471),(11,488),(25,488),(38,477),(28,495)],78,hair,2,ink)
-head.cut([(-41,489),(-24,482),(-9,483),(7,492),(-22,488)],79,shine)
-head.fold([(482,87,78,0,0),(485,88,79,0,0),(499,88,79,0,0),(502,86,78,0,0)],
-          [ink,trim,'608b89'])
-head.cut([(-10,492),(0,500),(10,492),(0,484)],80,gold,2)
-head.spot(0,492,4,4,81,'aadde0',6)
-head.fold([(532,29,27,0,-9),(541,32,30,0,-9),(547,37,33,0,-11),
-           (561,43,39,0,-13),(581,39,35,0,-13),(594,25,23,0,-13),(598,12,13,0,-13)],
-          [trim,red,hair,hair,hair,shine])
-head.cut([(-16,554),(-9,580),(2,589),(-5,569),(-8,554)],lambda x,y:28-(y-554)*.4,shine)
-head.cut([(-64,550),(57,543),(66,547),(60,553),(-62,555)],-6,gold,6,'905633')
-head.spot(61,548,8,8,-4,'82b797',8)
-for pts,z in [
-    ([(-30,493),(-68,452),(-108,440),(-95,435),(-99,424),(-59,438),(-14,481)],-81),
-    ([(-18,490),(-41,433),(-72,403),(-56,404),(-55,395),(-26,429),(-6,488)],-85)]:
-    head.cut(pts,z,trim,-4,'628383')
-head.block(-21,489,-81,26,21,14,shade)
+# ---- head: profile card, face card, hair shell and a top knot with one pin ------------------------
+head = Piece('head', body, (0, 382, 0))
+head.card('side', [(-16, 366), (16, 366), (18, 400), (-16, 400)], 0, 14, skin)
+head.card('side', [(10, 392), (34, 395), (42, 408), (44, 428), (48, 440), (44, 446), (53, 455),
+                   (46, 463), (42, 470), (44, 496), (30, 514), (-22, 514), (-26, 404), (-14, 394)], 0, 14, skin)
+head.card('front', [(-40, 392), (40, 392), (58, 410), (62, 488), (48, 514), (-48, 514), (-62, 488),
+                    (-58, 410)], 22, 8, skin, back=hair)
+for s in [-1, 1]:
+    head.rect('front', 17*s, 27*s, 451, 463, 26.6, 1.2, '2e2622')
+    head.card('front', [(15*s, 474), (30*s, 475), (30*s, 479), (15*s, 478)], 26.6, 1.2, ink)
+    head.rect('side', 34, 42, 451, 463, 7.6*s, 1.2, '2e2622')
+# Black hair card is dyed through, so its cut edges stay dark instead of showing a cream core.
+head.card('front', [(-46, 406), (46, 406), (62, 430), (66, 500), (50, 534), (18, 546), (-18, 546),
+                    (-50, 534), (-66, 500), (-62, 430)], -20, 12, hair, back=hair, edge=hair_edge)
+head.card('side', [(30, 514), (26, 532), (0, 548), (-38, 544), (-64, 520), (-74, 472), (-66, 422),
+                   (-44, 402), (-14, 404), (-6, 434), (-6, 472), (6, 496), (20, 508)], 0, 24, hair,
+          edge=hair_edge)
+head.card('front', [(-62, 486), (-56, 514), (-34, 528), (0, 532), (34, 528), (56, 514), (62, 486),
+                    (54, 488), (42, 504), (18, 509), (0, 510), (-18, 509), (-42, 504), (-54, 488)],
+          27.5, 3, hair, back=hair, edge=hair_edge)
+head.card('front', octagon(0, 571, 26), -6, 12, hair, back=hair, edge=hair_edge)
+head.card('side', octagon(-6, 571, 26), 0, 12, hair, edge=hair_edge)
+head.rect('front', -18, 18, 546, 554, -6, 16, rust)
+head.rect('side', -24, 12, 546, 554, 0, 16, rust)
+head.card('front', [(-52, 570), (-46, 567), (44, 567), (44, 565), (54, 565), (54, 575), (44, 575),
+                    (44, 573), (-46, 573)], -6, 5, pin, back=pin)
 head.finish()
 
-# Fitted backpack with separate flap, stitched binding and a rolled text.
-pack = Piece('book_case',body)
-pack.block(0,316,-74,113,125,55,'8c4f2f')
-pack.block(0,310,-103,102,98,4,'bc7841')
-for s in [-1,1]:
-    pack.block(50*s,316,-104,6,122,6,'613a2b')
-    pack.block(32*s,322,-78,9,130,64,'66392c')
-    pack.block(32*s,320,-111,5,121,3,'d69653')
-pack.block(0,356,-107,118,46,9,'ca884b')
-pack.block(0,337,-112,118,7,4,'683b2b')
-pack.block(0,328,-113,18,34,5,darkred)
-pack.block(0,324,-116,12,11,3,gold)
-pack.block(0,256,-78,118,8,65,'603c32')
-pack.block(0,381,-78,120,9,65,'653b2b')
+# ---- bamboo book case with a rolled scroll on the lid ------------------------------------------
+pack = Piece('book_case', body)
+for s in [-1, 1]:
+    pack.rect('side', -150, -50, 220, 366, 56*s, 10, bamboo)
+    for f0, f1 in [(-150, -140), (-60, -50)]:
+        pack.rect('side', f0, f1, 216, 372, 61.5*s, 3, cane)
+    for y in [256, 296, 336]:
+        pack.rect('side', -140, -60, y, y+7, 61.5*s, 3, cane)
+    pack.rect('front', 50*s, 61*s, 216, 372, -153, 4, cane, back=cane)
+pack.rect('front', -61, 61, 220, 366, -146, 10, bamboo, back=bamboo)
+pack.rect('top', -61, 61, -150, -50, 224, 8, shade(bamboo, .8))
+pack.rect('top', -66, 66, -155, -46, 369, 8, lid)
+for y in [256, 296, 336]:
+    pack.rect('front', -50, 50, y, y+7, -152.5, 3, cane, back=cane)
+pack.rect('front', -14, 14, 288, 336, -155, 2, label, back=label)
+pack.rect('front', -6, 6, 294, 306, -156.5, 1.5, rust, back=rust)
 pack.finish()
-scroll = Piece('scroll',pack)
-def tube(x,y,z,r,h,c):
-    shape = [(math.cos(a*math.tau/10),-math.sin(a*math.tau/10)) for a in range(10)]
-    scroll.fold([(y,r,r,x,z),(y+h,r,r,x,z)],c,shape)
-tube(70,271,-95,19,166,cream)
-tube(70,437,-95,15,1,'ba8048')
-tube(70,438,-95,11,1,'ffe6a6')
-tube(70,439,-95,6,9,'71412b')
-for y in [290,355,413]:
-    tube(70,y,-95,20,9,red if y==413 else '81482e')
-    if y < 400:
-        scroll.block(57,y+4.5,-95,19,9,40,'81482e')
+scroll = Piece('scroll', pack)
+scroll.card('side', octagon(-104, 394, 21), 0, 140, scroll_paper, edge=scroll_paper)
+for s in [-1, 1]:
+    scroll.card('side', octagon(-104, 394, 12), 76*s, 12, wood, edge=wood)
+scroll.card('side', octagon(-104, 394, 22.5), 16, 7, rust, edge=rust)
 scroll.finish()
 
-for side,s in [('l',1),('r',-1)]:
-    leg = Piece('leg_'+side,pivot=(s*33,196,0))
+# ---- limbs: profile cards on hinges ----------------------------------------------------------------
+for side, s in [('l', 1), ('r', -1)]:
+    leg = Piece('leg_'+side, pivot=(s*30, HEM+2, 0))
     leg.obj.parent = root
-    leg.fold([(19,16,18,s*33,0),(66,20,22,s*33,0),(72,21,24,s*33,0),
-              (85,25,25,s*33,0),(196,23,24,s*33,0)],[cream,edge,trim,shade])
-    leg.fold([(0,24,45,s*33,15),(5,26,47,s*33,15),(11,26,47,s*33,15),
-              (23,25,45,s*33,15),(32,22,32,s*33,4)],[ink,edge,hair,hair])
+    leg.card('side', [(-20, 24), (20, 24), (14, HEM+8), (-18, HEM+8)], 30*s, 12, trousers)
+    leg.card('side', [(-34, 0), (54, 0), (64, 10), (68, 30), (56, 26), (40, 30), (14, 36),
+                      (-28, 34), (-36, 18)], 30*s, 15, shoe)
     leg.finish()
-    arm = Piece('arm_'+side,body,(s*71,350,0))
-    # Broad sleeve, white turned cuff, hand at the lifted front corner.
-    arm.fold([(206,28,38,105*s,18),(212,30,42,104*s,18),
-              (222,32,45,103*s,17),(227,32,45,103*s,16),
-              (272,30,42,95*s,8),(332,28,36,80*s,1),
-              (353,24,29,72*s,0),(362,14,18,67*s,0)],
-             [ink,trim,light,blue,blue,blue,light])
-    arm.fold([(198,20,23,105*s,28),(204,23,26,104*s,25),
-              (222,18,25,103*s,22)],cream)
-    arm.fold([(178,10,10,106*s,32),(187,16,17,106*s,32),
-              (205,15,15,105*s,31)],skin)
+    arm = Piece('arm_'+side, body, (s*80, 366, 0))
+    # Wide sleeve hanging from the shoulder, black-edged opening, the hand just showing in front.
+    arm.card('side', [(-26, 376), (24, 376), (34, 330), (50, 264), (58, 238), (52, 214), (28, 203),
+                      (-24, 205), (-44, 222), (-46, 264), (-36, 330)], 80*s, 12, robe)
+    arm.card('side', band([(58, 238), (52, 214), (28, 203), (-24, 205), (-44, 222)], 10),
+             80*s, 16, ink)
+    arm.card('side', [(36, 214), (52, 212), (64, 200), (58, 190), (42, 192), (32, 202)], 80*s, 14, skin)
     arm.finish()
 
 # Save the editable hierarchy only on request. Never overwrite manual Blender edits on rebuild.
 args = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 with TemporaryDirectory(dir=None if '--check' in args else OUT.parent) as folder:
     tmp = Path(folder) / OUT.name
-    result = bpy.ops.export_scene.gltf(filepath=str(tmp),export_format='GLB',export_yup=True,
-        export_extras=True,export_texcoords=True,export_vertex_color='ACTIVE')
+    result = bpy.ops.export_scene.gltf(filepath=str(tmp), export_format='GLB', export_yup=True,
+        export_extras=True, export_texcoords=True, export_vertex_color='ACTIVE')
     data = tmp.read_bytes()
-    if 'FINISHED' not in result or struct.unpack('<4sII', data[:12]) != (b'glTF',2,len(data)):
+    if 'FINISHED' not in result or struct.unpack('<4sII', data[:12]) != (b'glTF', 2, len(data)):
         raise RuntimeError('Incomplete scholar export')
     if '--check' in args:
         if data != OUT.read_bytes():
             raise RuntimeError('Scholar differs from the runtime model')
-        print('Verified scholar GLB',len(data))
+        print('Verified scholar GLB', len(data))
     else:
         tmp.replace(OUT)
         if '--blend' in args:
@@ -255,6 +279,6 @@ with TemporaryDirectory(dir=None if '--check' in args else OUT.parent) as folder
                     if area.type == 'VIEW_3D':
                         view = area.spaces.active
                         view.region_3d.view_distance = 1.25
-                        view.region_3d.view_location = (0,0,.30)
+                        view.region_3d.view_location = (0, 0, .30)
                         view.shading.color_type = 'VERTEX'
-            bpy.ops.wm.save_as_mainfile(filepath=str(Path(__file__).with_suffix('.blend')),compress=True)
+            bpy.ops.wm.save_as_mainfile(filepath=str(Path(__file__).with_suffix('.blend')), compress=True)

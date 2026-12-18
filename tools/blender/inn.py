@@ -15,7 +15,9 @@ def build(Card, stroke, oval):
         return [(x,y),(x+w,y),(x+w,y+h),(x,y+h)]
 
     def beam(c, a, b, w=.035, col=wood, d=.018):
-        c.add(stroke([a,b],w),col,d,0 if w<.023 else .008,bark)
+        # Keep relief strips strictly clear of the base card surface so DoubleSide never z-fights.
+        thick = 0 if w < .023 else min(.005, max(0, d - .013))
+        c.add(stroke([a,b],w),col,d,thick,bark)
 
     def window(c, x, y, w, h):
         c.outline(rect(x,y,w,h),'48534a',.015,.006)

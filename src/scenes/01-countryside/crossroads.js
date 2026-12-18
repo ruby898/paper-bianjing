@@ -3,6 +3,7 @@ import {walker,donkey} from './caravan.js';
 import {road,farBend} from './terrain.js';
 import {farmHut,cattle,stoneLog,walls,hedges,well} from './planting.js';
 import {placeCut} from './yard.js';
+import {foldOpenness} from './stage.js';
 
 // A travelling assembly has a single crease at ground level. World motion
 // belongs to the base, gait belongs to the rig inside that crease.
@@ -42,7 +43,7 @@ export function crossroads(stage,assets,materials,scenery,village){
     const base=foot(stage,body,'ox');
     base.position.set(x,.012,z);
     base.rotation.y=yaw;
-    return {base,head};
+    return {base,head,clock:0};
   });
 
   function walk(role,cargo=false){
@@ -109,19 +110,23 @@ export function crossroads(stage,assets,materials,scenery,village){
   function party(name,path,order,run,rate){
     const curve=new CatmullRomCurve3(path.map(([x,z])=>new Vector3(x,.012,z)));
     const length=curve.getLength();
-    const members=order.map(([at,rig,size])=>({at,rig,base:foot(stage,rig.root,name,size)}));
+    const members=order.map(([at,rig,size])=>({at,rig,base:foot(stage,rig.root,name,size),clock:0}));
     const tangent=new Vector3();
     let started=false,travel=0;
     function update(dt,time,visitor){
       if(!started && visitor)started=members.some(({base})=>base.position.distanceTo(visitor)<3.8);
-      const step=started?Math.min(run-travel,dt*rate*Math.sqrt(Math.min(1,(run-travel)/.32))):0;
+      const anyOpen=members.some(({base})=>foldOpenness(base)>0 || (visitor && base.position.distanceTo(visitor)<5.4));
+      const step=started && anyOpen?Math.min(run-travel,dt*rate*Math.sqrt(Math.min(1,(run-travel)/.32))):0;
       travel+=step;
-      for(const {at,rig,base} of members){
+      for(const member of members){
+        const {at,rig,base}=member;
+        const active=foldOpenness(base);
+        member.clock+=dt*active;
         const t=(at+travel)/length;
         curve.getPointAt(t,base.position);
         curve.getTangentAt(t,tangent);
         base.rotation.y=Math.atan2(tangent.x,tangent.z);
-        rig.pose((travel+at)*Math.PI/(.246*base.scale.x),dt?step/(dt*rate):0,time);
+        rig.pose((travel+at)*Math.PI/(.246*base.scale.x),(dt?step/(dt*rate):0)*active,member.clock);
       }
     }
     update(0,0);
@@ -157,9 +162,11 @@ export function crossroads(stage,assets,materials,scenery,village){
     {id:'farm',objects:[...farm,carrier],anchors:[...farm,village.porter,village.farmer]},near,far];
   function update(dt,time,visitor){
     for(const group of [near,far])group.update(dt,time,visitor);
-    for(const [i,{head}] of oxen.entries()){
-      head.rotation.y=.24*Math.sin(time*.64+i);
-      head.rotation.x=(i?.4:.03)+.112*Math.sin(time*1.07+i);
+    for(const [i,ox] of oxen.entries()){
+      const active=foldOpenness(ox.base);
+      ox.clock+=dt*active;
+      ox.head.rotation.y=.24*Math.sin(ox.clock*.64+i);
+      ox.head.rotation.x=(i?.4:.03)+.112*Math.sin(ox.clock*1.07+i);
     }
   }
   return {points,update};

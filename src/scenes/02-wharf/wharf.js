@@ -1,0 +1,644 @@
+import * as T from 'three';
+import {mulberry32} from '../../paper/core/rng.js';
+import {plant,foldOpenness} from '../01-countryside/stage.js';
+import {placeCut} from '../01-countryside/yard.js';
+import {donkey} from '../01-countryside/caravan.js';
+import {SEAM_X,WHARF_LEFT,road,northBank,southBank,dryLand} from './terrain.js';
+
+function cloneAsset(source,name,materials){
+  const src=source.getObjectByName(name);
+  if(!src)throw new Error(`Missing wharf asset: ${name}`);
+  const obj=src.clone(true);
+  obj.traverse(o=>{
+    if(!o.isMesh)return;
+    o.material=materials.paper({vary:false});
+    o.castShadow=o.receiveShadow=true;
+  });
+  return obj;
+}
+
+export function buildWharf({gltfScene,sharedAssets,materials,stage,scenery,path}){
+  const root=new T.Group();
+  root.name='wharf-actors';
+  scenery.add(root);
+
+  function placeFoldable(assetName,kind,x,z,yaw=0,scale=1){
+    const obj=cloneAsset(gltfScene,assetName,materials);
+    obj.position.set(x,.012,z);
+    obj.rotation.y=yaw;
+    if(scale!==1)obj.scale.setScalar(scale);
+    stage.add(obj,kind);
+    return obj;
+  }
+
+  function placeBuilding(assetName,kind,x,z,yaw,bw,bh){
+    const obj=placeFoldable(assetName,kind,x,z,yaw);
+    if(bw && bh)path.addBox(x,z,bw,bh,yaw);
+    return obj;
+  }
+
+  // Reuse Chapter 01's high-detail foliage, willows, reeds, flowers and props!
+  function placeShared(name,x,z,size=1,angle=0,collideR=0){
+    if(!sharedAssets || !sharedAssets.getObjectByName(name))return null;
+    // Flowers are wide cut-out strips (~0.8u across): keep the entire strip strictly on dry land!
+    if(name==='flowers'){
+      const hw=.45*size;
+      const dx=hw*Math.cos(angle), dz=-hw*Math.sin(angle);
+      if(dryLand(x,z)<.38 || dryLand(x+dx,z+dz)<.28 || dryLand(x-dx,z-dz)<.28)return null;
+    }
+    plant(stage,sharedAssets,materials,name,x,z,size,angle);
+    if(collideR>0)path.addCircle(x,z,collideR);
+    return true;
+  }
+
+  // ---- 02-01: Bustling diagonal market street (两排敞开连廊商铺与临水酒肆夹出闹市斜街) --------
+  const riverTavern=placeBuilding('river_tavern','inn',-44.6,-1.96,-.24,1.45,.62);
+  // Cover the east pergola awning of river_tavern with its own collision box.
+  path.addBox(-44.6+1.965*Math.cos(-.24),-1.96-1.965*Math.sin(-.24),.68,.48,-.24);
+  placeFoldable('umbrella','bale',-41.65,-.55,-.24);
+  path.addCircle(-41.65,-.55,.22);
+  placeBuilding('revetment','fence',-44.9,1.52,-.18,1.25,.16);
+
+  // Continuous north-side open-front colonnaded shops seamlessly adjoining the twin thatched tea sheds!
+  placeBuilding('tea_shed','inn',-37.65,-3.65,-.12,1.18,.58);
+  const teaShed=placeBuilding('tea_shed','inn',-40.10,-3.24,-.20,1.18,.58);
+  const shopA=placeBuilding('open_shop','house',-42.75,-4.12,-.34,1.32,.60);
+  placeBuilding('open_shop','house',-45.55,-5.14,-.34,1.32,.60);
+  const shopC=placeBuilding('open_shop_wide','house',-48.50,-6.18,-.32,1.50,.62);
+  // Street-side Song festive cailou archway cleanly framing the bustling market shopfront (原画斜街彩楼欢门).
+  placeBuilding('cailou','house',-46.35,-4.35,-.34,.75,.18);
+  // Elevated 4-sloped pyramidal pavilion with left staircase right behind the twin tea sheds (原画商铺后高台小亭).
+  placeBuilding('hill_pavilion','house',-39.6,-6.35,-.10,.88,.84);
+  // Back-row tiled roofs & shops behind the 02-01 diagonal street (后排商铺).
+  placeBuilding('street_shop','house',-43.2,-7.65,-.20,1.08,.56);
+  placeBuilding('street_shop','house',-46.3,-8.15,-.18,1.08,.56);
+
+  // Outdoor dining tables & benches under/in front of the riverside tavern & thatched tea shed (门口饭桌长凳).
+  for(const [x,z,yaw] of [
+    [-42.75,-.34,-.24],[-44.10,-.58,-.24],[-45.45,-.92,-.24],
+    [-39.32,-1.68,-.20],[-40.50,-1.96,-.20],
+  ]){
+    placeBuilding('dining_table','bale',x,z,yaw,.32,.26);
+  }
+
+  // Standing shop signboards (立式「王家纸马」木招牌), fortune-teller stall (算命卦摊), wheelbarrow (独轮车) & wine-jar stalls.
+  placeBuilding('shop_sign','fence',-50.32,-5.92,-.28,.16,.14).userData.foldAnchor=shopC;
+  placeBuilding('shop_sign','fence',-41.55,-2.92,-.28,.16,.14).userData.foldAnchor=shopA;
+  placeBuilding('fortune_stall','bale',-47.75,-4.65,-.32,.34,.22);
+  placeBuilding('wheelbarrow','bale',-43.95,-3.25,-.34,.32,.18);
+  placeBuilding('market_stall','bale',-42.45,-3.18,-.34,.45,.20);
+  placeBuilding('market_stall','bale',-45.25,-4.20,-.34,.45,.20);
+  placeBuilding('market_stall','bale',-48.25,-5.24,-.32,.45,.20);
+
+  // Grain piles on the unloading plaza + boss sitting ON grain sack pointing at porters + greeting pair!
+  const grainA=placeBuilding('grain_pile','bale',-40.20,2.15,.2,.42,.28);
+  const grainB=placeBuilding('grain_pile','bale',-41.60,1.98,-.18,.42,.28);
+  placeBuilding('grain_pile','bale',-40.88,1.46,.08,.42,.28);
+  const bossObj=foldActor(cloneAsset(gltfScene,'unloading_boss',materials),'patron');
+  bossObj.position.set(-41.95,.012,1.55);
+  bossObj.rotation.y=Math.PI+.15;
+  path.addCircle(-41.95,1.55,.26);
+  const greetObj=foldActor(cloneAsset(gltfScene,'greeting_pair',materials),'townsfolk');
+  greetObj.position.set(-40.65,.012,-.58);
+  greetObj.rotation.y=.12;
+  path.addCircle(-40.65,-.58,.30);
+  for(const [x,z,yaw] of [[-43.7,-6.4,.22],[-50.4,-6.3,.1],[-60.7,-4.9,.15]]){
+    if(sharedAssets && sharedAssets.getObjectByName('wattle')){
+      placeCut(stage,sharedAssets,materials,'wattle',[x,z,yaw,.95]);
+    }
+  }
+
+  // ---- 02-02 & 02-03: North-South Market Street (南北向斜街：东侧彩楼货栈、西侧水榭与错落茶棚铺面)
+  const warehouse=placeBuilding('warehouse','house',-51.8,-4.55,.12,1.42,.68);
+  const cailou=placeBuilding('cailou','house',-54.1,-5.85,-1.25,.86,.30);
+  placeBuilding('street_shop_tall','house',-52.6,-7.85,-1.25,1.18,.60);
+  placeBuilding('umbrella','bale',-54.15,-3.55,-1.25,.32,.32);
+  placeBuilding('market_stall','bale',-54.25,-3.65,-1.25,.42,.20);
+
+  // Wide North-South street center (x ~ -56.0 .. -58.2) with mule-drawn cargo cart!
+  placeBuilding('cargo_cart','bale',-56.8,-5.95,-1.25,.55,.32);
+
+  // West side of the North-South street: staggered north-south rows from water_pavilion -> tea_shed -> open_shop -> tall shop!
+  const pavilion=placeBuilding('water_pavilion','inn',-62.2,-1.94,-.18,.92,.44);
+  placeBuilding('tea_shed','inn',-60.4,-4.25,1.28,1.18,.58);
+  placeBuilding('dining_table','bale',-59.05,-3.85,1.28,.34,.22);
+  placeBuilding('dining_table','bale',-58.95,-4.85,1.28,.34,.22);
+  const shopWest=placeBuilding('open_shop','house',-59.9,-6.85,1.28,1.35,.60);
+  placeBuilding('street_shop_tall','house',-59.0,-8.85,1.24,1.18,.60);
+  // Staggered north-south courtyard houses right behind water_pavilion, facing the river (compact, not stretched east-west!)
+  placeBuilding('street_shop','house',-64.6,-4.85,.08,1.08,.56);
+  placeBuilding('open_shop','house',-65.4,-7.35,.06,1.35,.60);
+  placeBuilding('warehouse','house',-68.6,-7.55,.06,1.42,.68);
+  // Gnarled riverside willows framing the curving tracker towpath (原画 02-03 纤道岸柳)
+  for(const [name,x,z,sz,ang] of [
+    ['old_willow',-64.4,-2.45,.92,-.25],
+    ['willow',-67.4,-2.95,.88,.18],
+  ])placeShared(name,x,z,sz,ang,.22);
+
+  // Roadside resting benches placed strictly in open frontage clear of all walls!
+  for(const [x,z,yaw] of [[-41.32,-2.65,-.20],[-50.3,-3.65,.12],[-57.4,-5.45,.10],[-63.8,-4.35,.12]]){
+    placeBuilding('road_bench','bale',x,z,yaw,.46,.18);
+  }
+  for(const [name,x,z,sz,ang] of [
+    ['bale',-46.1,-2.25,.85,.3],['bale',-53.4,-5.05,.9,.15],['bale',-68.1,-6.25,.88,.1],
+    ['pail',-40.8,-2.75,.95,.2],['pail',-45.95,-1.55,.95,.5],['pail',-52.8,-3.95,.95,1.1],
+  ])placeShared(name,x,z,sz,ang,0);
+
+  // Song-style swaying wine flags / shop banners (彩布酒旗), synced to rise/fold with their host building.
+  const flags=[];
+  for(const [x,z,yaw,phase,host] of [
+    [-41.55,-1.18,-.20,0,riverTavern],
+    [-53.8,-6.75,.08,1.3,cailou],
+    [-55.5,-6.95,.10,2.7,cailou],
+    [-61.6,-4.35,.12,4.1,shopWest],
+  ]){
+    const rig=cloneAsset(gltfScene,'wine_flag',materials);
+    const obj=foldActor(rig,'bale',.025,.22);
+    obj.position.set(x,.012,z);
+    obj.rotation.y=yaw;
+    obj.userData.foldAnchor=host;
+    flags.push({obj,cloth:rig.getObjectByName('wine_flag_cloth_pivot'),phase});
+  }
+
+  // Subtle roadside wildflowers strictly on dry land (east seam, willow roots, tea shed rear, south bank).
+  for(const [x,z,sz] of [
+    [-35.9,1.25,.62],[-36.4,3.75,.68],[-37.2,2.45,.58],[-38.1,3.55,.66],
+    [-39.0,-3.75,.60],[-40.6,-5.85,.64],[-46.6,.45,.62],[-49.2,.35,.58],
+    [-65.4,-4.05,.62],[-66.2,-4.75,.58],[-68.2,-5.25,.60],
+    [-64.5,8.75,.65],[-67.4,8.25,.68],[-69.4,7.95,.62],
+  ])placeShared('flowers',x,z,sz,x*1.7,0);
+
+  // ---- Reused Chapter 01 Trees, Willows, Reeds & Continuous North Margin Woodland --------------
+  // Key landmark willows along the banks & market corners.
+  for(const [kind,x,z,size,ang,r] of [
+    ['old_willow',-35.55,-4.35,.94,-.28,.26],
+    ['old_willow',-37.3,4.9,1.05,.3,.28],
+    ['old_willow',-38.4,3.1,.92,-.5,.26],
+    ['willow',-36.5,7.9,.95,-.4,.24],
+    ['old_willow',-46.7,1.15,.98,-.4,.26],
+    ['bank_tree',-49.3,.95,.95,.2,.24],
+    ['old_willow',-65.8,-4.35,1.05,.25,.28],
+    ['willow',-68.6,-5.85,.95,-.3,.24],
+    // South bank landmark willows (no player collision needed across river).
+    ['old_willow',-68.4,7.85,1.15,-.5,0],
+    ['willow',-65.8,8.55,1.05,.3,0],
+    ['bank_tree',-62.8,9.05,.95,.6,0],
+  ])placeShared(kind,x,z,size,ang,r);
+
+  // Continuous north-edge woodland band matching thinned Chapter 01 margin density.
+  const rand=mulberry32(2061);
+  for(let x=SEAM_X-.6;x>=WHARF_LEFT+.6;x-=1.45){
+    const px=x+(rand()-.5)*.55;
+    const pz=-(8.15+rand()*1.05);
+    if(path.interiorClearance(px,pz)<.20)continue;
+    const kind=rand()<.28?'flowers':'copse';
+    const sz=.44+rand()*.36;
+    placeShared(kind,px,pz,sz,rand()*6.28,0);
+  }
+  for(let x=SEAM_X-.8;x>=WHARF_LEFT+.8;x-=1.3){
+    // Occasional taller accent tree in open pockets behind the shops.
+    if(rand()<.28){
+      const px=x+(rand()-.5)*.6;
+      const pz=road(px)-2.4-rand()*3.8;
+      if(pz>-7.9 && path.interiorClearance(px,pz)>.36 && Math.abs(pz-road(px))>1.3){
+        const kind=rand()<.45?'flowers':(rand()<.55?'bank_tree':'fan_tree');
+        const sz=kind==='flowers'?.55+rand()*.25:.62+rand()*.26;
+        placeShared(kind,px,pz,sz,rand()*6.28,kind==='flowers'?0:.14*sz);
+      }
+    }
+    // Riverside reeds along the north bank waterline (reeds only; keep clear of buildings/pavilion!).
+    if(x<-37 && rand()<.62){
+      const px=x+(rand()-.5)*.5;
+      const pz=northBank(px)-.22-rand()*.16;
+      if(path.interiorClearance(px,pz)>.25)placeShared('reed',px,pz,.58+rand()*.28,rand()*6.28,0);
+    }
+  }
+  // Seam-blending foliage right along x = -35.5 .. -37.5 south of the road so lower-left Chapter 01 blends smoothly.
+  for(let z=4.2;z<=9.4;z+=1.05){
+    const px=-35.8-rand()*1.1;
+    if(dryLand(px,z)>.45){
+      const kind=rand()<.5?'copse':(rand()<.5?'reed':'flowers');
+      placeShared(kind,px,z,.82+rand()*.25,rand()*6.28,kind==='copse'?.16:0);
+    }
+  }
+
+  function foldActor(rig,kind,flatHeight=.035,delay=0){
+    const base=new T.Group();
+    const leaf=new T.Group();
+    leaf.userData={hinge:true,foldAngle:Math.PI/2,flatHeight,wobble:.21,delay};
+    leaf.add(rig);
+    base.add(leaf);
+    root.add(base);
+    stage.add(base,kind,false);
+    return base;
+  }
+
+  // South bank waterfront shops, umbrella dining stall & courtyards (02-04 河对岸商铺与大伞摊桌).
+  placeFoldable('street_shop','house',-69.2,8.65,-.18);
+  placeFoldable('street_shop','house',-66.4,9.12,-.16);
+  placeFoldable('umbrella','bale',-68.2,7.45,-.18);
+  placeFoldable('dining_table','bale',-67.5,7.72,-.18);
+
+  // ---- Dense Bian River Barge Fleet (hull-to-hull moored clusters, strictly inside water) ------
+  const boats=[];
+  function addBoat(assetName,x,z,yaw,phase,amp=.022){
+    const rig=cloneAsset(gltfScene,assetName,materials);
+    const obj=foldActor(rig,'boat',.025);
+    obj.position.set(x,.03,z);
+    obj.rotation.y=yaw;
+    const rec={obj,x,z,yaw,phase,amp,name:assetName};
+    boats.push(rec);
+    return rec;
+  }
+
+  // 02-01 docked barges + gangplank
+  const dockBoat1=addBoat('barge_dock',-42.65,4.45,.22,0);
+  addBoat('barge_dock',-40.85,6.85,.38,1.4);
+  const plankRig=cloneAsset(gltfScene,'gangplank',materials);
+  const plank=foldActor(plankRig,'bale',.02);
+  plank.position.set(-41.95,.14,3.02);
+  plank.rotation.y=-1.28;
+  plank.rotation.z=-.08;
+
+  // 02-02 dense moored cargo barges (properly spaced so no hulls/rudders overlap) + tall-masted barge
+  const cargoBoat=addBoat('barge_dock',-48.0,3.55,.16,.7);
+  const cargoBoat2=addBoat('barge_dock',-51.9,2.95,.13,1.9);
+  const cargoBoat3=addBoat('barge_dock',-55.2,1.85,.12,3.1);
+  addBoat('barge_dock',-49.6,5.35,.18,4.0);
+  addBoat('barge_dock',-53.4,4.55,.15,2.5);
+  // Exact 3-boat triangle matching original scroll 02-03/02-04:
+  // 1) Large moored cargo barge directly in front of water_pavilion, under the passing towline:
+  addBoat('barge_dock',-63.2,0.85,.08,2.1);
+  // 2) Tall-masted barge towed by the 6 trackers, tightly positioned so the towline is ~half as long & stays in one frame!
+  const mastBoat=addBoat('barge_mast',-59.0,2.85,.10,1.1,.018);
+
+  // Shore mooring posts + live short mooring ropes tying docked barges to the north bank!
+  const moorings=[];
+  const moorMat=new T.MeshBasicMaterial({color:0x5a4230,side:T.DoubleSide});
+  for(const [boat,px] of [[dockBoat1,-41.3],[cargoBoat,-47.3],[cargoBoat2,-50.6],[cargoBoat3,-53.9]]){
+    const pz=northBank(px)-.22;
+    const postRig=cloneAsset(gltfScene,'mooring_post',materials);
+    const postObj=foldActor(postRig,'fence',.02);
+    postObj.position.set(px,.012,pz);
+    path.addCircle(px,pz,.14);
+    const postTie=postRig.getObjectByName('mooring_post_tie');
+    const bowTie=boat.obj.getObjectByName('barge_dock_bow_tie');
+    if(postTie && bowTie){
+      const segs=6;
+      const posArr=new Float32Array(segs*12*3);
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.BufferAttribute(posArr,3));
+      const mesh=new T.Mesh(geo,moorMat);
+      mesh.frustumCulled=false;
+      root.add(mesh);
+      moorings.push({boat,mesh,postTie,bowTie,segs,posArr,geo,pts:Array.from({length:segs+1},()=>new T.Vector3())});
+    }
+  }
+
+  // 3) Mid-lower river sculling barge west & south of the pavilion barge (long oar trails into open water!)
+  const scullBoat=addBoat('barge_scull',-67.2,3.65,.08,2.6,.026);
+  addBoat('skiff_wharf',-64.8,6.95,-.22,.9,.028);
+  addBoat('skiff_open',-68.6,5.85,-.18,2.2,.028);
+
+  const mastTop=mastBoat.obj.getObjectByName('barge_mast_mast_top');
+  const oarPivot=scullBoat.obj.getObjectByName('barge_scull_oar_pivot');
+
+  // ---- Reused Chapter 01 Animals: tethered donkey at 02-01 tea shed & draft mule at 02-02 cart -
+  const beasts=[];
+  if(sharedAssets && sharedAssets.getObjectByName('saddle_body')){
+    const teaDonkey=donkey(sharedAssets,materials,'saddle',false);
+    const donkeyBase=foldActor(teaDonkey.root,'donkey',.043);
+    donkeyBase.position.set(-36.42,.012,-3.38);
+    donkeyBase.rotation.y=-1.2;
+    path.addCircle(-36.42,-3.38,.38);
+    beasts.push({actor:teaDonkey,base:donkeyBase,phase:.4,clock:0});
+
+    // Align the draft mule precisely between the twin shafts of cargo_cart (-56.8, -5.95, yaw=-1.25).
+    const cartYaw=-1.25, cx=-56.8+.84*Math.cos(cartYaw), cz=-5.95-.84*Math.sin(cartYaw);
+    const cartHorse=donkey(sharedAssets,materials,'loose',true);
+    const horseBase=foldActor(cartHorse.root,'horse',.043);
+    horseBase.position.set(cx,.012,cz);
+    horseBase.rotation.y=Math.PI/2+cartYaw;
+    path.addCircle(cx,cz,.38);
+    beasts.push({actor:cartHorse,base:horseBase,phase:2.1,clock:0});
+
+    // Led saddled horse on the upper 02-01 diagonal street (牵马人旁坐骑).
+    const ledHorse=donkey(sharedAssets,materials,'saddle',true);
+    const ledBase=foldActor(ledHorse.root,'horse',.043);
+    ledBase.position.set(-48.85,.012,-4.18);
+    ledBase.rotation.y=-1.35;
+    path.addCircle(-48.85,-4.18,.38);
+    beasts.push({actor:ledHorse,base:ledBase,phase:3.7,clock:0});
+  }
+
+  // ---- Seated Patrons, Diners & Fortune-Teller (aligned cleanly on benches, no table clipping!) -
+  const seated=[];
+  for(const [x,z,yaw,phase] of [
+    // 02-01 fortune-teller (unloading boss already sits on the grain sack at -41.95, 1.55)
+    [-47.65,-4.82,-.20,1.6],
+    // 02-01 eastern & western thatched tea sheds + front outdoor table benches (offset +0.36 along rotated bench normal)
+    [-37.05,-3.22,.15,.9],
+    [-37.55,-3.28,-.12,2.1],
+    [-38.10,-3.34,.20,3.6],
+    [-39.32,-2.88,-.2,1.1],
+    [-39.72,-2.84,.1,2.3],
+    [-40.12,-2.96,-.15,3.1],
+    [-40.52,-2.91,.2,4.0],
+    [-40.92,-3.04,-.25,5.2],
+    [-39.32-.36*Math.sin(-.20),-1.68-.36*Math.cos(-.20),-.20,2.0],
+    [-40.50-.36*Math.sin(-.20),-1.96-.36*Math.cos(-.20),-.20,3.7],
+    // 02-01 riverside tavern interior & outdoor dining table benches (north-side -0.36 bench clears main road!)
+    [-43.55,-1.63,-.15,1.4],
+    [-44.05,-1.73,.1,2.8],
+    [-44.55,-1.80,-.2,3.5],
+    [-45.05,-1.90,.15,4.6],
+    [-45.55,-2.00,-.1,5.7],
+    [-42.75-.36*Math.sin(-.24),-.34-.36*Math.cos(-.24),-.24,0.8],
+    [-44.10-.36*Math.sin(-.24),-.58-.36*Math.cos(-.24),-.24,2.2],
+    [-45.45-.36*Math.sin(-.24),-.92-.36*Math.cos(-.24),-.24,4.4],
+    // 02-02 & 02-03 tea shed & riverside shop patrons + 02-04 south-bank bench diners & river watcher
+    [-58.8,-3.5,.2,.7],
+    [-59.4,-3.55,-.15,2.4],
+    [-63.8,-4.25,.15,1.9],
+    [-67.5-.36*Math.sin(-.18),7.72-.36*Math.cos(-.18),-.18,1.2],
+    [-67.5+.36*Math.sin(-.18),7.72+.36*Math.cos(-.18),Math.PI-.18,3.3],
+    [-69.5,8.32,2.8,4.1],
+    // Corner umbrella booth vendor at the east entrance of the North-South street
+    [-53.95,-3.55,-1.25,2.2],
+  ]){
+    const rig=cloneAsset(gltfScene,'patron',materials);
+    const obj=foldActor(rig,'patron');
+    obj.position.set(x,.012,z);
+    obj.rotation.y=yaw;
+    path.addCircle(x,z,.20);
+    seated.push({obj,yaw,phase});
+  }
+
+  // Standing bystander beside greeting pair, horse groom, fortune-stall customer (02-01) & south-bank willow chatters (02-04).
+  for(const [x,z,yaw,phase] of [
+    [-41.32,-.56,.45,1.2],
+    [-47.65,-4.28,2.9,1.1],
+    [-49.55,-4.02,-.3,2.5],
+    [-66.5,7.85,.6,0.9],
+    [-66.1,7.72,-2.2,2.4],
+    [-65.75,7.92,-1.1,3.8],
+  ]){
+    const rig=cloneAsset(gltfScene,'townsfolk',materials);
+    const obj=foldActor(rig,'townsfolk');
+    obj.position.set(x,.012,z);
+    obj.rotation.y=yaw;
+    path.addCircle(x,z,.20);
+    seated.push({obj,yaw,phase});
+  }
+
+  // ---- Moving Workers & Strolling Townsfolk (everyone on foot has a live walking loop!) --------
+  const walkers=[];
+  for(const [asset,x0,z0,x1,z1,speed,phase] of [
+    // Porters unloading sacks along 02-01 gangplank/plaza (clear of grain piles & main road) & 02-02 warehouses
+    ['porter',-42.45,2.22,-42.15,1.42,.32,0],
+    ['porter',-41.75,1.35,-42.95,1.18,.28,2.1],
+    ['porter',-39.35,2.45,-39.65,1.72,.26,4.0],
+    ['porter',-48.6,.35,-50.6,-2.75,.26,1.7],
+    ['porter',-55.9,-1.45,-56.5,-3.95,.28,3.1],
+    ['porter',-57.2,-1.55,-57.5,-4.05,.25,4.4],
+    ['porter',-56.5,-1.85,-57.0,-4.35,.24,1.1],
+    ['peddler',-55.6,-7.15,-55.1,-8.85,.20,2.2],
+    // Far-background farmer carrying shoulder pole along the northern field path behind the oxen & tea shed!
+    ['peddler',-35.8,-7.25,-39.5,-7.45,.18,1.4],
+    // Peddlers carrying shoulder poles along the 02-01 diagonal street centerline & 02-02 market
+    ['peddler',-41.2,-2.12,-45.2,-3.42,.22,.8],
+    ['peddler',-44.2,-2.80,-47.8,-3.95,.20,3.4],
+    ['peddler',-51.8,-3.1,-54.6,-3.5,.20,2.7],
+    // Strolling townsfolk along the river-mouth plaza, market lanes & stilt pavilion
+    ['townsfolk',-38.4,.5,-40.95,-.15,.20,.4],
+    ['townsfolk',-41.6,-1.45,-38.8,-1.05,.18,2.1],
+    ['townsfolk',-43.2,.35,-46.8,.15,.19,1.5],
+    ['townsfolk',-49.5,-2.85,-53.4,-3.15,.19,1.2],
+    ['townsfolk',-55.8,-2.65,-60.2,-2.95,.17,3.8],
+    ['townsfolk',-63.2,-3.55,-66.8,-4.25,.18,5.1],
+    ['townsfolk',-66.2,-5.0,-69.6,-5.8,.17,.9],
+  ]){
+    const rig=cloneAsset(gltfScene,asset,materials);
+    const obj=foldActor(rig,asset);
+    path.addDynamicCircle(()=>obj.position,.20);
+    walkers.push({
+      asset,obj,x0,z0,x1,z1,speed,phase,walkTime:0,
+      legL:rig.getObjectByName(`${asset}_leg_l`),
+      legR:rig.getObjectByName(`${asset}_leg_r`),
+      armL:rig.getObjectByName(`${asset}_arm_l`),
+      armR:rig.getObjectByName(`${asset}_arm_r`),
+    });
+  }
+
+  // ---- Trackers hauling ONE continuous towline through all 6 hooks to the mast top! ------------
+  // Share one foldAnchor across all 6 trackers and mastBoat so the hauling crew, tall-masted barge,
+  // and towline always rise and fold together as a single linked pop-up vignette.
+  const haulAnchor={position:new T.Vector3(-64.2,0,-.4)};
+  mastBoat.obj.userData.foldAnchor=haulAnchor;
+  const trackers=[];
+  const trackerCount=6;
+  const trackerBaseX=-65.8;
+  for(let i=0;i<trackerCount;i++){
+    const rig=cloneAsset(gltfScene,'tracker',materials);
+    const obj=foldActor(rig,'tracker');
+    obj.userData.foldAnchor=haulAnchor;
+    const tx=trackerBaseX-i*.62;
+    const tz=northBank(tx)-.82;
+    obj.position.set(tx,.012,tz);
+    path.addDynamicCircle(()=>obj.position,.20);
+    trackers.push({
+      obj,
+      baseX:tx,
+      phase:i*.65,
+      heaveTime:0,
+      legL:rig.getObjectByName('tracker_leg_l'),
+      legR:rig.getObjectByName('tracker_leg_r'),
+      hook:rig.getObjectByName('tracker_rope_hook'),
+    });
+  }
+
+  // Build a real 3D ribbon towline (crossed vertical + horizontal strips) so it is clearly visible
+  // at every zoom and threads cleanly through ALL 6 trackers from lead (-1) to rear (0) to mastTop!
+  const spanSegs=16;
+  const totalPts=trackerCount+spanSegs; // 0..5 = trackers (lead->rear), 5..totalPts-1 = river span to mastTop
+  const ropePoints=Array.from({length:totalPts},()=>new T.Vector3());
+  const segCount=totalPts-1;
+  // 2 crossed quads per segment = 4 triangles = 12 vertices per segment
+  const ribbonPos=new Float32Array(segCount*12*3);
+  const ropeGeo=new T.BufferGeometry();
+  ropeGeo.setAttribute('position',new T.BufferAttribute(ribbonPos,3));
+  const ropeMat=new T.MeshBasicMaterial({color:0x4b3527,side:T.DoubleSide});
+  const rope=new T.Mesh(ropeGeo,ropeMat);
+  rope.name='wharf-towline';
+  rope.frustumCulled=false;
+  root.add(rope);
+
+  const pStart=new T.Vector3();
+  const pEnd=new T.Vector3();
+  const _dir=new T.Vector3(), _side=new T.Vector3(), _up=new T.Vector3(0,1,0);
+
+  function writeQuad(base,a,b,off){
+    const ax=a.x,ay=a.y,az=a.z, bx=b.x,by=b.y,bz=b.z;
+    const ox=off.x,oy=off.y,oz=off.z;
+    // tri 1: a-off, a+off, b+off; tri 2: a-off, b+off, b-off
+    const v=[
+      ax-ox,ay-oy,az-oz, ax+ox,ay+oy,az+oz, bx+ox,by+oy,bz+oz,
+      ax-ox,ay-oy,az-oz, bx+ox,by+oy,bz+oz, bx-ox,by-oy,bz-oz,
+    ];
+    for(let k=0;k<18;k++)ribbonPos[base+k]=v[k];
+  }
+
+  function syncTowline(){
+    root.updateMatrixWorld(true);
+    // Thread through all 6 trackers from lead (index 5, leftmost) -> rear (index 0, rightmost).
+    for(let i=0;i<trackerCount;i++){
+      const tr=trackers[trackerCount-1-i];
+      tr.hook.getWorldPosition(ropePoints[i]);
+    }
+    pStart.copy(ropePoints[0]);
+    const rearPos=ropePoints[trackerCount-1];
+    mastTop.getWorldPosition(pEnd);
+    const boatOpen=foldOpenness(mastBoat.obj);
+    rope.visible=boatOpen>.02;
+    const towSag=.26*boatOpen;
+    for(let s=1;s<=spanSegs;s++){
+      const t=s/spanSegs;
+      const pt=ropePoints[trackerCount-1+s];
+      pt.x=T.MathUtils.lerp(rearPos.x,pEnd.x,t);
+      pt.z=T.MathUtils.lerp(rearPos.z,pEnd.z,t);
+      pt.y=T.MathUtils.lerp(rearPos.y,pEnd.y,t)-towSag*Math.sin(Math.PI*t);
+    }
+    const halfW=.014;
+    for(let i=0;i<segCount;i++){
+      const a=ropePoints[i], b=ropePoints[i+1];
+      _dir.subVectors(b,a).normalize();
+      _side.crossVectors(_dir,_up).normalize().multiplyScalar(halfW);
+      writeQuad(i*36,a,b,_side);
+      const vOff=_dir.set(0,halfW,0);
+      writeQuad(i*36+18,a,b,vOff);
+    }
+    ropeGeo.attributes.position.needsUpdate=true;
+
+    // Sync short shore mooring ropes between mooring posts and rocking barge bows.
+    const mA=new T.Vector3(), mB=new T.Vector3();
+    for(const m of moorings){
+      const mOpen=foldOpenness(m.boat.obj);
+      m.mesh.visible=mOpen>.02;
+      if(!m.mesh.visible)continue;
+      m.postTie.getWorldPosition(mA);
+      m.bowTie.getWorldPosition(mB);
+      const moorSag=.08*mOpen;
+      for(let s=0;s<=m.segs;s++){
+        const t=s/m.segs;
+        const pt=m.pts[s];
+        pt.set(
+          T.MathUtils.lerp(mA.x,mB.x,t),
+          T.MathUtils.lerp(mA.y,mB.y,t)-moorSag*Math.sin(Math.PI*t),
+          T.MathUtils.lerp(mA.z,mB.z,t)
+        );
+      }
+      for(let s=0;s<m.segs;s++){
+        const a=m.pts[s], b=m.pts[s+1];
+        _dir.subVectors(b,a).normalize();
+        _side.crossVectors(_dir,_up).normalize().multiplyScalar(.010);
+        const v1=[
+          a.x-_side.x,a.y-_side.y,a.z-_side.z, a.x+_side.x,a.y+_side.y,a.z+_side.z, b.x+_side.x,b.y+_side.y,b.z+_side.z,
+          a.x-_side.x,a.y-_side.y,a.z-_side.z, b.x+_side.x,b.y+_side.y,b.z+_side.z, b.x-_side.x,b.y-_side.y,b.z-_side.z,
+        ];
+        const v2=[
+          a.x,a.y-.01,a.z, a.x,a.y+.01,a.z, b.x,b.y+.01,b.z,
+          a.x,a.y-.01,a.z, b.x,b.y+.01,b.z, b.x,b.y-.01,b.z,
+        ];
+        for(let k=0;k<18;k++){m.posArr[s*36+k]=v1[k];m.posArr[s*36+18+k]=v2[k];}
+      }
+      m.geo.attributes.position.needsUpdate=true;
+    }
+  }
+
+  function update(dt,time){
+    for(const f of flags){
+      if(f.cloth){
+        const active=foldOpenness(f.obj);
+        f.cloth.rotation.z=Math.sin(time*2.4+f.phase)*.16*active;
+        f.cloth.rotation.y=Math.cos(time*1.8+f.phase)*.12*active;
+      }
+    }
+
+    for(const b of boats){
+      const active=foldOpenness(b.obj);
+      b.obj.position.y=.03+Math.sin(time*1.3+b.phase)*.014*active;
+      b.obj.rotation.z=Math.sin(time*1.1+b.phase)*b.amp*active;
+      b.obj.rotation.x=Math.cos(time*.9+b.phase)*b.amp*.55*active;
+    }
+
+    if(oarPivot){
+      const active=foldOpenness(scullBoat.obj);
+      oarPivot.rotation.y=Math.sin(time*1.7)*.22*active;
+      oarPivot.rotation.z=Math.cos(time*1.7)*.05*active;
+    }
+
+    for(const b of beasts){
+      const active=foldOpenness(b.base);
+      b.clock+=dt*active;
+      if(active>0 || time===0)b.actor.pose(0,0,b.clock+b.phase);
+    }
+
+    for(const s of seated){
+      const active=foldOpenness(s.obj);
+      s.obj.rotation.y=s.yaw+Math.sin(time*1.1+s.phase)*.08*active;
+      s.obj.rotation.x=Math.sin(time*1.6+s.phase)*.04*active;
+    }
+
+    for(const p of walkers){
+      const active=foldOpenness(p.obj);
+      p.walkTime+=dt*active;
+      const cycle=.5-.5*Math.cos(p.walkTime*p.speed+p.phase);
+      const dir=Math.sin(p.walkTime*p.speed+p.phase)>=0?1:-1;
+      const x=T.MathUtils.lerp(p.x0,p.x1,cycle);
+      const z=T.MathUtils.lerp(p.z0,p.z1,cycle);
+      p.obj.position.set(x,.012,z);
+      p.obj.rotation.y=Math.atan2((p.z1-p.z0)*dir,-(p.x1-p.x0)*dir);
+      const sw=Math.sin(p.walkTime*4.5+p.phase)*.32*active;
+      if(p.legL)p.legL.rotation.z=sw;
+      if(p.legR)p.legR.rotation.z=-sw;
+      const armMul=p.asset==='porter'?0:(p.asset==='peddler'?.15:.5);
+      if(p.armL)p.armL.rotation.z=-sw*armMul;
+      if(p.armR)p.armR.rotation.z=sw*armMul;
+    }
+
+    for(const tr of trackers){
+      const active=foldOpenness(tr.obj);
+      tr.heaveTime+=dt*active;
+      const heave=Math.sin(tr.heaveTime*.45)*.35;
+      const tx=tr.baseX-heave;
+      const tz=northBank(tx)-.82;
+      tr.obj.position.set(tx,.012,tz);
+      tr.obj.rotation.y=-Math.atan2(northBank(tx-.2)-northBank(tx+.2),.4);
+      const sw=Math.sin(tr.heaveTime*2.6+tr.phase)*.28*active;
+      if(tr.legL)tr.legL.rotation.z=sw;
+      if(tr.legR)tr.legR.rotation.z=-sw;
+    }
+
+    syncTowline();
+  }
+
+  update(0,0);
+
+  const points=[
+    {id:'wharf-tea',objects:[teaShed,riverTavern,grainA,grainB,dockBoat1.obj],anchors:[teaShed,riverTavern,grainA]},
+    {id:'wharf-barge',objects:[warehouse,cailou,cargoBoat.obj,mastBoat.obj],anchors:[warehouse,cargoBoat.obj]},
+    {id:'wharf-tracker',objects:[pavilion,...trackers.map(t=>t.obj),rope],anchors:[pavilion,trackers[2].obj]},
+    {id:'wharf-scull',objects:[scullBoat.obj],anchors:[scullBoat.obj]},
+  ];
+
+  return {
+    root,
+    boats,
+    trackers,
+    walkers,
+    towline:{rope,points:ropePoints,getStart:()=>pStart.clone(),getEnd:()=>pEnd.clone(),mastTop,leadHook:trackers.at(-1).hook},
+    points,
+    update,
+    boatsInWater:()=>boats.every(b=>dryLand(b.x,b.z)<0 && b.z>northBank(b.x)+.5 && (b.x>-62.5 || b.z<southBank(b.x)-.35)),
+  };
+}

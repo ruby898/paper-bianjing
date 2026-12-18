@@ -54,10 +54,11 @@ test('原稿和实图均可完整解码，截断、尺寸不符或损坏的输�
   const register=JSON.parse(await readFile(new URL('references/original/regions.json',root)));
   for(const {id,box} of register.regions){
     const [x,y,right,bottom]=id==='01-01'?register.comparison:box;
-    const scale=id==='01-02'?2:1;
+    const scale=id==='01-02'||id.startsWith('02-')?2:1;
     const original=await readFile(new URL('references/original/'+id+'.png',root));
-    const shot=await readFile(new URL('scenes/01-countryside/implementation/'+id+'.png',root));
     checkImage(original,right-x,bottom-y);
+    const folder=id.startsWith('02-')?'02-wharf':'01-countryside';
+    const shot=await readFile(new URL('scenes/'+folder+'/implementation/'+id+'.png',root));
     checkImage(shot,(right-x)/scale,(bottom-y)/scale);
   }
   const dir=await mkdtemp(join(tmpdir(),'inlet-proof-')),out=join(dir,'last.png');

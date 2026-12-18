@@ -8,7 +8,7 @@ import {creekInk,printWater} from './creek.js';
 import {mulberry32} from '../../paper/core/rng.js';
 import {road, roadEnd, paper, bridgeX, deck, track, bend, trails} from './terrain.js';
 
-function pageMap() {
+function pageMap(opts) {
   const canvas = document.createElement('canvas');
   canvas.width=sheet.px;
   canvas.height=sheet.py;
@@ -81,19 +81,29 @@ function pageMap() {
     ctx.fillRect(x,z,.018+rand()*.05,.015+rand()*.02);
   }
   printWater(ctx,line,rand,sheet.height);
-  border(ctx,sheet);
+  border(ctx,sheet,opts);
   const tex=new T.CanvasTexture(canvas);
   tex.colorSpace=T.SRGBColorSpace;
   tex.anisotropy=4;
   return tex;
 }
 
-export function landscape(scene,materials,stage) {
-  const map=pageMap();
-  const plane=160;
-  map.repeat.set(plane/sheet.width,plane/sheet.height);
-  map.offset.set(.5-map.repeat.x/2-sheet.x/sheet.width,.5-map.repeat.y/2);
-  const page=new T.Mesh(new T.PlaneGeometry(plane,plane),materials.paper({map,vary:false}));
+export function landscape(scene,materials,stage,opts={}) {
+  const map=pageMap(opts);
+  let page;
+  if(opts.openLeft){
+    // Trim the first sheet cleanly at paper.left so the next chapter's sheet meets it without overlap.
+    const w=26-paper.left, h=120;
+    map.repeat.set(w/sheet.width,h/sheet.height);
+    map.offset.set(.5+(paper.left+w/2-sheet.x)/sheet.width-map.repeat.x/2,.5-map.repeat.y/2);
+    page=new T.Mesh(new T.PlaneGeometry(w,h),materials.paper({map,vary:false}));
+    page.position.x=paper.left+w/2;
+  }else{
+    const plane=160;
+    map.repeat.set(plane/sheet.width,plane/sheet.height);
+    map.offset.set(.5-map.repeat.x/2-sheet.x/sheet.width,.5-map.repeat.y/2);
+    page=new T.Mesh(new T.PlaneGeometry(plane,plane),materials.paper({map,vary:false}));
+  }
   page.rotation.x=-Math.PI/2;
   const creek=creekInk(page.material);
   page.receiveShadow=true;
