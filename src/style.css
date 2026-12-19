@@ -1,6 +1,6 @@
 * {box-sizing:border-box}
 body {margin:0; overflow:hidden; background:#ede6cf; color:#382c21; font-family:"Songti SC","STSong",serif; user-select:none}
-canvas {display:block; width:100vw; height:100vh; height:100dvh; touch-action:none; outline:none; cursor:pointer}
+canvas {display:block; width:100vw; height:100vh; height:100dvh; touch-action:none; outline:none; cursor:none}
 #status {position:absolute; inset:48% 0 auto; margin:0; text-align:center; pointer-events:none}
 #inscription {
   position:fixed; margin:0; pointer-events:none;
