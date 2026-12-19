@@ -68,3 +68,153 @@ canvas {display:block; width:100vw; height:100vh; height:100dvh; touch-action:no
   #scene-note {font-size:.85rem; padding:1rem; line-height:1.45}
   #overview-title .spec {display:none}
 }
+
+/* ---------- 开场页：清明上河图简介 ---------- */
+#intro {position:fixed; inset:0; z-index:20; overflow:hidden; color:#2f271c;
+  background:
+    radial-gradient(120% 90% at 50% 46%, #f3ead4 0%, #ecdfc3 46%, #e0cda6 100%);
+  transition:opacity .7s ease, visibility .7s;}
+#intro[data-stage="loading"] {background:#e9dec5;}
+#intro[data-stage="hidden"] {opacity:0; visibility:hidden; pointer-events:none;}
+#intro[data-stage="opening"], #intro[data-stage="unrolling"], #intro[data-stage="rising"],
+#intro[data-stage="overview"], #intro[data-stage="mist"], #intro[data-stage="done"] {pointer-events:none;}
+/* Once the scroll opens, the 3D sheet is what we see: the page background lifts. */
+#intro[data-stage="opening"], #intro[data-stage="unrolling"], #intro[data-stage="rising"],
+#intro[data-stage="overview"], #intro[data-stage="mist"] {background:transparent;}
+#intro[data-stage="opening"]::before, #intro[data-stage="opening"]::after,
+#intro[data-stage="unrolling"]::before, #intro[data-stage="unrolling"]::after,
+#intro[data-stage="rising"]::before, #intro[data-stage="rising"]::after,
+#intro[data-stage="overview"]::before, #intro[data-stage="overview"]::after,
+#intro[data-stage="mist"]::before, #intro[data-stage="mist"]::after,
+#intro[data-stage="opening"] .intro-veil, #intro[data-stage="unrolling"] .intro-veil,
+#intro[data-stage="rising"] .intro-veil, #intro[data-stage="overview"] .intro-veil,
+#intro[data-stage="mist"] .intro-veil {display:none;}
+#intro .intro-veil {position:absolute; inset:0; pointer-events:none;
+  background:
+    repeating-linear-gradient(0deg, #ffffff00 0 3px, #ffffff0a 3px 4px),
+    radial-gradient(140% 100% at 50% 0%, #ffffff42 0%, #ffffff00 42%);
+  mix-blend-mode:soft-light;}
+#intro::before {content:""; position:absolute; inset:clamp(14px,2.6vh,30px) clamp(14px,2.4vw,40px);
+  border:1px solid #9a7f4f66; pointer-events:none;
+  box-shadow:inset 0 0 0 5px #f3ead480, inset 0 0 0 6px #9a7f4f33;}
+#intro::after {content:""; position:absolute; inset:clamp(14px,2.6vh,30px) clamp(14px,2.4vw,40px);
+  pointer-events:none; background:
+    linear-gradient(#9a7f4f2e, #9a7f4f00 12px) top/100% 12px no-repeat,
+    linear-gradient(0deg, #9a7f4f2e, #9a7f4f00 12px) bottom/100% 12px no-repeat;}
+
+.intro-wrap {position:relative; z-index:2; display:flex; flex-direction:column; align-items:center;
+  height:100%; padding:clamp(28px,6vh,64px) 20px calc(clamp(130px,22vh,220px));
+  text-align:center; pointer-events:none;}
+.intro-head {flex:0 0 auto;}
+.intro-kicker {margin:0 0 1.15em; font:500 clamp(11px,1.55vh,14px)/1 "Kaiti SC","STKaiti","Songti SC",serif;
+  letter-spacing:.36em; text-indent:.36em; color:#6f5a37;}
+.intro-kicker span {margin-left:.5em; color:#9a7f52;}
+.intro-title {margin:0; font:600 clamp(40px,9.4vh,92px)/1.06 "Kaiti SC","STKaiti","Songti SC",serif;
+  letter-spacing:.32em; text-indent:.32em; color:#2a2116;
+  text-shadow:0 1px 0 #fffdf2, 0 0 26px #fff6dc;}
+.intro-title::before, .intro-title::after {content:""; display:inline-block; width:clamp(24px,5vw,64px); height:1px;
+  margin:0 .42em .34em; background:linear-gradient(90deg,#9a7f4f00,#9a7f4fcc); vertical-align:middle;}
+.intro-title::after {background:linear-gradient(90deg,#9a7f4fcc,#9a7f4f00);}
+.intro-sub {margin:1.05em 0 0; font:400 clamp(12px,1.7vh,15px)/1.5 "Songti SC","STSong",serif;
+  letter-spacing:.2em; color:#7a6442;}
+.intro-body {display:flex; gap:clamp(18px,3.6vw,56px); align-items:flex-start; justify-content:center;
+  max-width:min(980px,92vw); margin-top:clamp(20px,4.4vh,46px); text-align:justify;}
+.intro-text {flex:1 1 0; max-width:34em;}
+.intro-text p {margin:0 0 .92em; font:400 clamp(14px,1.95vh,17px)/1.95 "Songti SC","STSong",serif;
+  letter-spacing:.06em; color:#3a3024; text-indent:2em;}
+.intro-text p:last-child {margin-bottom:0;}
+.intro-note {flex:0 0 min(260px,30%); padding-left:clamp(12px,1.6vw,22px); border-left:1px solid #9a7f4f55;
+  font:400 clamp(12px,1.6vh,14px)/1.85 "Songti SC","STSong",serif; letter-spacing:.05em; color:#6a5739; text-align:left;}
+.intro-note h2 {margin:0 0 .5em; font:600 clamp(13px,1.8vh,16px)/1.4 "Kaiti SC","STKaiti","Songti SC",serif;
+  letter-spacing:.16em; color:#3d3020;}
+.intro-note p {margin:0;}
+
+/* 底部半透明滚动原画长条 */
+.intro-strip {position:absolute; left:0; right:0; bottom:0; height:clamp(84px,14vh,150px); z-index:1;
+  overflow:hidden; pointer-events:none;
+  -webkit-mask-image:linear-gradient(90deg, #0000 0, #000 7%, #000 93%, #0000 100%),
+    linear-gradient(0deg, #000 52%, #0000 100%);
+  -webkit-mask-composite:source-in; mask-image:linear-gradient(90deg, #0000 0, #000 7%, #000 93%, #0000 100%),
+    linear-gradient(0deg, #000 52%, #0000 100%); mask-composite:intersect;}
+.intro-strip-track {position:absolute; inset:0 -12%; opacity:.44;
+  background:url("/intro/scroll-strip.jpg") repeat-x center/auto 100%;
+  filter:sepia(.42) saturate(.72) contrast(1.05);
+  animation:stripDrift 150s linear infinite; will-change:background-position;}
+@keyframes stripDrift {from {background-position:0 50%} to {background-position:-50% 50%}}
+
+/* 右侧封着的卷轴 */
+.intro-enter {position:absolute; z-index:3; right:clamp(22px,7vw,110px); top:50%; transform:translateY(-50%);
+  display:flex; flex-direction:column; align-items:center; gap:18px; padding:0; margin:0;
+  background:none; border:0; cursor:pointer; color:#2f271c; font:inherit;
+  transition:transform .45s cubic-bezier(.2,.8,.25,1.1), opacity .5s;}
+.intro-enter:hover, .intro-enter:focus-visible {transform:translateY(-50%) scale(1.045); outline:none;}
+.intro-enter:focus-visible .enter-text b {box-shadow:0 0 0 2px #b4532c66; border-radius:2px;}
+.intro-enter[disabled] {opacity:.55; cursor:default; filter:grayscale(.2);}
+.roll {position:relative; display:block; width:clamp(46px,6.4vh,70px); height:clamp(190px,42vh,420px);}
+.roll-body {position:absolute; left:0; right:0; top:14px; bottom:14px; border-radius:7px;
+  background:
+    linear-gradient(90deg, #8d6a3880 0%, #fff6dc 16%, #f0e0ba 42%, #e6d2a8 62%, #d4bb88 86%, #8d6a3890 100%),
+    repeating-linear-gradient(90deg, #b79a6026 0 1px, #0000 1px 7px);
+  box-shadow:0 10px 26px #4a3a1f44, inset 0 1px 2px #fffdf0, inset 0 -1px 3px #7f603030;}
+.roll-body::before {content:""; position:absolute; left:10%; right:10%; top:0; bottom:0;
+  background:url("/intro/scroll-strip.jpg") center/auto 100% repeat;
+  opacity:.34; mix-blend-mode:multiply; filter:sepia(.3) contrast(.95);
+  background-size:auto 220%; border-radius:4px;}
+.roll-cap {position:absolute; left:-5%; right:-5%; height:15px; border-radius:8px; z-index:1;
+  background:linear-gradient(180deg, #f5ead2 0%, #b79a68 30%, #8a6c3f 70%, #5d4423 100%);
+  box-shadow:0 2px 5px #4a3a1f55, inset 0 1px 1px #fff8e4;}
+.roll-cap.top {top:0;} .roll-cap.bottom {bottom:0;}
+.roll-tie {position:absolute; z-index:2; left:-8%; right:-8%; top:46%; height:16px;
+  background:linear-gradient(180deg, #8f2f22 0%, #b24a30 45%, #7a2418 100%);
+  border-radius:3px; box-shadow:0 2px 7px #4a1f1666, inset 0 1px 1px #e38a6a;
+  transform:rotate(-3.5deg);}
+.roll-tie::before, .roll-tie::after {content:""; position:absolute; top:14px; width:3px; height:34px;
+  background:linear-gradient(180deg, #8f2f22, #a9412b00); border-radius:0 0 3px 3px;}
+.roll-tie::before {left:22%; transform:rotate(6deg);} .roll-tie::after {right:24%; transform:rotate(-8deg); height:26px;}
+.enter-text {display:flex; flex-direction:column; align-items:center; gap:9px; white-space:nowrap;}
+.enter-text b {font:600 clamp(15px,2.3vh,20px)/1 "Kaiti SC","STKaiti","Songti SC",serif;
+  letter-spacing:.34em; text-indent:.34em; color:#42291a;}
+.enter-text small {font:400 clamp(11px,1.45vh,13px)/1 "Songti SC","STSong",serif;
+  letter-spacing:.22em; text-indent:.22em; color:#7d6742;}
+.intro-enter:hover .roll-cap.top {animation:capBob .9s ease-in-out infinite;}
+.intro-enter:hover .roll-cap.bottom {animation:capBob .9s ease-in-out infinite reverse;}
+@keyframes capBob {50% {transform:translateY(-2px)}}
+
+.intro-mist {position:absolute; inset:0; z-index:4; pointer-events:none; opacity:0;
+  background:radial-gradient(120% 130% at 50% 48%, #fbf5e4 0%, #f2e9d2 52%, #e6d8b8 100%);
+  transition:opacity 1s ease;}
+.intro-mist.on {opacity:1;}
+.intro-mist::before, .intro-mist::after {content:""; position:absolute; inset:-12%; border-radius:50%;
+  background:radial-gradient(closest-side, #fffaf0d9, #fffaf000 70%); filter:blur(18px);}
+.intro-mist.on::before {animation:mistPuff 2.2s ease-out both;}
+.intro-mist.on::after {animation:mistPuff 2.6s .22s ease-out both;}
+
+/* 阶段切换：简介文字先淡出，卷轴抬起放大居中 */
+#intro[data-stage="opening"] .intro-wrap, #intro[data-stage="opening"] .intro-strip,
+#intro[data-stage="unrolling"] .intro-wrap, #intro[data-stage="unrolling"] .intro-strip,
+#intro[data-stage="rising"] .intro-wrap, #intro[data-stage="rising"] .intro-strip,
+#intro[data-stage="overview"] .intro-wrap, #intro[data-stage="overview"] .intro-strip,
+#intro[data-stage="mist"] .intro-wrap, #intro[data-stage="mist"] .intro-strip {opacity:0; transition:opacity .6s;}
+/* 点击后：右侧卷轴先飞向画面中央放大、淡出，3D 的卷纸从中央接上并徐徐向左展开 */
+#intro[data-stage="opening"] .intro-enter {opacity:0; transform:translateY(-50%) translateX(-34vw) scale(1.55);
+  transition:transform .95s cubic-bezier(.22,.8,.2,1), opacity .5s .45s;}
+#intro[data-stage="opening"] .enter-text {opacity:0; transition:opacity .2s;}
+#intro[data-stage="unrolling"] .intro-enter, #intro[data-stage="rising"] .intro-enter,
+#intro[data-stage="overview"] .intro-enter, #intro[data-stage="mist"] .intro-enter {opacity:0; transition:opacity .3s;}
+#intro[data-stage="unrolling"] .intro-enter, #intro[data-stage="rising"] .intro-enter {display:none;}
+
+/* 减少动态：只保留淡入淡出 */
+@media (prefers-reduced-motion: reduce) {
+  .intro-strip-track {animation:none;}
+  .intro-enter:hover .roll-cap.top, .intro-enter:hover .roll-cap.bottom {animation:none;}
+  #intro, .intro-mist, .intro-enter, #intro[data-stage="opening"] .intro-enter {transition-duration:.01s !important;}
+}
+@media (max-width:760px) {
+  .intro-body {flex-direction:column; align-items:center; gap:16px;}
+  .intro-note {flex:none; max-width:34em; padding-left:0; padding-top:10px; border-left:0; border-top:1px solid #9a7f4f55;}
+  .intro-text p {text-indent:0;}
+  .intro-enter {right:50%; top:auto; bottom:clamp(18px,4vh,40px); transform:translateX(50%); flex-direction:row; gap:14px;}
+  .intro-enter:hover, .intro-enter:focus-visible {transform:translateX(50%) scale(1.03);}
+  .roll {width:34px; height:120px;}
+  .intro-wrap {padding-bottom:clamp(150px,26vh,240px);}
+}

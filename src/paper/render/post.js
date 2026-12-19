@@ -590,7 +590,7 @@ export function createPost({ renderer, scene, camera, quality = 'high' }) {
     common.uCamWorld.value.copy(camera.matrixWorld);
     // the left/right falloff spans the visible width at any camera distance
     common.uGobo.value.set(rx, rz, 1 / Math.max(0.5, G.radius * Math.min(3, fz / 17)), api.enabled ? G.key * (1 - (G.closeRelief ?? 0) * Math.min(1, Math.max(0, (8 - fz) / 4))) : 0);
-    common.uGobo2.value.set(api.enabled ? G.tint : 0, F.start * ks, F.end * ks, api.enabled ? F.amount : 0);
+    common.uGobo2.value.set(api.enabled ? G.tint : 0, F.start * ks, F.end * ks, api.enabled ? F.amount * (api.fade ?? 1) : 0);
     if (focus) common.uFocusW.value.copy(focus);
     const ao = M.ao.uniforms.uAo.value;
     ao.set(P.aoRadius, P.ao, 0.012, 0);
@@ -622,6 +622,8 @@ export function createPost({ renderer, scene, camera, quality = 'high' }) {
 
   const api = {
     enabled: true,
+    /** 0..1 multiplier on the far fade-to-surround (the opening prologue frames the whole far sheet). */
+    fade: 1,
     /** Debug view for check scripts: 0 final, 1 CoC, 2 AO, 3 blur layer, 4 scene without post. */
     view: 0,
     /** Render the frame to the canvas (the ONLY place that draws to the default framebuffer). */
