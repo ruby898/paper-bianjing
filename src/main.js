@@ -185,8 +185,10 @@ async function start(){
   const tagGate=hud?.querySelector('[data-chapter="city-gate"]');
   const hudPt=new T.Vector3();
   function syncOverviewHud(){
-    if(!hud)return;
     const on=view.overview && !note.open;
+    // 漫游画面不显示鼠标，Tab 全景（可拖动、可点选）恢复指针
+    document.body.classList.toggle('is-overview',on);
+    if(!hud)return;
     hud.hidden=!on;
     hud.setAttribute('aria-hidden',String(!on));
     if(!on)return;
