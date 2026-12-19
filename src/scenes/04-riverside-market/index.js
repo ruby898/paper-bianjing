@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {loadStock} from '../../paper/actors/stock.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MARKET_SEAM_X,MARKET_LEFT,createMarketPath} from './terrain.js';
 import {marketLandscape} from './landscape.js';
@@ -38,20 +39,24 @@ export function createMarketPoints({eastCailou,riverbendTeahouse,wheelwrightCart
   ];
 }
 
-export async function mountRiversideMarket({scene,scenery,materials,stage,sharedAssets,townsfolkAssets=null,vehiclesAssets=null,treeAssets=null,gltfs=null,openLeft=false}){
+export const MARKET_STOCK = ['home','market','fields','buildings','flora','animals','road','boats','transport','table'];
+
+export async function mountRiversideMarket({scene,scenery,materials,stage,sharedAssets,townsfolkAssets=null,vehiclesAssets=null,treeAssets=null,gltfs=null,stock=null,openLeft=false}){
   const loader=new GLTFLoader();
-  const [eastGltf,riverbendGltf,wheelwrightGltf,mansionGltf]=gltfs || await Promise.all([
+  // Injected chapter GLBs stay entirely offline in tools and tests.
+  const [eastGltf,riverbendGltf,wheelwrightGltf,mansionGltf,prototypes]=gltfs ? [...gltfs,stock] : await Promise.all([
     loader.loadAsync('./scenes/04-riverside-market/east_cailou.glb'),
     loader.loadAsync('./scenes/04-riverside-market/riverbend_teahouse.glb'),
     loader.loadAsync('./scenes/04-riverside-market/wheelwright_carts.glb'),
     loader.loadAsync('./scenes/04-riverside-market/mansion_west.glb'),
+    stock ?? loadStock(MARKET_STOCK),
   ]);
   const {river}=marketLandscape(scene,materials,{openLeft});
   const path=createMarketPath();
-  const eastCailou=buildEastCailou({gltfScene:eastGltf.scene,sharedAssets,townsfolkAssets,materials,stage,scenery,path});
-  const riverbendTeahouse=buildRiverbendTeahouse({gltfScene:riverbendGltf.scene,sharedAssets,townsfolkAssets,treeAssets,materials,stage,scenery,path});
-  const wheelwrightCarts=buildWheelwrightCarts({gltfScene:wheelwrightGltf.scene,sharedAssets,townsfolkAssets,vehiclesAssets,materials,stage,scenery,path});
-  const mansionWest=buildMansionWest({gltfScene:mansionGltf.scene,sharedAssets,townsfolkAssets,vehiclesAssets,treeAssets,materials,stage,scenery,path});
+  const eastCailou=buildEastCailou({stock:prototypes,gltfScene:eastGltf.scene,sharedAssets,townsfolkAssets,materials,stage,scenery,path});
+  const riverbendTeahouse=buildRiverbendTeahouse({stock:prototypes,gltfScene:riverbendGltf.scene,sharedAssets,townsfolkAssets,treeAssets,materials,stage,scenery,path});
+  const wheelwrightCarts=buildWheelwrightCarts({stock:prototypes,gltfScene:wheelwrightGltf.scene,sharedAssets,townsfolkAssets,vehiclesAssets,materials,stage,scenery,path});
+  const mansionWest=buildMansionWest({stock:prototypes,gltfScene:mansionGltf.scene,sharedAssets,townsfolkAssets,vehiclesAssets,treeAssets,materials,stage,scenery,path});
   const points=createMarketPoints({eastCailou,riverbendTeahouse,wheelwrightCarts,mansionWest});
   return {
     left:MARKET_LEFT,

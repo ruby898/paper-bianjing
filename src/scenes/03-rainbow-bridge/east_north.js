@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {addStock,placeStock} from '../../paper/actors/stock.js';
+import {spawnTownsfolk} from '../../paper/actors/townsfolk.js';
 import {mulberry32} from '../../paper/core/rng.js';
 import {plant,foldOpenness} from '../01-countryside/stage.js';
 import {donkey} from '../01-countryside/caravan.js';
@@ -22,11 +24,14 @@ function cloneAsset(source,name,materials){
   return obj;
 }
 
-export function buildEastNorth({gltfScene,sharedAssets,materials,stage,scenery,path}){
+export function buildEastNorth({stock=null,gltfScene,sharedAssets,townsfolkAssets=null,materials,stage,scenery,path}){
   const root=new T.Group();
   root.name='rainbow-bridge-east-north';
   scenery.add(root);
 
+  function place(id,x,z,yaw=0,scale=1,options={}){
+    return placeStock(stock,id,{stage,materials,path,x,z,yaw,scale,...options});
+  }
   function placeFoldable(assetName,kind,x,z,yaw=0,scale=1){
     const obj=cloneAsset(gltfScene,assetName,materials);
     obj.position.set(x,.012,z);
@@ -77,8 +82,9 @@ export function buildEastNorth({gltfScene,sharedAssets,materials,stage,scenery,p
 
   // ---- 03-01: Two Moored Song Cargo Barges Tucked into the Recessed Cove East of Rainbow Bridge
   const boats=[];
-  function addBoat(assetName,x,z,yaw,phase,amp=.020){
-    const rig=cloneAsset(gltfScene,assetName,materials);
+  function addBoat(assetName,x,z,yaw,phase,amp=.020,alternate=null){
+    const rig=stock && alternate ? new T.Group() : cloneAsset(gltfScene,assetName,materials);
+    if(alternate)addStock(stock,alternate,rig,materials,{scale:1.21});
     const obj=foldActor(rig,'boat',.025);
     obj.position.set(x,.03,z);
     obj.rotation.y=yaw;
@@ -93,6 +99,10 @@ export function buildEastNorth({gltfScene,sharedAssets,materials,stage,scenery,p
   // Shore mooring post + live twin mooring lines tying inner barge bow to the cove bank
   const postX=-72.55, postZ=northBank(postX)-.24;
   const postRig=cloneAsset(gltfScene,'ne_mooring_post',materials);
+  if(stock){
+    postRig.getObjectByName('ne_mooring_post_core').removeFromParent();
+    addStock(stock,'dock_tie',postRig,materials);
+  }
   const postObj=foldActor(postRig,'fence',.02);
   postObj.position.set(postX,.012,postZ);
   path.addCircle(postX,postZ,.14);
@@ -118,7 +128,19 @@ export function buildEastNorth({gltfScene,sharedAssets,materials,stage,scenery,p
 
   // ---- 03-03: North Bridgehead Waterside Market (连排敞开茶肆 + 大伞摊档 + 双轮大车 + 西北瓦屋) -
   // Continuous open-front teahouse row (5 table/bench sets, rolled blinds & seated patrons)
-  placeBuilding('nb_teahouse_row','inn',-80.85,-6.72,.04,1.82,.60);
+  const teaRow=placeBuilding('nb_teahouse_row','inn',-80.85,-6.72,.04,1.82,.60);
+  if(stock){
+    const tables=teaRow.getObjectByName('tea_interior');
+    for(const [bay,id] of [[-2,'tea_cup'],[-1,'bamboo_tray'],[0,'paper_fan'],[1,'wide_dish'],[2,'wine_ewer']]){
+      // Rest the fan across the table rather than standing it on its handle.
+      const fan=id==='paper_fan';
+      const serving=addStock(stock,id,tables,materials,{x:bay*.702-.10,y:fan ? .267 : .261,z:fan ? .115 : .086,scale:.66});
+      if(fan)serving.rotation.x=-Math.PI/2;
+    }
+    const front=teaRow.getObjectByName('tea_front');
+    addStock(stock,'bamboo_shade',front,materials,{x:-1.43,y:.54,z:.04,scale:.89});
+    addStock(stock,'round_lantern',front,materials,{x:1.68,y:.506,z:.08,scale:.94});
+  }
   // Eastern bridgehead waterside shop & northwestern tiled hall framing the market square
   placeBuilding('ne_open_shop','house',-77.85,-7.15,-.02,1.45,.58);
   placeBuilding('ne_open_shop','house',-84.75,-6.60,.12,1.45,.58);
@@ -128,9 +150,19 @@ export function buildEastNorth({gltfScene,sharedAssets,materials,stage,scenery,p
   placeBuilding('nb_teahouse_row','inn',-87.85,-6.45,.04,1.82,.60);
   placeBuilding('ne_open_shop','house',-90.85,-6.65,-.03,1.45,.58);
   placeBuilding('ne_bamboo_fence','fence',-86.45,-5.85,.08,1.15,.16);
-  placeFoldable('nb_umbrella_stall','bale',-89.45,-5.35,.12,.88);
+  function parasol(x,z,yaw,scale,id){
+    if(!stock)return placeFoldable('nb_umbrella_stall','bale',x,z,yaw,scale);
+    const stand=place('market_parasol',x,z,yaw,scale);
+    addStock(stock,id,stand.getObjectByName('market_parasol'),materials,{z:.19,scale:.92});
+  }
+  parasol(-89.45,-5.35,.12,.88,'buns');
   path.addCircle(-89.45,-5.35,.30);
-  addBoat('ne_moored_barge',-89.15,-1.95,-.05,2.4,.016);
+  addBoat('ne_moored_barge',-89.15,-1.95,-.05,2.4,.016,'rush_skiff');
+  // The empty bamboo chair waits outside the tea row. Keep the bridge's
+  // occupied, curtained sedan and its two pole bearers in the dispute.
+  place('open_litter',-88.29,-5.57,.04,.82,{box:[.65,.135]});
+  place('willow_switch',-89.33,-3.85,-.16,1.3,{kind:'willow'});
+  place('peddler',-90.07,-5.40,.05,.91,{box:[.43,.13]});
   for(const [kind,tx,tz,sz,ang,r] of [
     ['willow',    -87.05,-4.45,.86,.25,.22],
     ['old_willow',-89.85,-4.15,.92,-.30,.24],
@@ -148,6 +180,7 @@ export function buildEastNorth({gltfScene,sharedAssets,materials,stage,scenery,p
     [-90.9,-5.10,.20],
   ]){
     const rig=cloneAsset(gltfScene,'nb_seated_folk',materials);
+    addStock(stock,'round_stool',rig,materials,{scale:.7});
     const b=foldActor(rig,'patron');
     b.position.set(fx,.012,fz);
     b.rotation.y=fyaw;
@@ -161,10 +194,11 @@ export function buildEastNorth({gltfScene,sharedAssets,materials,stage,scenery,p
   // Large parasol goods stall east of the teahouse + twin parasols near northwest house
   placeFoldable('nb_umbrella_stall','bale',-78.7,-5.85,.10);
   path.addCircle(-78.7,-5.85,.34);
-  placeFoldable('nb_umbrella_stall','bale',-82.75,-5.55,.18,.90);
-  path.addCircle(-82.75,-5.55,.30);
-  placeFoldable('nb_umbrella_stall','bale',-81.95,-5.65,-.15,.84);
-  path.addCircle(-81.95,-5.65,.28);
+  parasol(-82.75,-5.48,.18,.86,'jar_stand');
+  path.addCircle(-82.75,-5.48,.30);
+  parasol(-81.78,-5.65,-.15,.84,'street_counter');
+  place('hitch',-81.28,-5.09,.15,1,{radius:.08});
+  path.addCircle(-81.78,-5.65,.28);
 
   // Parked two-wheeled wooden cargo cart on the wide north approach street (03-03 右上双轮大车)
   placeBuilding('nb_umbrella_cart','bale',-76.65,-5.58,.08,.68,.34);
@@ -201,28 +235,37 @@ export function buildEastNorth({gltfScene,sharedAssets,materials,stage,scenery,p
 
   // Roadside seated folk beside the parasol stall (03-03 伞右地上坐者)
   const seatedRig=cloneAsset(gltfScene,'nb_seated_folk',materials);
+  addStock(stock,'round_stool',seatedRig,materials,{scale:.7});
+  addStock(stock,'pack_frame',seatedRig,materials,{x:.2,z:-.08,yaw:.22,scale:.9});
   const seatedBase=foldActor(seatedRig,'patron');
   seatedBase.position.set(-77.65,.012,-5.55);
   seatedBase.rotation.y=.15;
   path.addCircle(-77.65,-5.55,.22);
 
-  // Articulated walking townsfolk & twin-basket shoulder-pole porters along north approach
+  // 03-01 bends around the inlet. The porter uses the shop side and the
+  // indigo pedestrian stays inland of the mooring post, including on turns.
+  const inland=x=>road(x)-.62;
+  const quayside=x=>Math.min(road(x)+.46,northBank(x)-.60);
   const walkers=[];
-  for(const [asset,x0,z0,x1,z1,speed,phase] of [
-    ['nb_porter',-71.4,-4.72,-75.6,-4.78,.19,.4],
-    ['nb_porter',-77.2,-5.12,-79.4,-5.32,.18,2.2],
-    ['nb_pedestrian',-72,-3.95,-76.6,-4.02,.18,1.1],
-    ['nb_pedestrian',-78.8,-4.95,-81.2,-5.35,.17,3.5],
+  for(const [role,x0,x1,lane,speed,phase] of [
+    ['porter_pole',-71.4,-75.45,inland,.19,.4],
+    ['porter_pole',-77.65,-79.04,x=>-4.91+(x+77.65)*.08,.18,2.2],
+    ['citizen_indigo',-72,-76.6,quayside,.18,1.1],
+    ['merchant_cap',-79.4,-81.1,x=>-5.58-(x+79.4)*.06,.17,3.5],
   ]){
-    const rig=cloneAsset(gltfScene,asset,materials);
-    const obj=foldActor(rig,asset);
+    const actor=townsfolkAssets && spawnTownsfolk(townsfolkAssets,materials,role,{scale:.96});
+    const asset=role==='porter_pole'?'nb_porter':'nb_pedestrian';
+    const obj=actor ? actor.root : foldActor(cloneAsset(gltfScene,asset,materials),asset);
+    if(actor){
+      root.add(obj);
+      stage.add(obj,'townsfolk',false);
+    }
     path.addDynamicCircle(()=>obj.position,.20);
     walkers.push({
-      asset,obj,x0,z0,x1,z1,speed,phase,walkTime:0,
-      legL:rig.getObjectByName(`${asset}_leg_l`),
-      legR:rig.getObjectByName(`${asset}_leg_r`),
-      armL:rig.getObjectByName(`${asset}_arm_l`),
-      armR:rig.getObjectByName(`${asset}_arm_r`),
+      role,actor,obj,x0,x1,lane,speed,phase,walkTime:0,
+      period:2*(x0-x1)/speed,
+      legs:actor?.legs||['l','r'].map(side=>obj.getObjectByName(`${asset}_leg_${side}`)),
+      sleeves:actor?.sleeves||['l','r'].map(side=>obj.getObjectByName(`${asset}_arm_${side}`)),
     });
   }
 
@@ -317,25 +360,36 @@ export function buildEastNorth({gltfScene,sharedAssets,materials,stage,scenery,p
     for(const w of walkers){
       const open=foldOpenness(w.obj);
       w.walkTime+=dt*open;
-      const dist=Math.hypot(w.x1-w.x0,w.z1-w.z0)||1;
-      const cycle=(w.walkTime*w.speed/dist+w.phase)%2;
-      const going=cycle<1;
-      const t=going?cycle:2-cycle;
-      w.obj.position.set(
-        T.MathUtils.lerp(w.x0,w.x1,t),
-        .012+Math.abs(Math.sin(w.walkTime*6.2+w.phase))*.016*open,
-        T.MathUtils.lerp(w.z0,w.z1,t),
-      );
-      const dx=going?(w.x1-w.x0):(w.x0-w.x1);
-      const dz=going?(w.z1-w.z0):(w.z0-w.z1);
-      w.obj.rotation.y=Math.atan2(-dz,dx);
-      const swing=Math.sin(w.walkTime*6.2+w.phase)*.38*open;
-      if(w.legL)w.legL.rotation.z=swing;
-      if(w.legR)w.legR.rotation.z=-swing;
-      if(w.armL)w.armL.rotation.z=-swing*.45;
-      if(w.armR)w.armR.rotation.z=swing*.45;
+      const angle=Math.PI*(2*w.walkTime/w.period+w.phase);
+      const x=T.MathUtils.lerp(w.x0,w.x1,.5-.5*Math.cos(angle));
+      const z=w.lane(x);
+      // Sample the tangent, not the chord between endpoints. Decelerate
+      // before reversing and pivot through a half-turn on the spot.
+      const turn=T.MathUtils.smoothstep(Math.sin(angle),-.16,.16);
+      const yaw=Math.atan2(.08,w.lane(x+.04)-w.lane(x-.04))+Math.PI*turn;
+      objPose(w,x,z,yaw,angle,open);
     }
   }
 
-  return {root,update};
+  function objPose(w,x,z,yaw,angle,open){
+    const pace=Math.min(1,Math.abs(Math.sin(angle))*1.45)*open;
+    const step=w.walkTime*5.2+w.phase;
+    w.obj.position.set(x,.012,z);
+    w.obj.rotation.y=yaw;
+    if(w.actor){
+      w.actor.pose(step,pace,w.walkTime);
+      return;
+    }
+    // The chapter-only rig faces -X. Keep its foot and sleeve pivots
+    // available when previewing the chapter without the shared people pack.
+    w.obj.rotation.y+=Math.PI/2;
+    const swing=Math.sin(step)*.38*pace;
+    w.legs[0].rotation.z=swing;
+    w.legs[1].rotation.z=-swing;
+    w.sleeves[0].rotation.z=-swing*.45;
+    w.sleeves[1].rotation.z=swing*.45;
+  }
+
+  update(0,0);
+  return {root,walkers,update};
 }

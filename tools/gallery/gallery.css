@@ -12,3 +12,16 @@ canvas{display:block;width:100%}.list canvas{width:74px}
 .actions,#angles{justify-content:center;gap:4px;flex-wrap:wrap;margin:10px 0}#angles button{font-size:13px;padding:4px 7px}
 #info{margin-top:18px;border-top:1px solid #d6cbb6;padding-top:14px;line-height:1.9;overflow-wrap:anywhere}#info span{display:inline-block;min-width:74px}
 @media(max-width:780px){header{height:56px}h1{font-size:19px}#stats{display:none}main{display:flex;flex-direction:column;height:auto}article{order:-1}section,article{padding:12px 4vw}#viewer{height:28vh}#info{font-size:12px;margin:6px 0;padding-top:6px}#items{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));max-height:64vh}#angles button{padding:3px 5px}h2{font-size:21px}}
+#items button{position:relative}
+#items button[data-state]::after{content:attr(data-state);position:absolute;right:5px;top:5px;border-radius:3px;background:#e1ebdd;color:#355749;font-size:12px;padding:1px 5px}
+#items button[data-state="需调整"]::after{background:#ffe2c8;color:#8c3d24}
+#items.list button[data-state]::after{position:static;margin-left:auto}
+#report{margin-top:14px;display:flex;gap:6px;flex-wrap:wrap}
+#report input{min-width:120px}
+#report,#info,.actions,.filters,nav{font-size:13px}
+#fold{width:100px;accent-color:#97412c;cursor:ew-resize;vertical-align:middle}
+#viewer{height:clamp(195px,36vh,560px)}
+#viewer canvas:active{cursor:grabbing}
+#variants{max-width:45%;margin-left:auto}
+.identity{display:flex;align-items:center;gap:6px}
+@media(max-width:780px){#viewer{height:27vh}.filters input{flex-basis:100%}.filters{gap:4px}.filters select{padding:6px}}

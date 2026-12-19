@@ -1,6 +1,6 @@
 import {cottages,hurdles,roller} from './yard.js';
 import {CONFIG} from '../../paper/core/config.js';
-import {houses,plants,fences,bales,well,cattle,farmHut,stoneLog,walls,hedges} from './planting.js';
+import {yardProps,houses,plants,fences,bales,well,cattle,farmHut,stoneLog,walls,hedges} from './planting.js';
 import {road,roadEnd,dryLand,waterClearance,bridgeX,span,deckRise,bounds,deck,lane,onBridge} from './terrain.js';
 export {road,bank,bridgeX,span,deck,lane,track,bend,startX,stream,bridgeDip} from './terrain.js';
 
@@ -42,6 +42,7 @@ for(const [x,z,angle,inn,size=1] of houses){
   for(const [u,v] of [[.42,.72],[.79,1.035]])box(x+u,z+v,.256,.069);
 }
 // Low thatch extends past the walls. A hat needs more room than a foot.
+for(const [,x,z,yaw,w,h] of yardProps)box(x,z,w,h,yaw);
 for(const [x,z,yaw,size] of [...cottages,farmHut])box(x,z,.93*size+.055,.71*size+.055,yaw);
 for(const [x,z,yaw,w] of walls)box(x,z,w/2,.067,yaw);
 for(const [x,z,yaw] of cattle)box(x,z,.24,.47,yaw);
@@ -57,12 +58,15 @@ circle(...well,.27);
 circle(well[0]-.54,well[1]+.07,.14);
 
 function clearance(x,z){
-  let space=Math.min(x-bounds.left,bounds.right-x,z-bounds.top,bounds.bottom-z);
+  return Math.min(x-bounds.left,bounds.right-x,z-bounds.top,bounds.bottom-z,interiorClearance(x,z));
+}
+
+function interiorClearance(x,z){
   const dry=waterClearance(x,z);
   // The upper part of the deck is reserved for the panniers. At each
   // abutment the shared open ground takes over from the narrow crossing.
   const crossing=Math.min(span+2*radius-Math.abs(x-bridgeX),z-(lane(bridgeX)+.35),.707-z);
-  space=Math.min(space,Math.max(dry,crossing));
+  let space=Math.max(dry,crossing);
   // Keep the clearance continuous at both bridge ends. A sudden jump
   // here can make the traveller step through the edge of the reserved lane.
   const offDeck=Math.max(Math.abs(x-bridgeX)-span,Math.abs(z-.18)-.54);
@@ -74,7 +78,7 @@ function clearance(x,z){
 const nearRoad=(x,z)=>x<=roadEnd && Math.abs(z-road(x))<=.56;
 const isWalkable=(x,z)=>clearance(x,z)>=radius;
 export const path={
-  bounds,clearance,isWalkable,
+  bounds,clearance,interiorClearance,isWalkable,
   heightAt:(x,z)=>.012+(onBridge(x,z)?deck(x):0),
   surfaceAt:(x,z)=>onBridge(x,z)?'bridge':dryLand(x,z)<0?'water':nearRoad(x,z)?'path':'grass',
   // Test the raised deck before the paper. A shallow ray over the back

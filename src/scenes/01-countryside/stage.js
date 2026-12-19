@@ -1,14 +1,19 @@
+import {bindGestures} from '../../paper/actors/gestures.js';
 import * as T from 'three';
 import {createFoldInstance} from '../../paper/world/fold.js';
 import {bridgeX} from './route.js';
 
 // Travel takes place along the scroll. Use an ellipse so both banks rise
 // together. The wider closing threshold avoids chatter at the boundary.
-// World units. Anchor both radii at the visitor's feet, independent of yaw
-// or velocity. A change of heading must never turn the page by itself.
+// The ellipse protects the immediate surroundings. Projected bounds can
+// extend this region for wide views and during camera transitions.
 const riseRadius=5.4, foldRadius=6.8;
 
 const trees=['willow','copse','bank_tree','fan_tree','slender_tree','nest_tree','old_willow'];
+// The gate sections use horizontal courses and share one vertical lift.
+// Preserve enough thickness for the upper and lower roof faces to separate.
+export const gateLift=p=>T.MathUtils.lerp(.011,1,T.MathUtils.smoothstep(p,0,.98));
+
 export function foldOpenness(node){
   for(let o=node;o;o=o.parent){
     const f=o.userData?.fold;
@@ -25,6 +30,8 @@ export function foldOpenness(node){
 export function paperStage(scene){
   const pieces=[], occluders=[], ray=new T.Raycaster();
   const stageState={stepped:false,overview:false};
+  const bounds=new T.Box3();
+  const openAnchors=new Set();
   let sightDirty=true;
   function add(group,kind,attach=true){
     sightDirty=true;
@@ -32,15 +39,26 @@ export function paperStage(scene){
       group.name=kind;
       scene.add(group);
     }
+    const gestures=bindGestures(group,pieces.length);
+    // Cache both silhouettes once, before folding and after flattening.
+    // A projecting roof or the tip of a flat tree can enter before its base.
+    group.updateWorldMatrix(true,false);
+    const extent=new T.Box3().setFromObject(group);
     const fold=createFoldInstance(group,{tileId:kind+'-'+pieces.length});
     group.userData.fold=fold;
+    group.userData.foldKind=kind;
     group.userData.foldStage=stageState;
     const plant=trees.includes(kind)||kind==='reed'||kind==='flowers';
     if(['house','inn','thatch_house'].includes(kind)||(trees.includes(kind)&&kind!=='copse'))occluders.push(group);
-    pieces.push({group,kind,fold,plant});
+    const scaleY=group.scale.y;
+    applyLayers(group,kind,fold,false,scaleY);
+    extent.union(bounds.setFromObject(group));
+    extent.min.sub(group.position);
+    extent.max.sub(group.position);
+    pieces.push({group,kind,fold,plant,gestures,scaleY,extent});
     if(stageState.overview){
       fold.previewOpen(true);
-      applyLayers(group,kind,fold,true);
+      applyLayers(group,kind,fold,true,scaleY);
     }
     return fold;
   }
@@ -58,31 +76,45 @@ export function paperStage(scene){
     return ray.intersectObjects(occluders,true).length>0;
   }
 
-  function update(dt,time,player,actors,reduced=false,margin=0){
+  function update(dt,time,player,actors,reduced=false,margin=0,inFrame=null){
     stageState.stepped=true;
     if(stageState.overview)return;
     sightDirty=true;
     const pos=player.position;
     const occupied=(Math.abs(pos.x-bridgeX)<2.1 && Math.abs(pos.z-.18)<.95) ||
       actors.some(({position:p})=>Math.abs(p.x-bridgeX)<2.15 && Math.abs(p.z-.18)<.95);
-    for(const {group,kind,fold,plant} of pieces){
+    // Props, bearers and tow crews may share an anchor assigned after add().
+    // Any visible member holds the whole group up, regardless of draw order.
+    openAnchors.clear();
+    for(const {group,kind,fold,extent} of pieces){
       const ref=group.userData.foldAnchor||group;
-      const dx=ref.position.x-pos.x;
-      const dz=(ref.position.z-pos.z)*.58;
-      const dist=Math.hypot(dx,dz);
+      if(openAnchors.has(ref))continue;
+      const dist=Math.hypot(ref.position.x-pos.x,(ref.position.z-pos.z)*.58);
       const onRainbow=kind==='rainbow_bridge' && pos.x<-71.0 && pos.x>-94.5;
-      const open=dist<margin+(fold.target?foldRadius:riseRadius) || (kind==='bridge' && occupied) || onRainbow || kind==='city_gate';
-      if(reduced || kind==='city_gate')fold.snap(open?1:0);
+      if(dist<margin+(fold.target?foldRadius:riseRadius) || (kind==='bridge' && occupied) || onRainbow){
+        openAnchors.add(ref);
+      }else if(inFrame && !extent.isEmpty()){
+        bounds.copy(extent).translate(group.position);
+        if(fold.target)bounds.expandByScalar(foldRadius-riseRadius);
+        if(inFrame(bounds))openAnchors.add(ref);
+      }
+    }
+    for(const {group,kind,fold,plant,gestures,scaleY} of pieces){
+      const ref=group.userData.foldAnchor||group;
+      const open=openAnchors.has(ref);
+      if(reduced)fold.snap(open?1:0);
       else {
-        fold.setTarget(open?1:0,time===0 && open ? dist*.062 : 0);
+        const delay=time===0 && open ? Math.min(.34,Math.hypot(ref.position.x-pos.x,(ref.position.z-pos.z)*.58)*.045) : 0;
+        fold.setTarget(open?1:0,delay);
         fold.update(dt);
         if(plant)fold.applyWind(time,.7,0,Math.cos(group.rotation.y),Math.sin(group.rotation.y));
       }
-      applyLayers(group,kind,fold,false);
+      applyLayers(group,kind,fold,false,scaleY);
+      if(gestures)gestures(reduced?0:time,foldOpenness(group));
     }
   }
 
-  function applyLayers(group,kind,fold,preview){
+  function applyLayers(group,kind,fold,preview,scaleY=1){
     // Clearances between cut layers close as the card meets the page.
     for(const f of fold.flaps){
       const progress=preview?1:f.p;
@@ -105,6 +137,9 @@ export function paperStage(scene){
       if(node.userData.slotYaw!==undefined)node.parent.rotation.y=-node.userData.slotYaw*(1-p);
       node.castShadow=progress>.04;
     }
+    if(kind==='city_gate'){
+      group.scale.y=scaleY*gateLift(preview?1:fold.progress);
+    }
     if(kind==='bridge' || kind==='moat_bridge'){
       group.scale.y=.035+.965*T.MathUtils.smoothstep(preview?1:fold.progress,0,.95);
     }
@@ -114,12 +149,15 @@ export function paperStage(scene){
     if(stageState.overview===enabled)return;
     stageState.overview=enabled;
     sightDirty=true;
-    for(const {group,kind,fold} of pieces){
+    for(const {group,kind,fold,scaleY} of pieces){
       fold.previewOpen(enabled);
-      applyLayers(group,kind,fold,enabled);
+      applyLayers(group,kind,fold,enabled,scaleY);
     }
   }
-  return {add,update,sightBlocked,setOverview};
+  function previewGestures(time){
+    for(const {gestures} of pieces)if(gestures)gestures(time);
+  }
+  return {add,update,previewGestures,sightBlocked,setOverview,forEachPiece:fn=>pieces.forEach(fn)};
 }
 
 export function plant(stage,assets,materials,name,x,z,size,angle){

@@ -41,7 +41,9 @@ from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/blender'))
-from card_lib import Card, export_glb, group, hinges, print_line, stroke, verify_glb  # noqa: E402
+from paper_citizen import draw_body, sleeve
+from gesture_card import GestureCard as Card
+from card_lib import export_glb, group, hinges, print_line, stroke, verify_glb  # noqa: E402
 
 OUT = ROOT / 'public/scenes/04-riverside-market/riverbend_teahouse.glb'
 
@@ -236,41 +238,29 @@ def add_mini_person(c, cx, y0, cz, yaw=0.0, coat=robe_blue, trousers='463d38',
         torso_h = 0.23
     else:
         stride = 0.055 if lean_fwd > 0.04 else 0.022
-        limb((-stride, 0.01, -0.040), (0.0, 0.22, -0.040), 0.025, trousers)
-        limb((stride, 0.01, 0.040), (0.0, 0.22, 0.040), 0.025, trousers)
-        box(-stride + 0.015, 0.0, -0.040, 0.072, 0.025, 0.042, ink, ink)
-        box(stride + 0.015, 0.0, 0.040, 0.072, 0.025, 0.042, ink, ink)
         torso_y0 = 0.21
         torso_h = 0.24
 
     sh_x = lean_fwd
     sh_y = torso_y0 + torso_h
-    box(lean_fwd * 0.25, torso_y0, 0.0, 0.11, torso_h * 0.45, 0.14, coat, coat, wood_dark)
-    box(lean_fwd * 0.75, torso_y0 + torso_h * 0.40, 0.0, 0.105, torso_h * 0.62, 0.15, coat, coat, coat)
-
-    # Head with optional subtle turn offset
-    hx = sh_x + 0.022 + lean_fwd * 0.12
-    hy = sh_y + 0.052
-    hz = head_turn * 0.025
-    box(hx, hy - 0.042, hz, 0.086, 0.090, 0.086, skin, skin, skin)
-    if cap:
-        # Song scholar/merchant cloth cap (宋式巾帽)
-        box(hx, hy + 0.030, hz, 0.098, 0.032, 0.098, hair, hair)
-        box(hx - 0.010, hy + 0.056, hz, 0.074, 0.048, 0.074, hair, hair, hair_edge)
-    else:
-        box(hx - 0.004, hy + 0.026, hz, 0.092, 0.038, 0.092, hair, hair, hair_edge)
-        box(hx - 0.026, hy + 0.058, hz, 0.040, 0.028, 0.040, hair, hair)
+    # The crowd library faces +Z. Map to this chapter's +X convention.
+    draw_body(c, lambda x,y,z: xform(z,y,-x), coat, trousers,
+              shoulder=sh_y, lean=lean_fwd, seated=seated,
+              head_card=c.joint('glance', xform(sh_x+.016, sh_y+.006, 0), yaw),
+              stride=0 if seated else stride, child=scale<.72,
+              hat='cap' if cap else None, turn=head_turn)
 
     # Arms
     if arms == 'point':
         # Right arm extended forward pointing toward riverbend fleet!
-        limb((sh_x, sh_y - 0.02, 0.082), (sh_x + 0.24, sh_y + 0.04, 0.03), 0.022, coat)
-        box(sh_x + 0.25, sh_y + 0.03, 0.03, 0.038, 0.032, 0.032, skin, skin)
-        limb((sh_x, sh_y - 0.02, -0.082), (sh_x + 0.03, sh_y - 0.15, -0.09), 0.021, coat)
+        pivot = (sh_x, sh_y - 0.02, 0.082)
+        sleeve(c.joint('point', xform(*pivot), yaw), xform, pivot,
+               (sh_x + 0.215, sh_y + 0.04, 0.03), coat, skin)
+        sleeve(c, xform, (sh_x, sh_y - 0.02, -0.082), (sh_x + 0.03, sh_y - 0.15, -0.09), coat, skin)
     elif arms == 'lean_table':
         # Leaning elbow on table, other hand relaxed
-        limb((sh_x, sh_y - 0.02, -0.082), (sh_x + 0.14, sh_y - 0.08, -0.05), 0.022, coat)
-        limb((sh_x, sh_y - 0.02, 0.082), (sh_x + 0.08, sh_y - 0.12, 0.06), 0.021, coat)
+        sleeve(c, xform, (sh_x, sh_y - 0.02, -0.082), (sh_x + 0.14, sh_y - 0.08, -0.05), coat, skin)
+        sleeve(c, xform, (sh_x, sh_y - 0.02, 0.082), (sh_x + 0.08, sh_y - 0.12, 0.06), coat, skin)
     elif arms == 'push_oar':
         # Both arms thrust forward gripping long stern sweep
         for sz in (-0.082, 0.082):
@@ -278,18 +268,20 @@ def add_mini_person(c, cx, y0, cz, yaw=0.0, coat=robe_blue, trousers='463d38',
             box(sh_x + 0.20, sh_y - 0.06, sz * 0.65, 0.034, 0.034, 0.034, skin, skin)
     elif arms == 'porter':
         # One hand raised steadying shoulder pole, other arm balanced
-        limb((sh_x, sh_y - 0.02, 0.082), (sh_x + 0.06, sh_y + 0.05, 0.08), 0.022, coat)
-        limb((sh_x, sh_y - 0.02, -0.082), (sh_x + 0.04, sh_y - 0.12, -0.09), 0.021, coat)
+        sleeve(c, xform, (sh_x, sh_y - 0.02, 0.082), (sh_x + 0.06, sh_y + 0.05, 0.08), coat, skin)
+        sleeve(c, xform, (sh_x, sh_y - 0.02, -0.082), (sh_x + 0.04, sh_y - 0.12, -0.09), coat, skin)
     elif arms == 'chat':
-        limb((sh_x, sh_y - 0.02, -0.082), (sh_x + 0.12, sh_y - 0.07, -0.02), 0.021, coat)
-        limb((sh_x, sh_y - 0.02, 0.082), (sh_x + 0.09, sh_y - 0.09, 0.05), 0.021, coat)
+        pivot = (sh_x, sh_y - 0.02, -0.082)
+        sleeve(c.joint('offer', xform(*pivot), yaw), xform, pivot,
+               (sh_x + 0.12, sh_y - 0.07, -0.02), coat, skin)
+        sleeve(c, xform, (sh_x, sh_y - 0.02, 0.082), (sh_x + 0.09, sh_y - 0.09, 0.05), coat, skin)
     elif arms == 'carry_bag':
         limb((sh_x, sh_y - 0.02, 0.082), (sh_x + 0.05, sh_y - 0.13, 0.095), 0.021, coat)
         box(sh_x + 0.06, sh_y - 0.22, 0.105, 0.075, 0.11, 0.055, mat_dark, robe_ochre)
-        limb((sh_x, sh_y - 0.02, -0.082), (sh_x + 0.03, sh_y - 0.14, -0.085), 0.021, coat)
+        sleeve(c, xform, (sh_x, sh_y - 0.02, -0.082), (sh_x + 0.03, sh_y - 0.14, -0.085), coat, skin)
     else:
         for sz in (-0.082, 0.082):
-            limb((sh_x, sh_y - 0.02, sz), (sh_x + 0.03, sh_y - 0.16, sz * 0.92), 0.021, coat)
+            sleeve(c, xform, (sh_x, sh_y - 0.02, sz), (sh_x + 0.03, sh_y - 0.16, sz * 0.92), coat, skin)
 
 
 def add_porter_with_baskets(c, cx, y0, cz, yaw=0.0, coat=robe_ochre, scale=0.95):

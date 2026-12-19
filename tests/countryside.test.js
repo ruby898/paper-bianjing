@@ -742,7 +742,8 @@ test('田边点按可经桥绕到对岸并返回，点水取消目标，键盘�
     '走到纸边后应停下 '+player.position.toArray());
   assert.equal(player.speed,0);
   window.dispatchEvent(Object.assign(new Event('keydown'),{code:'ArrowDown'}));
-  for(let i=0;i<125;i++)tick();
+  // Returning from the trim now covers the old headroom as well.
+  for(let i=0;i<165 && player.position.z<=-7.1;i++)tick();
   window.dispatchEvent(Object.assign(new Event('keyup'),{code:'ArrowDown'}));
   assert.ok(player.position.z> -7.1);
   player.teleport(.35,-3.8);
@@ -876,16 +877,16 @@ test('停稳后枝叶反复遮挡不再换角度，主动调整镜头后重新�
   assert.ok(!saved.equals(follow.camera.matrixWorld));
 });
 
-test('五档漫游镜头在四角停步时，视野不越过外边线，小书生从脚到发髻留在画内',t=>{
+test('五档镜头靠边平移，缩放保持不变，装裱有限可见且小书生全身入画',t=>{
   const {view,follow,player,press,reduced}=cameraWalk(t);
   const {camera}=follow;
   reduced.matches=true;
-  const tolerance=paper.trim+.00001;
   for(const aspect of [.45,1,16/9,2.4]){
     follow.setAspect(aspect);
-    for(const zoom of ['Equal','Minus']){
+    for(const zoom of ['Digit0','Equal','Minus']){
+      const tolerance=zoom==='Minus'?6:3.5;
       press('Digit0');
-      for(let i=0;i<6;i++)press(zoom);
+      if(zoom!=='Digit0')for(let i=0;i<6;i++)press(zoom);
       for(let k=0;k<5;k++){
         if(k)press('KeyV');
         for(const x of [bounds.left+.13,0,bounds.right-.13])for(const z of [bounds.top+.13,0,bounds.bottom-.13]){
@@ -894,12 +895,19 @@ test('五档漫游镜头在四角停步时，视野不越过外边线，小书�
           follow.snap(player);
           view.update(1/30,player);
           const at=[aspect,zoom,k,x,z].join(' ');
+          assert.equal(camera.fov,follow.pose.fov,at);
+          const depth=-follow.target.clone().applyMatrix4(camera.matrixWorldInverse).z;
+          assert.ok(Math.abs(depth-follow.pose.distance)<1e-5,at+' '+depth);
+          let sawMount=false;
           for(const sx of [-1,1])for(const sy of [-1,1]){
             const ray=new Vector3(sx,sy,0).unproject(camera).sub(camera.position);
             const corner=ray.multiplyScalar(-camera.position.y/ray.y).add(camera.position);
-            assert.ok(corner.x>=paper.left-tolerance && corner.x<=paper.right+tolerance,at);
-            assert.ok(corner.z>=paper.top-tolerance && corner.z<=paper.bottom+tolerance,at);
+            sawMount ||= corner.x<paper.left-paper.trim || corner.x>paper.right+paper.trim ||
+              corner.z<paper.top-paper.trim || corner.z>paper.bottom+paper.trim;
+            assert.ok(corner.x>=paper.left-tolerance && corner.x<=paper.right+tolerance,at+' '+corner.toArray());
+            assert.ok(corner.z>=paper.top-tolerance && corner.z<=paper.bottom+tolerance,at+' '+corner.toArray());
           }
+          if(x!==0 || z!==0)assert.ok(sawMount,at);
           for(const [dx,h,dz] of [[0,0,0],[0,.63,0],[-.15,.55,-.15],[.15,.55,-.15],[-.15,.55,.15],[.15,.55,.15]]){
             const point=new Vector3(x+dx,player.position.y+h,z+dz).project(camera);
             assert.ok(Math.abs(point.x)<1 && Math.abs(point.y)<1 && Math.abs(point.z)<1,at);

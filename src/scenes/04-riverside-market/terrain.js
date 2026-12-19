@@ -32,7 +32,7 @@ function sampleCurve(pts,x){
   const a=pts[i-1], b=pts[i];
   const t=(x-a[0])/(b[0]-a[0]);
   const w=.55*t+.45*ramp(t);
-  return a[1]+(b[1]-a[1])*w+.025*Math.sin(x*1.8);
+  return a[1]+(b[1]-a[1])*w+.025*Math.sin(Math.PI*t)*Math.sin(x*1.8);
 }
 
 // ---- Bian River Bend (04-01 -> 04-03, sweeps NNW and exits north border by x = -110.6) --------
@@ -95,6 +95,54 @@ export const DITCH_WEST_X=MARKET_LEFT; // extends continuously west to Ch05 city
 export const DITCH_BRIDGE_X=-122.4;
 export const DITCH_BRIDGE_WEST_X=-129.6; // 2nd small arch bridge behind the front sedan leading to NW alley!
 
+// Dimensions and the six planar planks match build_ditch_bridge in market_mansion_west.py.
+export const ditchBridges=[
+  {x:DITCH_BRIDGE_X,yaw:0},
+  {x:DITCH_BRIDGE_WEST_X,yaw:.04},
+].map(b=>({...b,c:Math.cos(b.yaw),s:Math.sin(b.yaw)}));
+const halfDeck=.64,halfSpan=.48,plank=.16;
+const deck=Array.from({length:7},(_,i)=>.012+.03+.14*Math.sin(Math.PI*i/6));
+
+export function ditchCenter(x){
+  const u=x-DITCH_WEST_X;
+  const free=Math.min(...ditchBridges.map(b=>Math.abs(x-b.x)));
+  return DITCH_Z+ramp(u)*ramp(free-.5)*(.13*Math.sin(u*1.15)+.06*Math.sin(u*2.7));
+}
+
+export function ditchHalfWidth(x){
+  const u=x-DITCH_WEST_X;
+  return (.22+ramp(u)*(.055*Math.sin(u*1.9+.6)+.025*Math.cos(u*4.1)))*(.35+.65*ramp((DITCH_EAST_X-x)/.9));
+}
+
+function across(b,x,z){return (x-b.x)*b.c-(z-DITCH_Z)*b.s;}
+function alongDeck(b,x,z){return (x-b.x)*b.s+(z-DITCH_Z)*b.c;}
+
+function deckAt(x,z){
+  if(x>DITCH_EAST_X || Math.abs(z-DITCH_Z)>.55)return null;
+  for(const b of ditchBridges){
+    const v=alongDeck(b,x,z);
+    if(Math.abs(across(b,x,z))>halfDeck || Math.abs(v)>halfSpan)continue;
+    const t=(v+halfSpan)/plank,i=Math.min(5,Math.floor(t));
+    return deck[i]+(deck[i+1]-deck[i])*(t-i);
+  }
+  return null;
+}
+
+function ditchClearance(x,z){
+  if(x>DITCH_EAST_X+probe || Math.abs(z-DITCH_Z)>1)return probe;
+  const u=Math.min(DITCH_EAST_X,Math.max(DITCH_WEST_X,x));
+  let space=Math.max(x-DITCH_EAST_X,Math.abs(z-ditchCenter(u))-ditchHalfWidth(u));
+  for(const b of ditchBridges){
+    const side=Math.abs(across(b,x,z));
+    if(side>halfDeck+probe)continue;
+    const v=Math.abs(alongDeck(b,x,z));
+    space=Math.max(space,halfDeck-side);
+    // Four posts stand just outside the deck corners.
+    space=Math.min(space,Math.hypot(side-.67,v-halfSpan)-.032);
+  }
+  return Math.min(probe,space);
+}
+
 const probe=.42;
 function bankContour(from,to,steps,fn){
   const step=(to-from)/steps;
@@ -116,20 +164,14 @@ const northEdge=bankContour(RIVER_EXIT_X,MARKET_SEAM_X,320,northBank);
 const southEdge=bankContour(RIVER_EXIT_X,MARKET_SEAM_X,320,southBank);
 
 export function waterClearance(x,z){
-  if(x<=RIVER_EXIT_X-probe)return probe;
+  if(x<=RIVER_EXIT_X-probe)return ditchClearance(x,z);
   const d=dryLand(x,z);
   if(d<=0)return d;
   if(d>1.2)return probe;
   return Math.min(probe,northEdge(x,z),southEdge(x,z));
 }
 
-const pack=2*CONFIG.player.radius;
-export const bounds={
-  left:MARKET_LEFT+pack,
-  right:MARKET_SEAM_X,
-  top:marketPaper.top+CONFIG.TRAVELLER_HEIGHT*.7,
-  bottom:marketPaper.bottom,
-};
+export const bounds = {left:marketPaper.left, right:marketPaper.right, top:marketPaper.top, bottom:marketPaper.bottom};
 
 export function createMarketPath(){
   const obstacles=[];
@@ -167,7 +209,7 @@ export function createMarketPath(){
   }
 
   const isWalkable=(x,z)=>clearance(x,z)>=radius;
-  const heightAt=()=>.012;
+  const heightAt=(x,z)=>deckAt(x,z)??.012;
 
   function nearRoad(x,z){
     if(x>MARKET_SEAM_X+.5 || x<MARKET_LEFT)return false;
@@ -175,7 +217,8 @@ export function createMarketPath(){
   }
 
   function surfaceAt(x,z){
-    if(dryLand(x,z)<0)return 'water';
+    if(deckAt(x,z)!==null)return 'bridge';
+    if(dryLand(x,z)<0 || ditchClearance(x,z)<0)return 'water';
     return nearRoad(x,z)?'path':'grass';
   }
 
@@ -183,7 +226,31 @@ export function createMarketPath(){
     return isWalkable(x,z)?{x,z}:null;
   }
 
-  function pickRay({origin:o,direction:d}){
+  function pickElevatedRay({origin:o,direction:d}){
+    if(!(d.y<0))return null;
+    let nearest=Infinity,hit=null;
+    for(const b of ditchBridges){
+      const start=alongDeck(b,o.x,o.z)+halfSpan;
+      const speed=d.x*b.s+d.z*b.c;
+      for(let i=0;i<6;i++){
+        const slope=(deck[i+1]-deck[i])/plank;
+        const t=(deck[i]+slope*(start-i*plank)-o.y)/(d.y-slope*speed);
+        if(!(t>=0 && t<nearest))continue;
+        const v=start+t*speed-i*plank;
+        if(v < -1e-8 || v>plank+1e-8)continue;
+        const x=o.x+d.x*t,z=o.z+d.z*t;
+        if(Math.abs(across(b,x,z))>halfDeck)continue;
+        nearest=t;
+        hit=pick(x,z);
+      }
+    }
+    return hit;
+  }
+
+  function pickRay(ray){
+    const hit=pickElevatedRay(ray);
+    if(hit)return hit;
+    const {origin:o,direction:d}=ray;
     if(!(d.y<0) || !(o.y>0))return null;
     const t=(.012-o.y)/d.y;
     if(t<0)return null;
@@ -209,6 +276,7 @@ export function createMarketPath(){
     heightAt,
     surfaceAt,
     pick,
+    pickElevatedRay,
     pickRay,
     along,
     nearRoad,

@@ -29,8 +29,10 @@ from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/blender'))
+from gesture_card import GestureCard as Card
+from paper_citizen import draw_body, sleeve, trouser_leg
+from paper_beast import beast
 from card_lib import (  # noqa: E402
-    Card,
     export_glb,
     group,
     hinges,
@@ -232,47 +234,27 @@ def build_ne_bamboo_fence():
 
 # ---- Helper: Small Boat Crew Figure (for barges) ------------------------------------------------
 def add_boatman_to_card(c, x, y_base, z_d, coat_col='5e6f75', pointing_left=False, seated=False):
-    """Build a crisp cut-paper boatman directly onto a barge Card so it folds with the vessel."""
-    if seated:
-        # Torso & head seated under canopy
-        c.panel([(x - .055, y_base, z_d - .02), (x + .055, y_base, z_d - .02),
-                 (x + .048, y_base + .22, z_d - .02), (x - .048, y_base + .22, z_d - .02)], coat_col)
-        c.panel([(x - .055, y_base, z_d + .02), (x + .055, y_base, z_d + .02),
-                 (x + .048, y_base + .22, z_d + .02), (x - .048, y_base + .22, z_d + .02)], coat_col)
-        c.panel([(x - .042, y_base + .23, z_d), (x + .042, y_base + .23, z_d),
-                 (x + .042, y_base + .31, z_d), (x - .042, y_base + .31, z_d)], skin)
-        c.panel([(x - .046, y_base + .29, z_d), (x + .046, y_base + .29, z_d),
-                 (x + .044, y_base + .34, z_d), (x - .044, y_base + .34, z_d)], hair)
-        return
+    # Seated rowers are visible from the waist up. Leave the roof pointer
+    # on his feet and carry the signalling arm on its own shoulder pivot.
+    scale = .9
+    height = .28 if seated else .46
+    lean = .082 if pointing_left else .025
 
-    # Standing / leaning boatman (like the iconic roof pointer on the 03-01 outer barge)
-    # Two legs
-    for sx in (-.035, .035):
-        c.panel([(x + sx - .018, y_base, z_d - .015), (x + sx + .018, y_base, z_d - .015),
-                 (x + sx + .018, y_base + .20, z_d - .015), (x + sx - .018, y_base + .20, z_d - .015)], '483e39')
-        c.panel([(x + sx - .018, y_base, z_d + .015), (x + sx + .018, y_base, z_d + .015),
-                 (x + sx + .018, y_base + .20, z_d + .015), (x + sx - .018, y_base + .20, z_d + .015)], '483e39')
-    lean = -.09 if pointing_left else -.03
-    # Torso leaning left toward the crisis barge
-    c.panel([(x - .062, y_base + .19, z_d - .022), (x + .062, y_base + .19, z_d - .022),
-             (x + lean + .055, y_base + .42, z_d - .022), (x + lean - .055, y_base + .42, z_d - .022)], coat_col)
-    c.panel([(x - .062, y_base + .19, z_d + .022), (x + .062, y_base + .19, z_d + .022),
-             (x + lean + .055, y_base + .42, z_d + .022), (x + lean - .055, y_base + .42, z_d + .022)], coat_col)
-    # Head & dark cloth cap
-    hx = x + lean - .02
-    c.panel([(hx - .042, y_base + .42, z_d), (hx + .042, y_base + .42, z_d),
-             (hx + .042, y_base + .51, z_d), (hx - .042, y_base + .51, z_d)], skin)
-    c.panel([(hx - .046, y_base + .49, z_d), (hx + .046, y_base + .49, z_d),
-             (hx + .044, y_base + .54, z_d), (hx - .044, y_base + .54, z_d)], hair)
-    # Pointing arm extended straight to the left (-X, toward the Rainbow Bridge crisis barge!)
-    if pointing_left:
-        c.panel([(x + lean - .04, y_base + .38, z_d + .026), (x + lean - .26, y_base + .35, z_d + .026),
-                 (x + lean - .26, y_base + .40, z_d + .026), (x + lean - .04, y_base + .42, z_d + .026)], coat_col)
-        c.panel([(x + lean - .26, y_base + .35, z_d + .026), (x + lean - .31, y_base + .36, z_d + .026),
-                 (x + lean - .31, y_base + .39, z_d + .026), (x + lean - .26, y_base + .40, z_d + .026)], skin)
+    def pt(lateral,y,z):
+        return x-z*scale, y_base+y*scale, z_d+lateral*scale
+    draw_body(c,pt,coat_col,'483e39',half=seated,lean=lean,shoulder=height,
+              head_card=c.joint('look',pt(0,height,lean),pi))
+    for side in (-1,1):
+        start=(side*.073,height-.025,lean)
+        if pointing_left and side==1:
+            arm=c.joint('point',pt(*start),pi)
+            wrist=(.081,height+.056,.278)
+        else:
+            arm=c
+            wrist=(side*.081,height-.178,.146 if seated else .058)
+        sleeve(arm,pt,start,wrist,coat_col)
 
 
-# ---- 3. 03-01 Inner Moored Song Cargo Barge (靠北岸大泊舟：拱篷+席卷+粗绳卷+舵楼+船工) ---------
 def build_ne_moored_barge():
     root = group('ne_moored_barge')
     length, width = 3.00, .92
@@ -642,23 +624,15 @@ def build_nb_umbrella_cart():
 def build_figure(name, coat_col, hat_type='cap', has_pole=False, sitting=False):
     root = group(name)
 
-    # Torso & head (slotted card + crossed depth spine)
+    # Torso and articulated head
     tc = Card()
     base_z = .16 if sitting else .20
-    tc.profile([(-.075, base_z), (.075, base_z), (.062, base_z + .28), (-.062, base_z + .28)], coat_col, .022)
-    tc.add(rect(-.068, base_z + .10, .136, .035), ink, .016)
-    tc.add(rect(-.068, base_z + .10, .136, .035), ink, -.016)
-    # Neck & head
-    tc.profile(oval(0, base_z + .345, .046, .054), skin, .020)
-    if hat_type == 'straw':
-        tc.profile([(-.12, base_z + .37), (.12, base_z + .37), (0, base_z + .44)], thatch, .022)
-    else:
-        tc.profile([(-.048, base_z + .36), (.048, base_z + .36), (.050, base_z + .415), (-.046, base_z + .415)],
-                   hair, .022, edge_color=hair_edge)
-    # Crossed depth card so figure reads solidly from all angles
-    tc.panel([(0, base_z, -.045), (0, base_z, .045), (0, base_z + .27, .040), (0, base_z + .27, -.040)], coat_col)
+    shoulder = base_z+.26
+    draw_body(tc,lambda x,y,z:(-z,y,x),coat_col,'483e39',half=True,shoulder=shoulder,
+              hat=hat_type,head_card=tc.joint('look',(0,shoulder,0),pi))
 
     if has_pole:
+        first = len(tc.vertices)
         # Shoulder carrying pole (扁担) & twin woven baskets (双筐)
         tc.profile(rect(-.38, base_z + .26, .76, .026), bamboo, .018)
         for bx in (-.32, .32):
@@ -669,38 +643,28 @@ def build_figure(name, coat_col, hat_type='cap', has_pole=False, sitting=False):
             for s in (-1, 1):
                 print_line(tc, (bx - .065, base_z + .02), (bx + .065, base_z + .02), .012, bark, .024 * s)
 
+        for j in range(first,len(tc.vertices)):
+            x,y,h=tc.vertices[j]
+            tc.vertices[j]=(x,y-.078,h)
     tob = tc.export(f'{name}_torso')
     tob.parent = root
 
     # Hinged arms
-    for side, sy in (('l', .042), ('r', -.042)):
+    for side, sy in (('l', .077), ('r', -.077)):
         ac = Card()
-        if has_pole:
-            ac.profile([(-.032, .02), (.032, .02), (.08, .08), (-.03, .08)], coat_col, .016)
-            ac.profile(oval(.08, .08, .022, .022), skin, .016)
-        else:
-            ac.profile([(-.034, .02), (.034, .02), (.040, -.16), (-.044, -.15)], coat_col, .016)
-            ac.profile(oval(0, -.17, .022, .024), skin, .016)
+        wrist=(-.123,.015,0) if has_pole else (-.083 if sitting else -.025,-.149,0)
+        sleeve(ac,lambda x,y,z:(x,y,z),(0,0,0),wrist,coat_col)
         aob = ac.export(f'{name}_arm_{side}')
         aob.parent = root
         aob.location = (0, sy, base_z + .23)
 
-    # Legs (or seated posture on ground)
-    if sitting:
-        for side, sy in (('l', .034), ('r', -.034)):
-            lc = Card()
-            lc.profile([(-.03, .16), (.03, .16), (-.10, .06), (-.11, 0), (-.04, 0), (-.03, .09)], '483e39', .016)
-            lob = lc.export(f'{name}_leg_{side}')
-            lob.parent = root
-            lob.location = (0, sy, 0)
-    else:
-        for side, sy in (('l', .032), ('r', -.032)):
-            lc = Card()
-            lc.profile([(-.030, -.21), (.030, -.21), (.034, 0), (-.034, 0)], '483e39', .016)
-            lc.profile([(-.052, -.22), (.032, -.22), (.032, -.18), (-.044, -.18)], ink, .018)
-            lob = lc.export(f'{name}_leg_{side}')
-            lob.parent = root
-            lob.location = (0, sy, .22)
+    hip = .184 if sitting else .22
+    for side, sy in (('l', .036), ('r', -.036)):
+        lc = Card()
+        trouser_leg(lc,hip,sitting)
+        lob = lc.export(f'{name}_leg_{side}')
+        lob.parent = root
+        lob.location = (0,sy,hip)
 
 
 # ---- 9. 03-03 Song Official Rider on Horse (北桥头戴幞头官宦骑马纸偶) ---------------------------
@@ -709,18 +673,8 @@ def build_nb_rider():
 
     # Horse body (slotted layered cut-paper side silhouettes + saddle + 4 planted legs)
     hc = Card()
-    horse_col, horse_dark, saddle_col = '9c7a56', '78593c', '7e4835'
-    # Main body profile
-    body = [(-.34, .34), (.32, .34), (.36, .48), (.26, .62), (-.26, .62), (-.38, .48)]
-    hc.profile(body, horse_col, .085)
-    # Saddle blanket & red-brown Song saddle
-    hc.profile([(-.14, .46), (.14, .46), (.12, .64), (-.12, .64)], saddle_col, .100)
-    hc.profile([(-.10, .62), (.10, .62), (.08, .68), (-.08, .68)], wood, .090)
-    # Four legs planted cleanly at z = 0
-    for lx, sy in ((-.24, .035), (-.19, -.035), (.20, .035), (.25, -.035)):
-        hc.add([(-0.024 + lx, 0), (0.024 + lx, 0), (0.032 + lx, .38), (-0.032 + lx, .38)],
-               horse_dark if sy < 0 else horse_col, sy, .022)
-        hc.add(rect(lx - .026, 0, .052, .045), ink, sy, .024)
+    horse_col, horse_dark = '9c7a56', '78593c'
+    beast(hc,0,0,0,pi,horse_col,horse_dark,1,'horse',saddle=True,skip_head=True,skip_tail=True)
     hob = hc.export('nb_rider_horse_body')
     hob.parent = root
 
@@ -731,14 +685,9 @@ def build_nb_rider():
     head_piv.location = (-.28, 0, .54)
 
     nh = Card()
-    nh.profile([(-.04, -.04), (.06, -.02), (-.10, .24), (-.18, .20)], horse_col, .056)
-    # Horse head & muzzle
-    nh.profile([(-.10, .24), (-.24, .16), (-.22, .10), (-.09, .16)], horse_col, .048)
-    # Mane & upright ears
-    nh.profile([(-.02, .04), (.04, .02), (-.08, .25), (-.12, .25)], bark, .032)
-    nh.profile([(-.11, .23), (-.08, .23), (-.09, .30)], horse_dark, .022)
-    # Bridle rein line
-    nh.profile(stroke([(-.21, .13), (.18, .12)], .010), ink, .012)
+    beast(nh,.28,-.54,0,pi,horse_col,horse_dark,1,'horse',head_only=True)
+    for side in (-1,1):
+        nh.add(stroke([(-.253,.148),(.095,.166)],.007),ink,side*.049,.004)
     nhob = nh.export('nb_rider_horse_head')
     nhob.parent = head_piv
 
@@ -746,7 +695,7 @@ def build_nb_rider():
     tail_piv = bpy.data.objects.new('nb_rider_tail_pivot', None)
     bpy.context.collection.objects.link(tail_piv)
     tail_piv.parent = root
-    tail_piv.location = (.34, 0, .54)
+    tail_piv.location = (.286, 0, .53)
     tc = Card()
     tc.profile([(-.02, 0), (.04, -.02), (.12, -.24), (.05, -.26)], bark, .024)
     tob = tc.export('nb_rider_horse_tail')
@@ -755,22 +704,13 @@ def build_nb_rider():
     # Rider: Song official in pale scholarly robe & black winged futou cap (黑色展脚幞头长袍官宦)
     rc = Card()
     robe_col = 'cfc3a4'
-    rc.profile([(-.09, .58), (.09, .58), (.07, .88), (-.07, .88)], robe_col, .048)
-    rc.panel([(0, .60, -.042), (0, .60, .042), (0, .86, .036), (0, .86, -.036)], robe_col)
-    # Hanging robe lap over saddle
-    rc.profile([(-.10, .42), (.06, .42), (.08, .60), (-.08, .60)], 'b8ab8b', .108)
-    # Head & iconic black Song official futou hat with crisp horizontal wings (展脚幞头)
-    rc.profile(oval(-.01, .945, .046, .054), skin, .032)
-    rc.profile([(-.055, .96), (.055, .96), (.050, 1.045), (-.050, 1.045)], '2d2729', .038, edge_color=hair_edge)
-    # Crisp 3D horizontal futou wings (展脚) visible from all angles
-    rc.panel([(-.012, .99, -.16), (.012, .99, -.16), (.012, .99, .16), (-.012, .99, .16)], '2d2729')
-    rc.panel([(-.012, 1.012, -.16), (.012, 1.012, -.16), (.012, 1.012, .16), (-.012, 1.012, .16)], '2d2729')
-    rc.panel([(-.012, .99, -.16), (-.012, .99, .16), (-.012, 1.012, .16), (-.012, 1.012, -.16)], '2d2729')
-    rc.panel([(.012, .99, -.16), (.012, .99, .16), (.012, 1.012, .16), (.012, 1.012, -.16)], '2d2729')
-    # Rider arms holding reins forward toward -X
-    for sy in (-.046, .046):
-        rc.add([(-.02, .80), (.03, .80), (-.16, .68), (-.18, .72)], robe_col, sy, .020)
-        rc.add(oval(-.18, .70, .022, .022), skin, sy, .018)
+    draw_body(rc,lambda x,y,z:(-z,y+.591,x),robe_col,bark,
+              half=True,shoulder=.29,hat='official')
+    for side in (-1,1):
+        sy = side*.122
+        rc.add([(-.10,.39),(.062,.406),(.08,.63),(-.08,.63)],'b8ab8b',sy,.018)
+        rc.add(rect(-.117,.344,.095,.064),ink,sy,.036)
+        sleeve(rc,lambda x,y,z:(x,y,z),(0,.854,side*.076),(-.161,.72,side*.05),robe_col)
     rob = rc.export('nb_rider_official')
     rob.parent = root
 

@@ -1,8 +1,10 @@
 import * as T from 'three';
+import {addStock,placeStock} from '../../paper/actors/stock.js';
 import {plant, foldOpenness} from '../01-countryside/stage.js';
 import {addArticulatedWalker, addPosedTownsfolk} from '../04-riverside-market/motion.js';
 import {
   BRIDGE_LEFT,
+  CRISIS_BARGE_CENTER,
   bridgeToWorld,
   southBank,
   road,
@@ -22,7 +24,7 @@ function cloneAsset(source, name, materials) {
   return obj;
 }
 
-export function buildWestSouth({gltfScene, sharedAssets, townsfolkAssets = null, dramaAssets = null, materials, stage, scenery, path}) {
+export function buildWestSouth({stock = null, gltfScene, sharedAssets, townsfolkAssets = null, dramaAssets = null, materials, stage, scenery, path}) {
   const root = new T.Group();
   root.name = 'rainbow-bridge-west-south';
   scenery.add(root);
@@ -71,7 +73,18 @@ export function buildWestSouth({gltfScene, sharedAssets, townsfolkAssets = null,
   // Kept well east of bridge south exit bridgeToWorld(6.2, 0) ≈ (-85.81, 5.37).
   const bridgeExit = bridgeToWorld(6.2, 0);
   const teaBooth = placeBuilding('sw_umbrella_booth', 'inn', -81.45, 6.45, -0.22, 1.15, 0.52);
-  placeBuilding('sw_umbrella_booth', 'inn', -79.2, 6.95, -0.16, 1.15, 0.52);
+  if (stock) {
+    const canopy = placeStock(stock, 'shade_mat', {
+      stage, materials, path, x: -79.2, z: 6.95, yaw: -.16, scale: 1.18, kind: 'inn', box: [.55, .38],
+    });
+    const counter = addStock(stock, 'street_counter', canopy.getObjectByName('shade_mat'), materials, {z: .12});
+    addStock(stock, 'sealed_wine', counter, materials, {x: -.21, y: .41, scale: .83});
+    addStock(stock, 'wine_ewer', counter, materials, {x: .18, y: .41});
+    addStock(stock, 'tea_cup', counter, materials, {x: .025, y: .41});
+    placeStock(stock, 'lamps', {stage, materials, path, x: -79.92, z: 7.11, yaw: -.16, radius: .1});
+  } else {
+    placeBuilding('sw_umbrella_booth', 'inn', -79.2, 6.95, -0.16, 1.15, 0.52);
+  }
   placeBuilding('sw_tile_hall', 'house', -80.4, 8.95, -0.14, 1.48, 0.76);
   placeBuilding('sb_open_tavern', 'inn', -72.8, 8.95, -0.18, 1.72, 0.78);
 
@@ -81,7 +94,7 @@ export function buildWestSouth({gltfScene, sharedAssets, townsfolkAssets = null,
     ['old_willow', -71.3, 8.05, 1.06, 0.28, 0.28],
     ['willow',     -74.9, 7.25, 0.96, -0.22, 0.24],
     ['bank_tree',  -77.8, 8.95, 0.98, 0.45, 0.24],
-    ['old_willow', -79.0, 5.95, 0.92, -0.42, 0.24],
+    ['old_willow', -78.55, 5.95, 0.53, -0.42, 0.17],
     ['willow',     -82.6, 8.15, 0.94, 0.32, 0.24],
     ['old_willow', -83.8, 7.35, 0.80, 0.18, 0.22],
     ['bank_tree',  -87.6, 9.05, 0.92, -0.35, 0.24],
@@ -103,6 +116,11 @@ export function buildWestSouth({gltfScene, sharedAssets, townsfolkAssets = null,
   // West-side cutlery & shears ground-mat stall under lattice bamboo awning on north side of road.
   const cutleryStall = placeBuilding('sw_cutlery_stall', 'bale', -89.6, 4.78, -0.04, 0.92, 0.40);
 
+  // The ground mat and its two rows of shears stay in front. A second,
+  // short workbench fits under the spare left end of the awning.
+  addStock(stock, 'cutlery', cutleryStall.getObjectByName('sw_cutlery_stall_body'), materials,
+    {x: -.55, z: -.08, yaw: Math.PI/2, scale: .76});
+
   // Heavy ox-drawn high-wheel cart group heading southwest along the southern lane of the market plaza.
   const oxCart = placeBuilding('sw_ox_cart', 'bale', -88.8, 7.42, -0.10, 1.32, 0.42);
   const oxHead = oxCart.getObjectByName('sw_ox_cart_ox_head');
@@ -110,8 +128,9 @@ export function buildWestSouth({gltfScene, sharedAssets, townsfolkAssets = null,
 
   // ---- Water Vessels (strictly in water: z < southBank(x) - 0.65) -----------------------------
   const boats = [];
-  function addBoat(assetName, x, z, yaw, phase, amp = 0.022) {
-    const rig = cloneAsset(gltfScene, assetName, materials);
+  function addBoat(assetName, x, z, yaw, phase, amp = 0.022, alternate = null) {
+    const rig = stock && alternate ? new T.Group() : cloneAsset(gltfScene, assetName, materials);
+    if (alternate) addStock(stock, alternate, rig, materials, {scale: 1.18});
     const obj = foldActor(rig, 'boat', 0.025);
     obj.position.set(x, 0.03, z);
     obj.rotation.y = yaw;
@@ -120,22 +139,25 @@ export function buildWestSouth({gltfScene, sharedAssets, townsfolkAssets = null,
     return rec;
   }
 
-  // 03-06 South-bank moored barge with rooftop shouter facing NW toward 03-02 crisis barge (-78.7, 0.95).
-  // southBank(-76.4) ≈ 5.58 -> z = 4.55 is 1.03 inside water.
-  const shouterBoat = addBoat('sb_shouter_boat', -76.4, 4.55, 0.16, 0.6, 0.024);
+  // 03-06 South-bank moored barge with rooftop shouter facing NW toward 03-02 crisis barge.
+  const shouterBoat = addBoat('sb_shouter_boat', -75.28, 4.65, 0.16, 0.6, 0.024);
   const rooftopShouter = shouterBoat.rig.getObjectByName('sb_shouter_boat_shouter');
   const sideWaver = shouterBoat.rig.getObjectByName('sb_shouter_boat_waver');
 
   // 03-05 Southwest riverside moored cargo barge.
   // southBank(-91.1) ≈ 3.97 -> z = 2.65 is 1.32 inside water.
-  const westBarge = addBoat('sw_west_barge', -91.1, 2.65, -0.06, 2.1, 0.020);
+  const westBarge = addBoat('sw_west_barge', -91.1, 2.65, -0.06, 2.1, 0.020, 'cargo_punt');
+  if (stock) {
+    const spare = addStock(stock, 'stern_oar', westBarge.rig, materials, {x: -.14, y: .085, z: .373});
+    spare.rotation.z = .207;
+  }
 
-  // ---- Southwest Market: Exactly 4 Static Carrying-Pole Porters (不走动) + Elders, Children & Strollers
-  const walkers = [];
+  // ---- Southwest Market: Four porters balancing their loads + Elders, Children & Strollers
+
   for (const [px, pz, pyaw] of [
     [-86.8, 6.95, 0.55],
     [-89.8, 8.65, -0.35],
-    [-87.6, 5.35, 1.15],
+    [-87.62, 4.74, 0.22],
     [-90.8, 7.55, -0.65],
   ]) {
     const pRig = cloneAsset(gltfScene, 'sw_porter', materials);
@@ -145,17 +167,17 @@ export function buildWestSouth({gltfScene, sharedAssets, townsfolkAssets = null,
     path.addCircle(px, pz, 0.20);
   }
 
-  // Elders with canes, small children & citizens from the 24-character cut-paper Song library
+  // Elders with canes, small children & citizens from the shared cut-paper Song library
   // (gracefully falling back to gltfScene assets when townsfolkAssets is not passed in unit tests).
   const staticFolks = [];
   const posedFolks = [];
   for (const [libRole, fallbackAsset, x, z, yaw, phase, r] of [
     ['elder_cane',  'sw_elder',    -85.8, 7.35,  0.35, 0.2, 0.18],
-    ['child_boy',   'sw_child',    -86.2, 7.65, -0.25, 0.4, 0.15],
+    ['child_drum',   'sw_child',    -86.2, 7.65, -0.25, 0.4, 0.15],
     ['elder_robe',  'sw_elder',    -89.6, 6.45,  0.45, 1.8, 0.18],
-    ['child_girl',  'sw_child',    -89.9, 6.75, -0.30, 2.1, 0.15],
-    ['woman_ochre', 'sw_stroller', -88.4, 5.45,  0.20, 3.7, 0.18],
-    ['citizen_indigo', 'sw_elder', -87.4, 5.05, -0.40, 4.4, 0.18],
+    ['child_pinwheel',  'sw_child',    -89.9, 6.75, -0.30, 2.1, 0.15],
+    ['woman_ochre', 'sw_stroller', -88.4, 4.96,  0.20, 3.7, 0.18],
+    ['fish_seller', 'sw_elder', -86.96, 4.75, -0.40, 4.4, 0.18],
   ]) {
     const posed = addPosedTownsfolk({townsfolkAssets, materials, stage, scenery: root, path, role: libRole, x, z, yaw, phase, radius: r});
     if (posed) {
@@ -171,10 +193,10 @@ export function buildWestSouth({gltfScene, sharedAssets, townsfolkAssets = null,
   }
 
   const plazaWalkers = [
-    ['merchant_hat',  -85.4, 5.55, -88.6, 5.45, 0.44, 0.6, 0.96],
-    ['woman_lotus',   -86.8, 6.85, -90.4, 6.80, 0.42, 2.1, 0.96],
-    ['scholar_white', -88.2, 6.25, -91.4, 6.20, 0.40, 3.6, 0.96],
-    ['peddler_hat',   -89.0, 8.15, -91.4, 8.25, 0.38, 4.8, 0.96],
+    ['merchant_hat',  -85.4, 5.55, -88.52, 5.53, 0.44, 0.6, 0.96],
+    ['woman_lotus',   -87.96, 6.50, -89.19, 6.65, 0.42, 2.1, 0.96],
+    ['scholar_white', -88.2, 6.04, -91.4, 6.15, 0.40, 3.6, 0.96],
+    ['peddler_hat',   -89.0, 8.08, -90.32, 8.12, 0.38, 4.8, 0.96],
   ].map(([role, x0, z0, x1, z1, speed, phase, scale]) =>
     addArticulatedWalker({sharedAssets, townsfolkAssets, materials, stage, scenery: root, path, role, x0, z0, x1, z1, speed, phase, scale}),
   ).filter(Boolean);
@@ -190,7 +212,7 @@ export function buildWestSouth({gltfScene, sharedAssets, townsfolkAssets = null,
       ['bridge_crowd_west_b',  -91.05, 6.65,  1.20, 0.22, 3.8],
       ['bridge_crowd_west',    -87.85, 8.25,  0.15, 0.22, 4.6],
       ['bridge_cargo_donkeys', -87.25, 6.55,  1.85, 0.26, 5.4],
-      // South-east bank & bridgefoot onlookers aimed directly at the 03-02 crisis barge (-79.39, 2.80)!
+      // South-east bank & bridgefoot onlookers aimed directly at the 03-02 crisis barge.
       // bridge_onlooker_* faces local +X, which rotates to (cos(yaw), -sin(yaw)), so yaw = atan2(-(tz-z), tx-x).
       ...([
         ['bridge_onlooker_group', -82.85, 5.45, 0.20, 0.7],
@@ -198,7 +220,7 @@ export function buildWestSouth({gltfScene, sharedAssets, townsfolkAssets = null,
         ['bridge_onlooker_pair',  -80.25, 5.75, 0.18, 2.4],
         ['bridge_onlooker_group', -77.95, 6.15, 0.20, 3.3],
         ['bridge_onlooker_pair',  -74.55, 6.55, 0.18, 4.2],
-      ].map(([a, x, z, r, ph]) => [a, x, z, Math.atan2(-(2.80 - z), -79.39 - x), r, ph])),
+      ].map(([a, x, z, r, ph]) => [a, x, z, Math.atan2(z - CRISIS_BARGE_CENTER.z, CRISIS_BARGE_CENTER.x - x), r, ph])),
     ]) {
       if (!dramaAssets.getObjectByName(asset)) continue;
       const rig = cloneAsset(dramaAssets, asset, materials);

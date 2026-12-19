@@ -33,6 +33,9 @@ import bpy
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/blender'))
+from paper_beast import beast
+from paper_beast import beast
+from paper_citizen import draw_body
 from card_lib import Card, export_glb, group, verify_glb  # noqa: E402
 
 OUT = ROOT / 'public/scenes/03-rainbow-bridge/drama.glb'
@@ -184,63 +187,9 @@ def add_figure(
         lx, ly, lz = lx * s, ly * s, lz * s
         return (lx * cy + lz * sy + ox, ly + oy, -lx * sy + lz * cy + oz)
 
-    def box_loc(x0, y0, z0, x1, y1, z1, col, scol=None, tcol=None):
-        sc = scol or col
-        tc = tcol or col
-        c.panel([pt(x0, y0, z1), pt(x1, y0, z1), pt(x1, y1, z1), pt(x0, y1, z1)], col)
-        c.panel([pt(x1, y0, z0), pt(x0, y0, z0), pt(x0, y1, z0), pt(x1, y1, z0)], col)
-        c.panel([pt(x0, y0, z0), pt(x0, y0, z1), pt(x0, y1, z1), pt(x0, y1, z0)], sc)
-        c.panel([pt(x1, y0, z1), pt(x1, y0, z0), pt(x1, y1, z0), pt(x1, y1, z1)], sc)
-        c.panel([pt(x0, y1, z1), pt(x1, y1, z1), pt(x1, y1, z0), pt(x0, y1, z0)], tc)
-        c.panel([pt(x0, y0, z0), pt(x1, y0, z0), pt(x1, y0, z1), pt(x0, y0, z1)], sc)
-
-    # Legs (unless half-body window watcher)
-    if not half_body:
-        for sx in (-0.036, 0.036):
-            box_loc(sx - 0.022, 0.0, -0.026, sx + 0.022, 0.22, 0.026, trouser, ink)
-            # Song cloth shoes
-            box_loc(sx - 0.024, 0.0, -0.026, sx + 0.024, 0.036, 0.046, ink)
-
-    # Torso (leaning forward along +Z by lean)
-    hip_y = 0.04 if half_body else 0.20
-    sh_y = 0.46 if not half_body else 0.30
+    sh_y = 0.30 if half_body else 0.46
     sh_z = lean * 0.24
-    # Front/back slanted torso quads
-    tw, td = 0.078, 0.040
-    c.panel([pt(-tw, hip_y, td), pt(tw, hip_y, td), pt(tw * 0.92, sh_y, sh_z + td), pt(-tw * 0.92, sh_y, sh_z + td)], coat)
-    c.panel([pt(tw, hip_y, -td), pt(-tw, hip_y, -td), pt(-tw * 0.92, sh_y, sh_z - td), pt(tw * 0.92, sh_y, sh_z - td)], coat)
-    c.panel([pt(-tw, hip_y, -td), pt(-tw, hip_y, td), pt(-tw * 0.92, sh_y, sh_z + td), pt(-tw * 0.92, sh_y, sh_z - td)], wood_dark if coat == robe_brown else coat)
-    c.panel([pt(tw, hip_y, td), pt(tw, hip_y, -td), pt(tw * 0.92, sh_y, sh_z - td), pt(tw * 0.92, sh_y, sh_z + td)], wood_dark if coat == robe_brown else coat)
-    c.panel([pt(-tw * 0.92, sh_y, sh_z + td), pt(tw * 0.92, sh_y, sh_z + td), pt(tw * 0.92, sh_y, sh_z - td), pt(-tw * 0.92, sh_y, sh_z - td)], coat)
-
-    if sash and not half_body:
-        box_loc(-tw - 0.006, 0.25, -td - 0.006 + sh_z * 0.2, tw + 0.006, 0.285, td + 0.006 + sh_z * 0.2, sash)
-
-    # Head & headwear
-    hd_y = sh_y + 0.015
-    hd_z = sh_z + lean * 0.06
-    box_loc(-0.044, hd_y, hd_z - 0.042, 0.044, hd_y + 0.105, hd_z + 0.046, skin)
-    if hat == 'bun':
-        box_loc(-0.047, hd_y + 0.072, hd_z - 0.046, 0.047, hd_y + 0.116, hd_z + 0.036, hair)
-        box_loc(-0.022, hd_y + 0.112, hd_z - 0.022, 0.022, hd_y + 0.145, hd_z + 0.016, hair)
-    elif hat == 'cap':
-        box_loc(-0.049, hd_y + 0.074, hd_z - 0.049, 0.049, hd_y + 0.125, hd_z + 0.044, ink)
-        box_loc(-0.032, hd_y + 0.122, hd_z - 0.032, 0.032, hd_y + 0.150, hd_z + 0.015, ink)
-    elif hat == 'official':
-        # Song tall futou official cap with stiff horizontal wings (高冠幞头)
-        box_loc(-0.050, hd_y + 0.076, hd_z - 0.050, 0.050, hd_y + 0.142, hd_z + 0.046, sedan_black)
-        box_loc(-0.036, hd_y + 0.140, hd_z - 0.036, 0.036, hd_y + 0.188, hd_z + 0.026, sedan_black)
-        # Signature Song horizontal futou wings
-        box_loc(-0.185, hd_y + 0.105, hd_z - 0.018, 0.185, hd_y + 0.125, hd_z + 0.002, sedan_black)
-    elif hat == 'straw':
-        # Broad conical bamboo hat
-        top_p = pt(0, hd_y + 0.165, hd_z)
-        r_hat = 0.115
-        for i in range(8):
-            a0, a1 = i * pi / 4, (i + 1) * pi / 4
-            c.panel([top_p, pt(r_hat * cos(a0), hd_y + 0.095, hd_z + r_hat * sin(a0)),
-                     pt(r_hat * cos(a1), hd_y + 0.095, hd_z + r_hat * sin(a1))],
-                    bamboo if i % 2 == 0 else canopy_dark)
+    draw_body(c, pt, coat, trouser, hat=hat, lean=sh_z, half=half_body, sash=sash)
 
     # Arms (returns world hand positions so poles/ropes can attach cleanly)
     hands = {}
@@ -266,7 +215,14 @@ def add_figure(
             p_hd = pt(sx * 0.55, sh_y - 0.07, sh_z + 0.14)
         else:  # 'down'
             p_hd = pt(sx * 1.05, sh_y - 0.18, sh_z + 0.02)
-        add_rod(c, p_sh, p_hd, 0.022 * s, coat, ink)
+        # Bent elbow and flared cuff keep the hands on their poles when the torso leans.
+        elbow = tuple((a + b) / 2 for a, b in zip(p_sh, p_hd))
+        drop = .012 if pose in ('down', 'both_up') else .042
+        elbow = (elbow[0] + sx*.20*cy*s, elbow[1] - drop*s, elbow[2] - sx*.20*sy*s)
+        cuff = tuple(.22*a + .78*b for a, b in zip(elbow, p_hd))
+        add_rod(c, p_sh, elbow, .031*s, coat)
+        add_rod(c, elbow, cuff, .034*s, coat)
+        add_rod(c, cuff, p_hd, .029*s, robe_cream)
         add_rod(c, p_hd, (p_hd[0], p_hd[1] - 0.018 * s, p_hd[2]), 0.020 * s, skin)
         hands[side] = p_hd
     return hands
@@ -287,8 +243,8 @@ def build_crisis_barge():
     # 1. Hull bottom, deck, high flared wooden sides & double hull binding cables
     # Tapered bow (-1.80..-1.15) and stern (+1.20..+1.80)
     hull_pts = [
-        (-1.80, 0.24, 0.24), (-1.45, 0.10, 0.44), (-1.10, 0.04, 0.52),
-        (1.10, 0.04, 0.52), (1.48, 0.12, 0.46), (1.80, 0.28, 0.30),
+        (-1.80, 0.24, 0.24), (-1.45, -0.06, 0.44), (-1.10, -0.09, 0.52),
+        (1.10, -0.09, 0.52), (1.48, -0.06, 0.46), (1.80, 0.28, 0.30),
     ]
     top_pts = [
         (-1.82, 0.40, 0.28), (-1.45, 0.34, 0.48), (-1.10, 0.32, 0.53),
@@ -296,6 +252,10 @@ def build_crisis_barge():
     ]
     # Deck surface at y = 0.24
     for i in range(len(hull_pts) - 1):
+        # Close the submerged keel, including both sloped ends.
+        x0, y0, b0 = hull_pts[i]
+        x1, y1, b1 = hull_pts[i+1]
+        c.panel([(x0,y0,-b0), (x1,y1,-b1), (x1,y1,b1), (x0,y0,b0)], hull_dark)
         x0, _, w0 = top_pts[i]
         x1, _, w1 = top_pts[i + 1]
         c.panel([(x0, 0.24, -w0 * 0.92), (x1, 0.24, -w1 * 0.92),
@@ -310,6 +270,10 @@ def build_crisis_barge():
             col = hull_light if i % 2 == 0 else hull_mid
             c.panel([(bx0, by0, s * bw0), (bx1, by1, s * bw1),
                      (tx1, ty1, s * tw1), (tx0, ty0, s * tw0)], col)
+            for depth in (.35, .70):
+                def strake(x, y, w, tx, ty, tw):
+                    return (x+(tx-x)*depth, y+(ty-y)*depth, s*(w+(tw-w)*depth+.004))
+                add_rod(c, strake(bx0,by0,bw0,tx0,ty0,tw0), strake(bx1,by1,bw1,tx1,ty1,tw1), .005, hull_dark)
             # Outer gunwale trim strip
             add_rod(c, (tx0, ty0, s * (tw0 + 0.012)), (tx1, ty1, s * (tw1 + 0.012)), 0.018, wood_dark)
         # Two thick binding cables wrapped around the hull waist (原画两道箍船粗缆)
@@ -321,6 +285,13 @@ def build_crisis_barge():
     c.panel([(1.80, 0.28, -0.30), (1.80, 0.28, 0.30), (1.80, 0.52, 0.34), (1.80, 0.52, -0.34)], hull_mid)
     # Bow mooring bitts & coiled hawser
     add_box(c, -1.62, 0.24, -0.14, -1.46, 0.42, 0.14, wood, wood_dark, rope_col)
+
+    for ring in range(3):
+        for i in range(12):
+            def loop(j):
+                a = j * pi / 6
+                return (-1.54+.104*cos(a), .348+.019*ring, .168*sin(a))
+            add_rod(c, loop(i), loop(i+1), .011, rope_col, rope_dark)
 
     # 2. Forward Arched Woven Bamboo Canopy (x in [-1.18, -0.20], peak y = 0.72)
     arch_prof = [(-0.44, 0.34), (-0.34, 0.58), (-0.16, 0.70), (0.0, 0.73),
@@ -346,6 +317,8 @@ def build_crisis_barge():
     for s in (-1, 1):
         c.panel([(-0.20, 0.84, s * 0.45), (0.94, 0.84, s * 0.45),
                  (0.94, 0.92, 0.0), (-0.20, 0.92, 0.0)], canopy if s > 0 else canopy_dark)
+        for x in (-.19, .10, .39, .68, .93):
+            add_rod(c, (x,.843,s*.45), (x,.923,0), .009, timber_light)
         # Timber window frames & dark window openings on both sides
         for wx in (0.04, 0.36, 0.68):
             c.panel([(wx - 0.11, 0.46, s * 0.432), (wx + 0.11, 0.46, s * 0.432),
@@ -417,10 +390,13 @@ def build_crisis_barge():
                       arm_l='pole_low', arm_r='pole_low', scale=0.92)
     h_p2 = add_figure(c, -1.26, 0.24, 0.24, yaw=-pi / 2 + 0.35, coat=robe_sage, hat='bun', lean=0.35,
                       arm_l='pole_low', arm_r='pole_low', scale=0.92)
-    # 3 long bamboo poles thrusting into water at the bow
-    add_rod(c, (-1.10, 0.66, -0.18), (-1.75, -0.04, -0.58), 0.011, bamboo, bamboo_dark)
-    add_rod(c, (-1.04, 0.68, 0.20), (-1.70, -0.04, 0.56), 0.011, bamboo, bamboo_dark)
-    add_rod(c, (h_p1['l'][0] + 0.16, h_p1['l'][1] + 0.18, h_p1['l'][2]), (-1.82, -0.04, -0.32), 0.010, bamboo, bamboo_dark)
+    # Extend each pole through the gripping hand into the river.
+    def pole(hand, tip, extra=.40):
+        butt = tuple(h + (h-t)*extra for h,t in zip(hand, tip))
+        add_rod(c, butt, tip, .011, bamboo, bamboo_dark)
+
+    pole(h_p1['r'], (-1.75, -.09, -.58))
+    pole(h_p2['l'], (-1.70, -.09, .56))
 
     # Group 2: Forward canopy top (4 crewmen: 1 lunging/pointing, 2 bracing long poles upward/catching rope, 1 pulling mast line)
     add_figure(c, -1.00, 0.72, -0.05, yaw=-pi / 2, coat=robe_cream, hat='bun', lean=0.42,
@@ -432,8 +408,7 @@ def build_crisis_barge():
     add_figure(c, -0.38, 0.72, 0.06, yaw=pi / 2, coat=robe_brown, hat='bun', lean=0.22,
                arm_l='pull_back', arm_r='pull_back', scale=0.90)
     # Long bamboo pole held aloft by canopy-top crewman (tip y = 1.62 <= 1.68, x = -1.42 well inside bow envelope!)
-    add_rod(c, (h_top1['r'][0] + 0.22, h_top1['r'][1] - 0.24, h_top1['r'][2]),
-            (-1.42, 1.62, 0.14), 0.011, bamboo, bamboo_dark)
+    pole(h_top1['r'], (-1.42, 1.62, 0.14), .68)
 
     # Group 3: Mid-cabin window & side walkways (3 crewmen: 1 warm-rust half-body peering from cabin window, 2 on gunwale)
     add_figure(c, 0.36, 0.46, 0.43, yaw=0.0, coat=robe_rust, hat='bun', lean=0.25,
@@ -455,8 +430,7 @@ def build_crisis_barge():
     # Starboard side-poler bracing a long horizontal pole outward into the water
     h_side = add_figure(c, 1.24, 0.34, 0.47, yaw=0.0, coat=robe_brown, hat='bun', lean=0.45,
                         arm_l='pole_low', arm_r='pole_low', scale=0.90)
-    add_rod(c, (h_side['l'][0], h_side['l'][1] + 0.12, h_side['l'][2] - 0.22),
-            (1.38, -0.02, 1.38), 0.011, bamboo, bamboo_dark)
+    pole(h_side['l'], (1.38, -.09, 1.38))
 
     ob = c.export('crisis_barge_body')
     ob.parent = root
@@ -511,10 +485,10 @@ def build_onlookers_and_rope():
     pts = []
     for i in range(segs + 1):
         t = i / segs
-        # Drops 1.35u down (-Y) and reaches 0.78u east (+X) toward barge bow with signature spiral wave
-        rx = 0.08 + 0.72 * (t ** 0.85) + 0.11 * sin(t * pi * 3.5) * sin(t * pi)
-        ry = -1.35 * t + 0.04 * cos(t * pi * 4.0) * sin(t * pi)
-        rz = 0.14 * cos(t * pi * 3.5) * sin(t * pi) - 0.12 * t
+        # The throw starts at the rail and curves towards the raised hands on the canopy.
+        rx = 1.08 * (t ** 0.85) + 0.11 * sin(t * pi * 3.5) * sin(t * pi)
+        ry = -1.01 * t + 0.04 * cos(t * pi * 4.0) * sin(t * pi)
+        rz = 0.14 * cos(t * pi * 3.5) * sin(t * pi) - 0.68 * t
         pts.append((rx, ry, rz))
     for i in range(segs):
         add_rod(rc, pts[i], pts[i + 1], 0.011, rope_col, rope_dark)
@@ -780,25 +754,7 @@ def build_bridge_official_rider():
     c = Card()
 
     # Folded-paper Song horse (centered at x=0, z=-0.05, facing +Z)
-    # 4 legs planted cleanly on y = 0
-    for sx in (-0.085, 0.085):
-        for sz in (-0.24, 0.24):
-            add_rod(c, (sx, 0.0, sz), (sx, 0.38, sz), 0.026, horse_coat, horse_shade)
-            add_box(c, sx - 0.028, 0.0, sz - 0.032, sx + 0.028, 0.042, sz + 0.032, ink)
-    # Horse barrel torso
-    add_box(c, -0.115, 0.36, -0.30, 0.115, 0.58, 0.30, horse_coat, horse_shade)
-    # Crimson saddle cloth & saddle
-    add_box(c, -0.128, 0.42, -0.14, 0.128, 0.60, 0.14, saddle_red, wood_dark)
-    add_box(c, -0.095, 0.59, -0.10, 0.095, 0.64, 0.10, wood_dark, ink)
-    # Neck & head facing +Z
-    add_rod(c, (0.0, 0.52, 0.24), (0.0, 0.78, 0.39), 0.068, horse_coat, horse_shade)
-    add_rod(c, (0.0, 0.54, 0.20), (0.0, 0.80, 0.35), 0.022, horse_mane)  # Mane
-    add_rod(c, (0.0, 0.78, 0.39), (0.0, 0.70, 0.56), 0.052, horse_coat, horse_shade)  # Muzzle
-    # Ears
-    for sx in (-0.036, 0.036):
-        add_rod(c, (sx, 0.82, 0.38), (sx, 0.90, 0.40), 0.012, horse_shade)
-    # Tail
-    add_rod(c, (0.0, 0.54, -0.30), (0.0, 0.24, -0.42), 0.022, horse_mane)
+    beast(c,0,0,0,-pi/2,horse_coat,horse_shade,1,'horse',saddle=True)
 
     # Ordinary Song merchant/traveler rider seated cleanly astride saddle (plain round cap, not court official!)
     add_figure(c, 0.0, 0.54, -0.02, yaw=0.0, coat=robe_ochre, trouser=trouser_dark,
@@ -818,12 +774,11 @@ def build_bridge_official_rider():
     add_rod(c, (-0.10, 0.42, 0.68), (0.0, 0.68, 0.52), 0.007, rope_dark)
 
     # Second mounted traveler/farmer right behind in the dense bridge crowd (z = -0.82)
-    for sx in (-0.078, 0.078):
-        for sz in (-1.04, -0.60):
-            add_rod(c, (sx + 0.12, 0.0, sz), (sx + 0.12, 0.35, sz), 0.024, hull_mid, wood_dark)
-    add_box(c, 0.02, 0.34, -1.08, 0.22, 0.54, -0.56, hull_mid, wood_dark)
-    add_rod(c, (0.12, 0.50, -0.60), (0.12, 0.72, -0.46), 0.060, hull_mid, wood_dark)
-    add_rod(c, (0.12, 0.72, -0.46), (0.12, 0.65, -0.32), 0.045, hull_mid, wood_dark)
+    beast(c,.12,0,-.82,-pi/2,hull_mid,wood_dark,.89,'horse',saddle=True)
+    for sx in (-.003,.243):
+        add_rod(c,(sx,.50,-.84),(sx,.272,-.785),.024,trouser_dark,ink)
+        add_box(c,sx-.026,.244,-.80,sx+.026,.286,-.736,ink)
+        add_rod(c,(.075,.701,-.68),(sx*.44+.065,.621,-.36),.005,rope_dark)
     add_figure(c, 0.12, 0.50, -0.84, yaw=-0.10, coat=robe_sage, trouser=trouser_dark,
                hat='straw', lean=0.12, arm_l='reins', arm_r='down', scale=0.92, half_body=True)
 
@@ -841,22 +796,7 @@ def build_bridge_extra_traffic():
     d_root = group('bridge_cargo_donkeys')
     dc = Card()
     for ox, oz, yaw, dcol in ((0.0, -0.36, 0.08, horse_shade), (0.12, 0.38, -0.06, hull_mid)):
-        cy, sy = cos(yaw), sin(yaw)
-        def dpt(lx, ly, lz):
-            return (lx * cy + lz * sy + ox, ly, -lx * sy + lz * cy + oz)
-        for sx in (-0.065, 0.065):
-            for sz in (-0.18, 0.18):
-                add_rod(dc, dpt(sx, 0.0, sz), dpt(sx, 0.30, sz), 0.020, dcol, wood_dark)
-        add_box(dc, ox - 0.09, 0.28, oz - 0.22, ox + 0.09, 0.46, oz + 0.22, dcol, wood_dark)
-        # Loaded pannier cargo packs on both sides of donkey
-        for side in (-1, 1):
-            add_box(dc, ox + side * 0.10 - 0.06, 0.26, oz - 0.13,
-                    ox + side * 0.10 + 0.06, 0.48, oz + 0.13, bamboo, canopy_dark)
-        # Donkey neck, head & long ears
-        add_rod(dc, dpt(0.0, 0.42, 0.18), dpt(0.0, 0.60, 0.30), 0.048, dcol, wood_dark)
-        add_rod(dc, dpt(0.0, 0.60, 0.30), dpt(0.0, 0.54, 0.44), 0.036, dcol, wood_dark)
-        for ex in (-0.03, 0.03):
-            add_rod(dc, dpt(ex, 0.63, 0.28), dpt(ex, 0.74, 0.29), 0.011, wood_dark)
+        beast(dc,ox,0,oz,yaw-pi/2,dcol,wood_dark,1,'donkey',packs=True)
     # Donkey handler walking right ahead of the lead donkey, clearly holding a lead rope to its halter!
     add_figure(dc, -0.06, 0.0, 0.96, yaw=0.22, coat=robe_cream, hat='bun', lean=0.14,
                arm_l='reins', arm_r='down', scale=0.92, sash=wood_dark)

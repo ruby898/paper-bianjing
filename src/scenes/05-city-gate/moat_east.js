@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {addStock, placeStock} from '../../paper/actors/stock.js';
 import {plant, foldOpenness} from '../01-countryside/stage.js';
 import {donkey} from '../01-countryside/caravan.js';
 import {spawnTownsfolk} from '../../paper/actors/townsfolk.js';
@@ -6,6 +7,8 @@ import {cloneVehicle, animateOxCart} from '../../paper/actors/vehicles.js';
 import {plantCutPaperTree} from '../../paper/actors/trees.js';
 import {
   MOAT_BRIDGE_CENTER,
+  moatEastBank,
+  moatWestBank,
   MOAT_BRIDGE_Y,
   dryLand,
   moatBridgeDeckY,
@@ -116,6 +119,7 @@ function addDeckTownsfolk({
   lean = 0,
   foldAngle = Math.PI / 2,
   register = true,
+  stance = null,
 }) {
   if (!townsfolkAssets || !townsfolkAssets.getObjectByName(role)) return null;
   const actor = spawnTownsfolk(townsfolkAssets, materials, role, {scale});
@@ -136,6 +140,20 @@ function addDeckTownsfolk({
     if (actor.body && lean !== 0) {
       actor.body.rotation.x += lean * active;
     }
+    if (stance === 'push') {
+      // The two grips stay fixed while the labourer glances up the road.
+      actor.root.rotation.y = yaw;
+      for (const sleeve of actor.sleeves) sleeve.rotation.x = -1.05;
+    } else if (stance === 'ride') {
+      // Seat the rider astride the saddle rather than standing on its top.
+      for (const leg of actor.legs) {
+        const side = Math.sign(leg.position.x);
+        leg.position.x = side * .087;
+        leg.rotation.z = side * .30;
+        leg.rotation.x = -.32;
+      }
+      for (const sleeve of actor.sleeves) sleeve.rotation.x = -.86;
+    }
   };
   rec.update(0, 0);
   return rec;
@@ -143,6 +161,7 @@ function addDeckTownsfolk({
 
 export function buildMoatEast({
   gltfScene,
+  stock = null,
   sharedAssets = null,
   treeAssets = null,
   townsfolkAssets = null,
@@ -258,6 +277,14 @@ export function buildMoatEast({
     if (a) posedActors.push(a);
   }
 
+  // The baskets belong to the bridge leaf, so they rise with their owners.
+  addStock(stock, 'woven_basket', bridgeRig, materials, {
+    x: bx(-139.57), y: MOAT_BRIDGE_Y, z: bz(.49), scale: 1.28,
+  });
+  addStock(stock, 'carrying_box', bridgeRig, materials, {
+    x: bx(-140.14), y: MOAT_BRIDGE_Y, z: bz(.47), yaw: -.16, scale: .85,
+  });
+
   // 2b. South-railing onlookers: 5 people clustered tightly — fold INWARD (-Math.PI/2) onto the bridge deck!
   for (const [role, x, z, yaw, ph, sc] of [
     ['merchant_hat',   -140.42, 2.86,  0.14, 0.7, 1.06],
@@ -276,23 +303,25 @@ export function buildMoatEast({
 
   // 2c. West-half bridge: Donkey-pulled Song Wheelbarrow (驴拉独轮车) + 2 basket porters (2个挑担子的人)
   const wbRig = cloneAsset(gltfScene, 'song_wheelbarrow', materials);
-  wbRig.position.set(bx(-141.18), MOAT_BRIDGE_Y, bz(0.98));
-  wbRig.rotation.y = 0.04;
-  wbRig.scale.setScalar(0.88);
+  // All contact points follow the same centreline as the cart in gate_moat_east.py.
+  const cartX = -140.34, cartZ = .94, cartScale = .80;
+  wbRig.position.set(bx(cartX), MOAT_BRIDGE_Y, bz(cartZ));
+  wbRig.scale.setScalar(cartScale);
   bridgeGroup.add(wbRig);
-  // Pusher behind handles + straw-hatted driver between shafts + donkey pulling in front
-  for (const [role, x, z, yaw, ph, sc, ln] of [
-    ['laborer_short', -141.66, 1.00, Math.PI * 0.50, 0.6, 1.04, 0.16],
-    ['merchant_hat',  -140.66, 1.02, Math.PI * 0.48, 1.9, 1.04, 0.12],
-  ]) {
-    const a = addDeckTownsfolk({
-      townsfolkAssets, materials, stage, scenery: bridgeGroup, path,
-      role, x: bx(x), y: MOAT_BRIDGE_Y, z: bz(z), yaw, scale: sc, radius: 0, phase: ph, lean: ln,
-      foldAngle: 0, register: false,
-    });
-    if (a) posedActors.push(a);
-  }
-  placeBridgeDonkey(-139.88, MOAT_BRIDGE_Y, 1.05, Math.PI * 0.50, 0.82, 0);
+  path.addBox(cartX, cartZ, .46, .30);
+  const pusher = addDeckTownsfolk({
+    townsfolkAssets, materials, stage, scenery: bridgeGroup, path,
+    role: 'laborer_short', x: bx(cartX - 1.11 * cartScale - .184), y: MOAT_BRIDGE_Y, z: bz(cartZ),
+    yaw: Math.PI / 2, scale: 1.04, phase: .6, lean: .16, stance: 'push', foldAngle: 0, register: false,
+  });
+  if (pusher) posedActors.push(pusher);
+  const driver = addDeckTownsfolk({
+    townsfolkAssets, materials, stage, scenery: bridgeGroup, path,
+    role: 'merchant_hat', x: bx(cartX + 1.59 * cartScale), y: MOAT_BRIDGE_Y, z: bz(cartZ + .28),
+    yaw: Math.PI * .58, scale: 1.04, phase: 1.9, lean: .12, foldAngle: 0, register: false,
+  });
+  if (driver) posedActors.push(driver);
+  placeBridgeDonkey(cartX + 1.16 * cartScale, MOAT_BRIDGE_Y, cartZ, Math.PI / 2, cartScale, .14);
 
   // 2 twin-basket shoulder-pole porters on the south-west bridge & west bridge mouth
   for (const [x, z, yaw, ph, sc] of [
@@ -312,7 +341,7 @@ export function buildMoatEast({
   placeBridgeDonkey(-138.28, MOAT_BRIDGE_Y, 2.26, Math.PI * 0.48, 0.86, 0);
   const eastRider = addDeckTownsfolk({
     townsfolkAssets, materials, stage, scenery: bridgeGroup, path,
-    role: 'elder_robe', x: bx(-138.30), y: MOAT_BRIDGE_Y + 0.36, z: bz(2.26), yaw: Math.PI * 0.48, scale: 0.98, radius: 0, phase: 1.2,
+    role: 'elder_robe', stance: 'ride', x: bx(-138.30), y: MOAT_BRIDGE_Y + .176, z: bz(2.26), yaw: Math.PI * 0.48, scale: 0.98, radius: 0, phase: 1.2,
     foldAngle: 0, register: false,
   });
   if (eastRider) posedActors.push(eastRider);
@@ -348,10 +377,29 @@ export function buildMoatEast({
     {yaw: -0.05, delay: 0.06, box: [1.35, 0.55]},
   );
 
+  // The eastern edge of the food stall continues under a separate reed mat.
+  // Keep the grinding bowl and tray on the worktop as the whole counter folds.
+  const foodBay = placeStock(stock, 'shade_mat', {
+    stage, materials, path, x: -133.02, z: -.82, yaw: -.06, scale: 1.10, kind: 'inn', box: [.50,.35],
+  });
+  if (foodBay) {
+    const canopy = foodBay.children[0];
+    // Keep the cook's working hand above the counter and the pestle clear of the spoon.
+    const counter = addStock(stock, 'street_counter', canopy, materials, {z: .14});
+    counter.scale.y = .67;
+    const top = .41 * counter.scale.y;
+    addStock(stock, 'bamboo_tray', canopy, materials, {x: -.18, y: top, z: .14, scale: .85});
+    addStock(stock, 'mortar', canopy, materials, {x: .08, y: top, z: .14, scale: .86});
+    addStock(stock, 'oil_jar', canopy, materials, {x: .29, y: top, z: .14, scale: .61});
+    addStock(stock, 'grain_sack', canopy, materials, {x: .27, z: -.14});
+    addStock(stock, 'pail_staves', canopy, materials, {x: -.28, z: -.15});
+  }
+
   // Stall vendor & browsing customer
   for (const [role, x, z, yaw, ph] of [
     ['waiter_apron', -135.12, -1.04,  0.08, 0.5],
     ['merchant_hat', -134.48, -0.26, -2.35, 2.2],
+    ...(foodBay ? [['cook_ladle', -133.02, -.95, .14, 3.4]] : []),
   ]) {
     const a = addDeckTownsfolk({
       townsfolkAssets, materials, stage, scenery: root, path,
@@ -413,8 +461,7 @@ export function buildMoatEast({
   }
 
   // ===============================================================================================
-  // 4. North Bank Waterside Houses & Dense Pine Groves Along Diagonal Moat Banks (05-02 苍松林与沿河人家)
-  //    Moat sweeps diagonally SE -> NW; NE houses sit at top-right; both banks lined with Song pines!
+  // 4. North-bank houses and the willow groves framing the open water (05-02).
   // ===============================================================================================
   placeFoldedAsset(
     'moat_north_house_a',
@@ -433,17 +480,24 @@ export function buildMoatEast({
     {yaw: -0.03, scale: 0.84, delay: 0.05, box: [1.42, 0.86]},
   );
 
-  // Authentic slotted cut-paper Song pines (`trees.glb`) lining BOTH east and west banks of the curved moat
-  let pineIdx = 0;
-  function placePine(x, z, scale = 1.0, yaw = 0, collideR = 0.24) {
+  // Match the scroll's bare, branching crowns with a few first leaves at the waterline.
+  let treeIndex = 0;
+  function placeBankTree(x, z, scale = 1.0, yaw = 0, collideR = 0.24) {
     if (dryLand(x, z) < 0.35) return null;
     if (Math.abs(x - wallCenterX(z)) < 2.55) return null;
-    const variety = pineIdx++ % 3 === 0 ? 'song_old_pine' : 'song_pine';
+    const index = treeIndex++;
+    if (stock && z < -1.5 && index % 4 === 2) {
+      return placeStock(stock, 'nesting_elm', {
+        stage, materials, path, x, z, scale, yaw, kind: 'willow', radius: collideR,
+      });
+    }
+    const variety = z < 0 ? 'song_willow' : index % 2 ? 'song_broadleaf' : 'song_willow';
     if (treeAssets && treeAssets.getObjectByName(variety)) {
       plantCutPaperTree(stage, treeAssets, materials, variety, x, z, scale, yaw);
       if (collideR > 0) path.addCircle(x, z, collideR);
       return true;
     }
+    if (placeWillow('old_willow', x, z, scale, yaw, collideR)) return true;
     placeFoldedAsset('moat_pine', 'tree', x, 0.012, z, {
       yaw,
       scale,
@@ -456,7 +510,7 @@ export function buildMoatEast({
   }
 
   for (const [x, z, sc, ang, r] of [
-    // ---- Dense East & NE Bank Pine Forest (竹棚后方至东北沿河人家前，密林环抱弧形河湾) ----
+    // ---- East & NE bank willows (竹棚后方至东北沿河人家前，密林环抱弧形河湾) ----
     [-136.65, -1.65, 1.12,  0.22, 0.22],
     [-135.45, -2.05, 1.04, -0.55, 0.22],
     [-134.15, -1.85, 0.96,  0.80, 0.22],
@@ -470,7 +524,7 @@ export function buildMoatEast({
     [-138.10, -5.95, 1.06,  1.05, 0.22],
     [-141.15, -7.15, 1.10, -0.18, 0.22],
     [-139.85, -7.45, 1.02,  0.52, 0.22],
-    // ---- Dense West Bank Pine Forest (护城河西岸与斜向夯土城墙东脚之间，满林苍松) ----
+    // ---- West-bank trees between the moat and the wall ----
     [-142.85, -0.25, 1.10,  0.18, 0.22],
     [-144.05, -0.55, 1.18, -0.62, 0.22],
     [-143.45, -1.65, 1.16,  0.75, 0.22],
@@ -482,16 +536,42 @@ export function buildMoatEast({
     [-146.85, -5.15, 1.18,  0.88, 0.22],
     [-147.85, -6.45, 1.14, -0.52, 0.22],
     [-146.60, -6.95, 1.06,  0.34, 0.22],
-    // ---- Dense South Foreground Pines (桥南 SE 与 SW 两岸前景松林) ----
-    [-135.95,  4.25, 1.08, -0.30, 0.22],
+    // ---- Trees framing the south railing ----
+    [-136.24,  4.55, 0.72, -0.30, 0.17],
     [-134.85,  5.65, 1.04,  0.62, 0.22],
     [-135.45,  7.15, 1.00, -0.82, 0.22],
-    [-141.95,  4.15, 1.14,  0.35, 0.22],
+    [-142.55,  4.05, 0.72,  0.35, 0.17],
     [-143.25,  4.75, 1.08, -0.45, 0.22],
-    [-141.25,  5.85, 1.10,  0.78, 0.22],
+    [-141.85,  6.08, 0.85,  0.78, 0.20],
     [-142.55,  6.95, 1.04, -0.52, 0.22],
   ]) {
-    placePine(x, z, sc, ang, r);
+    placeBankTree(x, z, sc, ang, r);
+  }
+
+  // Anchor new shoots and reeds to the curved shoreline. Keep the middle of
+  // the moat clear, and leave the tributary mouth and the bridge approaches open.
+  if (stock) {
+    for (const [bank, side, stations] of [
+      [moatEastBank, 1, [-7.82, -6.62, -5.01, -3.78, -1.33]],
+      [moatWestBank, -1, [-5.42, -4.30, -3.21, -2.08, -.94]],
+    ]) {
+      stations.forEach((z, i) => {
+        const x = bank(z);
+        const yaw = side * (.32 + .14 * (i%3));
+        placeStock(stock, i%3 === 1 ? 'reed_tips' : 'river_rush', {
+          stage, materials, path, x: x + side * .065, z, yaw, scale: .65 + .13 * (i%3), kind: 'reed',
+        });
+        if (i%2 === 0) placeStock(stock, 'willow_switch', {
+          stage, materials, path, x: x + side * .30, z: z - .14, yaw, scale: 1.25 + i*.08, kind: 'copse',
+        });
+      });
+    }
+    placeStock(stock, 'old_stump', {
+      stage, materials, path, x: moatEastBank(-4.28) + .47, z: -4.28, yaw: .5, scale: .85, radius: .15,
+    });
+    placeStock(stock, 'yard_bamboo', {
+      stage, materials, path, x: -136.17, z: -6.45, yaw: 1.49, scale: .70, kind: 'copse',
+    });
   }
 
   // Low cut-paper shrubs & spring flower bushes softening the curved moat banks
@@ -514,9 +594,9 @@ export function buildMoatEast({
   // 5. Articulated Bridge & East-Approach Walkers (tracking terrain.heightAt(x, z))
   // ===============================================================================================
   const walkers = [
-    ['porter_pole',  -137.2, -142.6,  0.46, 0.44, 0.5, 0.94],
-    ['scholar_blue', -133.0, -138.6, -0.46, 0.40, 2.1, 0.95],
-    ['woman_teal',   -134.2, -141.8, -0.46, 0.38, 3.9, 0.93],
+    ['porter_pole',  -137.2, -142.6,  0.24, 0.44, 0.5, 0.94],
+    ['scholar_blue', -133.0, -138.6, -0.61, 0.40, 2.1, 0.95],
+    ['woman_teal',   -134.2, -141.8, -0.16, 0.38, 3.9, 0.93],
     ['fan_stroller', -132.8, -136.6,  0.48, 0.42, 5.2, 0.95],
   ].map(([role, x0, x1, zOffset, speed, phase, scale]) =>
     addBridgeWalker({

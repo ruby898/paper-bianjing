@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {addStock,placeStock} from '../../paper/actors/stock.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {yardInk} from './yard.js';
 import {border} from './border.js';
@@ -109,11 +110,11 @@ export function landscape(scene,materials,stage,opts={}) {
   page.receiveShadow=true;
   scene.add(page);
 
-  structures(stage,materials);
+  structures(stage,materials,opts.stock);
   return creek;
 }
 
-export function structures(stage,materials){
+export function structures(stage,materials,stock){
   // Merge ink and trim only within the same moving cut.
   function assembly(x,z,yaw=0){
     const root=new T.Group();
@@ -178,19 +179,31 @@ export function structures(stage,materials){
   // The well rim is a folded octagonal strip. Keep a dark opening for the pail.
   const well=assembly(...wellSite);
   const [wx,wz]=wellSite;
-  for(let i=0;i<8;i++){
-    const a=i*Math.PI/4;
-    const x=wx+.218*Math.sin(a),z=wz+.218*Math.cos(a);
-    card(x,.128,z,.18,.256,.031,i%2?'#908676':'#afa389',0,a);
-    card(x,.263,z,.197,.045,.06,'#d2c8ac',0,a);
+  let rig;
+  if(stock){
+    rig=new T.Group();
+    rig.userData={hinge:true,foldAngle:Math.PI/2,flatHeight:.028};
+    well.add(rig);
+    // Align the axle north–south, leaving the west side open to the farmer.
+    addStock(stock,'draw_well',rig,materials,{yaw:Math.PI/2});
+    card(wx,.02,wz,.27,.008,.27,'#334545');
+    const water=cut(well,'well-water',wx,0,wz,0,0);
+    water.userData.hinge=false;
+  }else{
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
+      const x=wx+.218*Math.sin(a),z=wz+.218*Math.cos(a);
+      card(x,.128,z,.18,.256,.031,i%2?'#908676':'#afa389',0,a);
+      card(x,.263,z,.197,.045,.06,'#d2c8ac',0,a);
+    }
+    card(wx,.043,wz,.35,.008,.35,'#334545');
+    // One rear post keeps the front of the well open to the visitor.
+    card(wx,.401,wz-.247,.052,.803,.048,'#745239');
+    card(wx,.767,wz-.115,.062,.05,.405,'#a3774e');
+    card(wx,.65,wz-.17,.033,.245,.027,'#79593a',.76);
+    card(wx,.735,wz,.074,.075,.048,'#614732');
+    rig=cut(well,'well',wx,0,wz,Math.PI/2,0);
   }
-  card(wx,.043,wz,.35,.008,.35,'#334545');
-  // One rear post keeps the front of the well open to the visitor.
-  card(wx,.401,wz-.247,.052,.803,.048,'#745239');
-  card(wx,.767,wz-.115,.062,.05,.405,'#a3774e');
-  card(wx,.65,wz-.17,.033,.245,.027,'#79593a',.76);
-  card(wx,.735,wz,.074,.075,.048,'#614732');
-  const rig=cut(well,'well',wx,0,wz,Math.PI/2,0);
   rig.name='well-rim';
   stage.add(well,'well');
 
@@ -257,6 +270,11 @@ export function structures(stage,materials){
   for(const layout of fences)fence(...layout);
   // Reed drying frames and stacked straw bales next to the courtyards.
   for(const [x,z] of bales){
+    if(stock){
+      const hay=placeStock(stock,'straw_rick',{x,z,stage,materials,kind:'straw',scale:.88});
+      hay.scale.z=.59;
+      continue;
+    }
     for(let j=0;j<3;j++){
       const u=x+(j===2?0:j-.5)*.41,h=j===2?.364:.129;
       card(u,h,z,.404,.236,.32,'#deb061');

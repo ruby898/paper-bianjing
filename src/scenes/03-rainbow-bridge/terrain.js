@@ -46,6 +46,8 @@ export function bridgeToWorld(u,v){
   };
 }
 
+export const CRISIS_BARGE_CENTER=bridgeToWorld(-1.55,2.65);
+
 export function bridgeDeckY(u){
   const a=Math.abs(u);
   if(a>=BRIDGE_HALF_LEN)return .012;
@@ -71,6 +73,9 @@ const northPts=[
   [-88.6,-2.76],
   [BRIDGE_LEFT,-3.05],
 ];
+
+// North-bank corridor faces the river through the open arch.
+export const NORTH_CORRIDOR={x:-83.35,z:northBank(-83.35)-.15,yaw:.018,baseHeight:.36};
 
 const southPts=[
   [BRIDGE_SEAM_X,seamSouthZ],
@@ -157,13 +162,7 @@ export function waterClearance(x,z){
   return Math.min(probe,northEdge(x,z),southEdge(x,z));
 }
 
-const pack=2*CONFIG.player.radius;
-export const bounds={
-  left:BRIDGE_LEFT+pack,
-  right:BRIDGE_SEAM_X,
-  top:bridgePaper.top+CONFIG.TRAVELLER_HEIGHT*.7,
-  bottom:bridgePaper.bottom,
-};
+export const bounds = {left:bridgePaper.left, right:bridgePaper.right, top:bridgePaper.top, bottom:bridgePaper.bottom};
 
 export function createBridgePath(){
   const obstacles=[];
@@ -187,6 +186,8 @@ export function createBridgePath(){
       return Math.max(a,b);
     });
   }
+
+  addBox(NORTH_CORRIDOR.x,NORTH_CORRIDOR.z,1.30,.425,NORTH_CORRIDOR.yaw);
 
   function interiorClearance(x,z){
     let space=waterClearance(x,z);

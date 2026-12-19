@@ -1,9 +1,10 @@
-"""Reusable Northern Song Cut-Paper Character Library (24 articulated townsfolk).
+"""Reusable Northern Song Cut-Paper Character Library (40 articulated townsfolk).
 
 Builds `public/shared/townsfolk.glb` where every character `<id>` is a named root empty at
 ground y = 0, facing +Z (matching caravan.js / scholar.py), with articulated children:
   <id>
-    ├── <id>_body      (pivoted at hip, multi-layer cut-paper robe/tunic + collar + sash + head + headwear)
+    ├── <id>_body      (pivoted at hip, multi-layer cut-paper robe/tunic + collar + sash )
+    │     ├── <id>_head      (neck pivot, folded face + headwear)
     │     ├── <id>_sleeve_l  (pivoted at left shoulder)
     │     └── <id>_sleeve_r  (pivoted at right shoulder + optional held prop)
     ├── <id>_leg_l     (pivoted at left hip, hanging to y = 0)
@@ -11,7 +12,7 @@ ground y = 0, facing +Z (matching caravan.js / scholar.py), with articulated chi
 
 Run:
   /Applications/Blender.app/Contents/MacOS/Blender --background --python tools/blender/townsfolk.py
-Optional Cycles CPU contact sheet render (4x6 grid):
+Optional Cycles CPU contact sheet render (5x8 grid):
   /Applications/Blender.app/Contents/MacOS/Blender --background --python tools/blender/townsfolk.py -- --render /path/to/contact.png
 """
 import math
@@ -475,37 +476,48 @@ def add_head_and_hat(body, cfg):
     def hpts(pts):
         return [hp(u, v) for u, v in pts]
 
-    # Neck
-    skin_edge = shade(skin, 0.94)
-    body.card('side', hpts([(-16 + stoop, 456), (16 + stoop, 456), (18 + stoop, 492), (-16 + stoop, 492)]),
-              0, 12, skin, edge=skin_edge)
-    # Sculpted profile face (nose, lips, chin)
-    body.card('side', hpts([
-        (10 + stoop, 484), (35 + stoop, 487), (44 + stoop, 500), (46 + stoop, 520),
-        (50 + stoop, 534), (46 + stoop, 540), (55 + stoop, 549), (48 + stoop, 557),
-        (44 + stoop, 565), (46 + stoop, 590), (31 + stoop, 608), (-24 + stoop, 608),
-        (-28 + stoop, 496), (-14 + stoop, 486)
-    ]), 0, 10, skin, edge=skin_edge)
-    # Front oval face card
-    f_at = (23 + stoop) * hs if hs != 1.0 else 23 + stoop
-    body.card('front', hpts([
-        (-40, 484), (40, 484), (58, 504), (62, 578), (48, 606),
-        (-48, 606), (-62, 578), (-58, 504)
-    ]), f_at, 8, skin, back=hair_col if cfg['hat'] != 'shaved' else skin)
-
-    # Crisp dark ink eyes & eyebrows (proud of face by +4.8mm so zero z-fighting)
+    # A folded octagonal shell gives one continuous face in profile and three-quarter view.
+    hat = cfg['hat']
+    skin_edge = shade(skin, .92)
+    body.card('side', hpts([(-16 + stoop, 454), (16 + stoop, 454), (19 + stoop, 492), (-16 + stoop, 492)]),
+              0, 37, skin, edge=skin_edge)
+    last = None
+    for i, (y, w, z, rear) in enumerate([(484, 39, 20, -30), (505, 56, 27, -54),
+                                          (542, 62, 27, -67), (579, 62, 27, -68),
+                                          (600, 60, 26, -64), (622, 45, 17, -49),
+                                          (635, 22, 6, -31)]):
+        outline = [(-w*.69,z), (w*.69,z), (w,8), (w,-30),
+                   (w*.66,rear), (-w*.66,rear), (-w,-30), (-w,8)]
+        row = [(*hp(x,y), (d+stoop)*hs) for x,d in outline]
+        if last is None:
+            body.sheet(row, skin_edge)
+        else:
+            for j in range(8):
+                k = (j+1)%8
+                shaded = i >= 5 or (i >= 2 and 2 <= j <= 6)
+                col = hair_col if shaded and hat != 'shaved' else skin
+                body.sheet([last[j],last[k],row[k],row[j]],col)
+        last = row
+    body.sheet(last[::-1], skin if hat=='shaved' else hair_col)
+    f_at = (23 + stoop)*hs
+    front = (27 + stoop)*hs
+    happy = cfg.get('happy', cfg.get('blush') or cfg.get('apron'))
     for s in (-1, 1):
-        body.card('front', hpts([(16 * s, 544), (27 * s, 544), (27 * s, 556), (16 * s, 556)]),
-                  f_at + 4.8, 1.4, '2c2420', edge='2c2420')
-        body.card('front', hpts([(14 * s, 567), (30 * s, 568), (30 * s, 573), (14 * s, 572)]),
-                  f_at + 4.8, 1.4, INK, edge=INK)
-        body.card('side', hpts([(35 + stoop, 544), (43 + stoop, 544), (43 + stoop, 556), (35 + stoop, 556)]),
-                  7.8 * s, 1.4, '2c2420', edge='2c2420')
-
-    # Optional rosy cheek tint for women/children
-    if cfg.get('blush'):
-        for s in (-1, 1):
-            body.card('front', hpts(octagon(35 * s, 526, 9, 6, 8)), f_at + 4.6, 1.0, 'df9c92', edge='df9c92')
+        body.card('side', hpts(octagon(-1 + stoop, 533, 12, 16, 7)), 60*s*hs, 11, skin, edge=skin_edge)
+        eye = [(14,544),(19,553),(25,554),(31,547),(25,550),(21,549),(17,543)] if happy else octagon(21,549,5,7,8)
+        body.sheet([(*hp(x*s,y),front+1) for x,y in eye], '342725')
+        if not happy:
+            body.sheet([(*hp(x,y),front+1.7) for x,y in octagon(21*s-1,552,2,2,5)], CORE)
+        lift_brow = 5 if happy else 0
+        body.sheet([(*hp(x*s,y+lift_brow),front+1) for x,y in
+                    [(12,565),(24,569),(33,567),(25,573),(13,570)]],INK)
+        if cfg.get('blush'):
+            body.sheet([(*hp(x,y),front+1) for x,y in octagon(32*s,531,8,5,8)],'e49b89')
+    tip = (0,hp(0,530)[1],front+12)
+    for s in (-1,1):
+        body.sheet([(0,hp(0,546)[1],front), (*hp(6*s,526),front),tip], skin_edge if s<0 else skin)
+    smile = [(0,512),(-14,520),(-6,510),(3,507),(11,512),(14,519)] if happy else [(-11,515),(11,517),(5,512),(-6,512)]
+    body.sheet([(*hp(x,y),front+1.3) for x,y in smile], '944c42')
 
     # Optional beard
     beard = cfg.get('beard')
@@ -539,35 +551,8 @@ def add_head_and_hat(body, cfg):
             body.card('side', hpts([(44 + stoop, 508), (46 + stoop, 474), (32 + stoop, 456), (22 + stoop, 484)]),
                       0, 14, bcol, edge=bedge)
 
-    # Hair shell (everyone except shaved monk)
-    hat = cfg['hat']
     if hat == 'shaved':
-        # Smooth bald scalp dome
-        body.card('front', hpts([
-            (-48, 500), (48, 500), (62, 530), (64, 588), (46, 622),
-            (18, 634), (-18, 634), (-46, 622), (-64, 588), (-62, 530)
-        ]), -16 + stoop, 12, skin, back=shade(skin, 0.94))
-        body.card('side', hpts([
-            (32 + stoop, 608), (20 + stoop, 626), (-4 + stoop, 636), (-42 + stoop, 628),
-            (-64 + stoop, 602), (-70 + stoop, 558), (-60 + stoop, 510), (-36 + stoop, 492),
-            (-10 + stoop, 496)
-        ]), 0, 22, skin, edge=skin_edge)
         return
-
-    # Back hair shell + side profile hair + front hairline bangs
-    body.card('front', hpts([
-        (-46, 498), (46, 498), (62, 522), (65, 592), (50, 624),
-        (18, 636), (-18, 636), (-50, 624), (-65, 592), (-62, 522)
-    ]), -18 + stoop, 12, hair_col, back=hair_col, edge=hair_edge)
-    body.card('side', hpts([
-        (30 + stoop, 606), (24 + stoop, 624), (-2 + stoop, 638), (-40 + stoop, 634),
-        (-65 + stoop, 610), (-74 + stoop, 562), (-66 + stoop, 512), (-44 + stoop, 494),
-        (-14 + stoop, 496), (-6 + stoop, 526), (-6 + stoop, 564), (6 + stoop, 588), (20 + stoop, 600)
-    ]), 0, 24, hair_col, edge=hair_edge)
-    body.card('front', hpts([
-        (-62, 578), (-56, 606), (-34, 620), (0, 624), (34, 620), (56, 606), (62, 578),
-        (54, 580), (42, 596), (18, 601), (0, 602), (-18, 601), (-42, 596), (-54, 580)
-    ]), f_at + 5.5, 3, hair_col, back=hair_col, edge=hair_edge)
 
     # ---- Song Headwear Variations ----
     hat_col = cfg.get('hat_col', HAT_BLACK)
@@ -722,10 +707,10 @@ def add_head_and_hat(body, cfg):
     elif hat == 'headband':
         # Porter wrapped coarse-cloth headband (裹头短巾) + top hair bun
         body.card('front', hpts(octagon(0, 650, 24, 20, 8)), -6, 14, hair_col, back=hair_col, edge=hair_edge)
-        body.card('front', hpts([(-66, 588), (66, 588), (66, 616), (-66, 616)]), 4, 24, hat_col, back=hat_col, edge=shade(hat_col, 0.9))
-        body.card('side', hpts([(48, 588), (48, 616), (-74, 616), (-74, 588)]), 0, 28, hat_col, edge=shade(hat_col, 0.9))
+        body.card('front', hpts([(-66, 588), (66, 588), (66, 616), (-66, 616)]), 25, 24, hat_col, back=hat_col, edge=shade(hat_col, 0.9))
+        body.card('side', hpts([(35, 588), (35, 616), (-74, 616), (-74, 588)]), 0, 27, hat_col, edge=shade(hat_col, 0.9))
         # Side knot tail
-        body.card('front', hpts([(58, 604), (86, 614), (84, 594), (58, 592)]), 6, 6, hat_col, back=hat_col)
+        body.card('front', hpts([(58, 604), (86, 614), (84, 594), (58, 592)]), 24, 6, hat_col, back=hat_col)
 
     elif hat in ('douli_wide', 'douli_pointed'):
         # Single-sided folded bamboo conical hat (斗笠) — ZERO reverse duplicate faces!
@@ -782,6 +767,247 @@ def add_leg(leg, side_s, cfg):
     ], x0, 17, shoe, edge=shade(shoe, 0.85))
 
 
+def add_ladle(arm, grip):
+    """Carved pear-shaped spoon. Run the handle into the heel, leaving the bowl open."""
+    base = Vector(grip)
+    along = Vector((-.81, .54, .24)).normalized()
+    across = Vector((.48, .45, .75)).cross(along).normalized()
+    normal = along.cross(across)
+    def point(u, v, w):
+        return tuple(base + along*u + across*v + normal*w)
+
+    # A thicker butt and a narrow neck, curved down where it meets the scoop.
+    prev = None
+    for u, half, depth in [(-29, 5, 0), (-25, 9, 0), (7, 8, 0),
+                           (79, 5, -5), (111, 7, -6), (122, 11, -5)]:
+        row = [point(u, half*v, depth+w) for v, w in
+               [(-1, 2), (-.68, 5), (.68, 5), (1, 2), (1, -3), (-1, -3)]]
+        if prev is None:
+            arm.sheet(row, WOOD_DARK)
+        else:
+            for j, color in enumerate(['744123','b67940','d59956','92542e','694124','784826']):
+                arm.sheet([prev[j-1], prev[j], row[j], row[j-1]], color)
+        prev = row
+    arm.sheet(row[::-1], WOOD_DARK)
+
+    # Follow the outside up, turn over the thin lip, then descend into the hollow.
+    prev = None
+    for radius, depth, color in [(.26,-23,'64391f'), (.68,-17,'884921'),
+                                  (.94,-7,'a2612e'), (1,0,'ba793b'),
+                                  (.90,0,'efb762'), (.78,-7,'91512a'),
+                                  (.53,-14,'774022'), (.25,-17,'67361e')]:
+        row = []
+        for j in range(16):
+            a = j*math.tau/16
+            u = math.cos(a)
+            row.append(point(156+45*radius*u, 32*radius*math.sin(a)*(1+.18*u), depth))
+        if prev is None:
+            arm.sheet(row[::-1], color)
+        else:
+            for j in range(16):
+                ink = color
+                if radius == .78 and j in (9,10,11,12,13,14):
+                    ink = 'cc8846'
+                elif 1 <= j <= 6 and depth < 0:
+                    ink = shade(color,.81)
+                arm.sheet([prev[j-1], prev[j], row[j], row[j-1]], ink)
+        prev = row
+    arm.sheet(row, '60321d')
+
+
+def add_carry_arm(arm, cfg, item, x):
+    """Cut the sleeve around a bent elbow. The grip centre is shared by hand and prop."""
+    style = cfg.get('sleeve', 'medium')
+    cloth, trim = cfg.get('sleeve_col', cfg['robe']), cfg.get('trim', INK)
+    skin = cfg.get('skin', SKIN_WARM)
+    # Side view in (forward, up). Keep loads low, shafts upright and books near the chest.
+    carrying = item in ('basket_small','basket_peddler','fish','kettle','lantern','parcel','rope')
+    if carrying:
+        z, y = 85, 290
+    elif item in ('ledger','scroll','hu_tablet'):
+        z, y = 120, 355
+    elif item == 'ladle':
+        z, y = 123, 364
+    elif item in ('scull','cane','pennant','umbrella'):
+        z, y = 112, 337
+    else:
+        z, y = 111, 349
+    # Keep the elbow tucked to the body. A wide sleeve hangs below the forearm.
+    drop = {'fitted': 0, 'medium': 17, 'wide': 46}[style]
+    elbow = 335 if y > 300 else 327
+    dz, dy = z-5, y-elbow
+    length = math.hypot(dz,dy)
+    def wrist(back, up):
+        return z-(dz*back+dy*up)/length, y+(dz*up-dy*back)/length
+    arm.card('side', [(-24, 445),(-8,454),(19,449),(28,425),(29,elbow+32),
+                      wrist(42,24),wrist(34,23),wrist(31,-24-drop*.6),
+                      (18,elbow-26-drop),(-17,elbow-21-drop),(-30,elbow-4),(-32,393)],
+             x, 24, cloth, edge=shade(cloth,.92))
+    arm.card('side', [wrist(42,24),wrist(33,23),wrist(30,-24-drop*.6),wrist(40,-24-drop*.6)],
+             x, 26, trim, edge=shade(trim,.91))
+    arm.card('side', [(29,elbow+32),(12,elbow+14),(31,elbow+24)],
+             x, 25, shade(cloth,.84), edge=cloth)
+    arm.card('side', [wrist(35,12),wrist(9,13),wrist(5,-10),wrist(35,-11)],
+             x, 18, skin, edge=shade(skin,.93))
+
+    # Back of hand, curled fingers and opposing thumb surround the actual shaft.
+    def hand(points, depth, thick, ink=skin):
+        arm.card('front', [(x+u,y+v) for u,v in points],z+depth,thick,ink,
+                 edge=shade(ink,.87))
+    hand([(-17,9),(-11,17),(7,17),(16,9),(15,-9),(7,-17),(-10,-16),(-17,-8)],-10,15)
+    pinch = item in ('scroll','ledger','hu_tablet')
+    if pinch:
+        hand([(7,-12),(18,-8),(18,10),(13,15),(7,12)],6,23)
+        hand([(16,9),(15,-3),(-3,-2),(-9,3),(-6,9),(8,12)],22 if item=='ledger' else 15,9)
+    elif carrying:
+        # Knuckles above a hanging loop, fingers closed under the bail.
+        hand([(-17,0),(-17,12),(-10,17),(10,16),(16,9),(15,-3)],4,14)
+        hand([(-16,7),(-8,10),(11,8),(14,-5),(8,-10),(-9,-11),(-15,-7)],12,9)
+        for u in (-7, 1, 8):
+            hand([(u,4),(u+2,-9),(u,-9)],17,1,shade(skin,.75))
+        hand([(8,13),(15,12),(18,4),(14,-5),(8,-1),(6,5)],12,13)
+    else:
+        hand([(-17,11),(-10,15),(-7,10),(-7,-14),(-14,-12),(-18,-6)],1,16)
+        hand([(-16,10),(-9,13),(7,10),(9,6),(6,2),(8,-2),(5,-6),(5,-11),
+              (0,-15),(-12,-14),(-16,-9)],10,11)
+        for h in (2,-6):
+            hand([(-8,h+1),(6,h),(2,h-1)],16,1,shade(skin,.76))
+        hand([(7,14),(14,12),(18,4),(16,-6),(10,-9),(6,-6)],3,18)
+        hand([(14,9),(11,15),(-2,17),(-8,13),(-6,8),(5,5),(10,2)],14,9)
+    return z, y
+
+
+def add_trade_prop(arm, gear, x, y, z):
+    if gear == 'ladle':
+        add_ladle(arm, (x,y,z))
+        return
+    # The stamped panels were authored with the middle layer at depth 9.
+    z -= 9
+    def panel(points, color, depth=9, thick=5):
+        arm.card('front', [(x+u,y+v) for u,v in points], z+depth, thick, color, edge=shade(color,.85))
+
+    def line(points, color=WOOD_DARK, width=7, depth=9):
+        panel(band(points,width),color,depth)
+
+    def disk(a,b,w,h,col,depth=9,thick=5):
+        panel(octagon(a,b,w,h,10),col,depth,thick)
+
+    def turned(rows, colors, cx=0, cz=10):
+        last = None
+        for i,(v,r) in enumerate(rows):
+            row = [(x+cx+r*math.sin(k*math.tau/10), y+v,
+                    z+cz+r*math.cos(k*math.tau/10)) for k in range(10)]
+            if last:
+                for j in range(10):
+                    arm.sheet([last[j-1],last[j],row[j],row[j-1]],colors[i-1])
+            else:
+                arm.sheet(row[::-1],colors[0])
+            last = row
+        arm.sheet(last, colors[-1])
+
+    if gear == 'drum':
+        line([(10,-26),(-22,116)],BAMBOO_DARK,10)
+        disk(-24,110,48,44,CRIMSON,12,31)
+        disk(-24,110,41,37,CREAM_INNER,29)
+        disk(-24,110,18,16,CRIMSON,32)
+        for s in (-1,1):
+            line([(-24+s*44,105),(-24+s*61,72)],INK,3)
+            disk(-24+s*61,71,7,7,CRIMSON)
+    elif gear == 'pinwheel':
+        line([(9,-20),(-38,142)],BAMBOO_LIGHT)
+        for a in range(4):
+            def pin(u,v):
+                t = math.pi*a/2
+                return (-42+u*math.cos(t)-v*math.sin(t),142+u*math.sin(t)+v*math.cos(t))
+            panel([pin(0,0),pin(-46,49),pin(-2,70),pin(10,47)], [CRIMSON,JADE,GOLD,'5f7c89'][a],13)
+            panel([pin(0,0),pin(-46,49),pin(-10,36)],CREAM_INNER,17)
+        disk(-42,142,10,10,GOLD,21)
+    elif gear == 'ledger':
+        panel([(-78,-34),(10,-9),(-3,52),(-91,29)],'3f5966',17,23)
+        line([(-71,-26),(-83,27)],CREAM_INNER,4,30)
+        panel([(-48,14),(-6,24),(-10,42),(-52,31)],CORE,30)
+        for j in range(4):
+            line([(-41+j*9,20+j*2),(-43+j*9,28+j*2)],INK,3,34)
+    elif gear == 'maul':
+        line([(21,-48),(-37,152)],WOOD_DARK,14)
+        panel([(-109,146),(5,115),(17,155),(-97,189)],BAMBOO_DARK,9,45)
+        line([(-49,127),(-37,169)],WOOD_DARK,22,34)
+    elif gear == 'scull':
+        line([(21,-156),(-23,383)],BAMBOO_DARK,14)
+        panel([(8,-116),(22,-116),(44,-222),(-7,-226)],'8c5832',9,12)
+        line([(4,-155),(29,-153)],GOLD,5,18)
+    elif gear == 'kettle':
+        line([(-49,-48),(-31,-8),(-9,1),(8,1),(22,-12),(21,-48)],INK,7)
+        turned([(-117,31),(-104,44),(-70,49),(-44,33),(-38,38),(-25,13),(-17,10)],
+               ['557068',JADE,JADE,'395553',JADE,'557068'],-15)
+        panel([(-44,-92),(-75,-79),(-100,-38),(-86,-37),(-66,-60),(-42,-65)],JADE,10,13)
+    elif gear == 'lantern':
+        line([(-33,-35),(-6,3),(3,3),(1,-35)],INK,4)
+        turned([(-150,24),(-141,24),(-121,47),(-63,47),(-39,27),(-30,27)],
+               [WOOD_DARK,CRIMSON,'df7854',CRIMSON,WOOD_DARK],-19)
+        for j in (-1,0,1):
+            line([(-19,-148),(-19+j*10,-190)],GOLD,4)
+        disk(-19,-93,16,19,GOLD,57)
+    elif gear == 'whisk':
+        line([(13,-32),(-47,167)],BAMBOO_DARK,10)
+        for j in range(5):
+            line([(-50,158),(-81+j*3,169),(-98+j*6,132),(-110+j*10,49-j*7)],
+                 'cfba93' if j%2 else CREAM_INNER,10,11+j)
+        disk(-50,159,10,12,CRIMSON,20)
+    elif gear == 'umbrella':
+        line([(6,-47),(-11,547)],WOOD_DARK,10)
+        turned([(459,178),(468,176),(523,60),(532,12),(548,10)],
+               ['875335','c68052','ce9065',WOOD_DARK],-15)
+        for j in range(10):
+            a = j*math.tau/10
+            arm.sheet([(x-15+r*math.sin(a),y+v,z+10+r*math.cos(a))
+                       for r,v,a in [(177,468,a-.021),(177,468,a+.021),(61,524,a)]],GOLD)
+    elif gear == 'parcel':
+        line([(-56,-37),(-10,0),(4,0),(18,-37)],'6c493d',7)
+        panel([(-97,-108),(29,-108),(30,-35),(-97,-35)],'92402e',13,78)
+        line([(-97,-52),(30,-52)],GOLD,6,55)
+        line([(-37,-35),(-37,-108)],CREAM_INNER,9,55)
+        for s in (-1,1):
+            panel([(-34,-36),(-34+s*35,-30),(-34+s*28,-13)],GOLD,13)
+    elif gear == 'rope':
+        for i in range(3):
+            for j in range(10):
+                a = math.tau*j/10
+                b = math.tau*(j+1)/10
+                panel([(-23+rx*math.sin(t),-63+ry*math.cos(t)) for rx,ry,t in
+                       [(48,72,a),(48,72,b),(39,59,b),(39,59,a)]],BAMBOO_DARK if i%2 else BAMBOO_LIGHT,7*i)
+        line([(-61,-24),(-73,-104),(-57,-172)],WOOD_DARK,6,19)
+        line([(-32,12),(-30,-10)],CRIMSON,14,18)
+    elif gear == 'flower':
+        for i,(u,v,col) in enumerate([(-68,98,'cf7a7a'),(16,118,GOLD),(-28,158,CRIMSON)]):
+            line([(i*6-3,-20),(i*5-2,9),(u,v)],'486648',5,6+i)
+            panel([(u*.5,v*.5),(u*.5-34,v*.5+26),(u*.5-11,v*.5+20)],'77976a',14+i)
+            for j in range(6):
+                disk(u+16*math.cos(j*math.tau/6),v+16*math.sin(j*math.tau/6),11,11,col,15+j)
+            disk(u,v,10,10,'efca62',24)
+    elif gear == 'scroll':
+        panel([(-71,-36),(9,-36),(9,117),(-71,117)],'e3cd97',15,9)
+        for j in (-35,117):
+            line([(-85,j),(25,j)],WOOD_DARK,12,13)
+        for i in range(3):
+            for j in range(5-i):
+                line([(-9-i*18,96-j*22),(-12-i*18,83-j*22)],INK,5,24)
+    elif gear == 'pennant':
+        line([(8,-105),(-11,318)],BAMBOO_LIGHT,10)
+        panel([(-15,302),(-139,277),(-96,254),(-140,210),(-10,231)],CRIMSON)
+        disk(-55,261,20,20,GOLD,15)
+        disk(-15,319,11,15,WOOD_DARK)
+    elif gear == 'fish':
+        for i,u in enumerate([-54,7]):
+            line([(0,4),(u,-55)],WOOD_DARK,4)
+            panel([(u,-31),(u-25,-68),(u-23,-106),(u,-158),(u-20,-191),(u+22,-184),
+                   (u+7,-156),(u+23,-98),(u+18,-60)],['637979','90a099'][i],10,18)
+            disk(u-5,-57,5,6,INK,22)
+            line([(u-19,-75),(u,-88),(u+18,-75)],CREAM_INNER,4,22)
+    else:
+        raise ValueError(gear)
+
+
 def add_sleeve(arm, side_s, cfg):
     """Build curved Song sleeve (wide / medium / fitted), cuff trim, hand, and optional held prop."""
     sstyle = cfg.get('sleeve', 'medium')
@@ -791,7 +1017,10 @@ def add_sleeve(arm, side_s, cfg):
     x0 = side_s * 82
     sh_y = 440
 
-    if sstyle == 'wide':
+    item = cfg.get('gear') or cfg.get('prop')
+    if side_s == -1 and item:
+        hand_z, hand_y = add_carry_arm(arm, cfg, item, x0)
+    elif sstyle == 'wide':
         # Sweeping wide Song scholar/official/Taoist sleeve
         arm.card('side', [
             (-26, sh_y + 12), (24, sh_y + 12), (38, sh_y - 44), (56, sh_y - 118),
@@ -832,46 +1061,41 @@ def add_sleeve(arm, side_s, cfg):
         ], x0, 14, skin)
         hand_z, hand_y = 26, sh_y - 166
 
+    if side_s == -1 and cfg.get('gear'):
+        add_trade_prop(arm, cfg['gear'], x0, hand_y, hand_z)
+
     # Optional held prop on RIGHT hand (side_s == -1)
     prop = cfg.get('prop')
     if side_s == -1 and prop:
         if prop == 'folding_fan':
-            # Open pleated scholar folding fan (折扇) angled outward so it reads cleanly from front & 3/4
-            cx, cz, cy = x0 - 12, hand_z + 18, hand_y + 10
-            ribs = 6
-            for i in range(ribs):
-                a0 = -0.25 + i * 0.28
-                a1 = -0.25 + (i + 1) * 0.28
-                col_f = 'f5edd8' if i % 2 == 0 else 'e6dbc0'
-                arm.sheet([
-                    (cx, cy, cz),
-                    (cx - 32 * math.cos(a0), cy + 92 * math.sin(a0), cz + 84 * math.cos(a0)),
-                    (cx - 32 * math.cos(a1), cy + 92 * math.sin(a1), cz + 84 * math.cos(a1)),
-                ], col_f)
-            arm.card('side', [(cz - 5, cy - 6), (cz + 5, cy - 6), (cz + 30, cy + 30), (cz + 22, cy + 36)],
-                     cx, 5, WOOD_DARK, edge=WOOD_DARK)
-
+            # The pivot of the pleats sits just above the thumb.
+            arm.rect('front',x0-5,x0+5,hand_y-22,hand_y+32,hand_z,8,WOOD_DARK)
+            hub = (x0, hand_y+23, hand_z)
+            def rib(i):
+                a = -.84 + i*.22
+                return (x0+95*math.sin(a),hub[1]+97*math.cos(a),hand_z+7*(i%2))
+            for i in range(8):
+                arm.sheet([hub,rib(i),rib(i+1)],'f5edd8' if i%2==0 else 'd8c598')
+            arm.card('front',octagon(x0,hand_y+23,5),hand_z+4,4,BAMBOO_DARK)
         elif prop == 'hu_tablet':
             # Official ivory court tablet (笏板) held upright slightly forward of chest
             arm.card('front', [
-                (x0 - 14, hand_y - 6), (x0 + 14, hand_y - 6),
+                (x0 - 14, hand_y - 23), (x0 + 9, hand_y - 23),
                 (x0 + 10, hand_y + 136), (x0 - 10, hand_y + 136)
-            ], hand_z + 18, 8, 'f2e8cf', edge=CORE)
+            ], hand_z + 3, 8, 'f2e8cf', edge=CORE)
 
         elif prop == 'round_fan':
-            # Round woven cattail/silk fan (圆蒲扇)
-            arm.card('side', [(hand_z - 4, hand_y - 14), (hand_z + 8, hand_y - 14),
-                              (hand_z + 36, hand_y + 42), (hand_z + 24, hand_y + 46)],
-                     x0 - 4, 6, WOOD_DARK, edge=WOOD_DARK)
-            arm.card('side', octagon(hand_z + 52, hand_y + 78, 48, 52, 12),
-                     x0 - 4, 5, 'e7d49c', back='dbc484', edge=BAMBOO_DARK)
+            arm.rect('front',x0-5,x0+5,hand_y-22,hand_y+58,hand_z,7,WOOD_DARK)
+            arm.card('front', octagon(x0,hand_y+89,48,52,12),hand_z,6,
+                     'e7d49c',back='dbc484',edge=BAMBOO_DARK)
+            arm.rect('front',x0-3,x0+3,hand_y+38,hand_y+94,hand_z+4,3,BAMBOO_DARK)
 
         elif prop == 'cane':
             # Tall elder bamboo walking cane reaching y = 0
             arm.card('side', [
-                (hand_z - 6, 0), (hand_z + 10, 0), (hand_z + 16, hand_y + 46),
-                (hand_z + 28, hand_y + 52), (hand_z + 24, hand_y + 62), (hand_z + 2, hand_y + 56),
-                (hand_z - 2, hand_y + 42)
+                (hand_z - 6, 0), (hand_z + 10, 0), (hand_z + 6, hand_y + 23),
+                (hand_z + 26, hand_y + 29), (hand_z + 22, hand_y + 39), (hand_z, hand_y + 35),
+                (hand_z - 6, hand_y + 27)
             ], x0 - 2, 11, BAMBOO_DARK, edge=WOOD_DARK)
 
         elif prop in ('basket_small', 'basket_peddler'):
@@ -1008,6 +1232,34 @@ CHARACTERS = [
 ]
 
 
+# Trade costumes share cut patterns. Each hand prop has its own outline and grip.
+_PATTERNS = {c['id']: c for c in CHARACTERS}
+
+
+def worker(role, pattern, gear, **costume):
+    return {**_PATTERNS[pattern], 'id': role, 'prop': None, 'gear': gear, **costume}
+
+
+CHARACTERS.extend([
+    worker('child_drum', 'child_boy', 'drum', robe='879991', trim='384f53', sash='dec269'),
+    worker('child_pinwheel', 'child_girl', 'pinwheel', skirt='7f9c9a', robe='efd59e'),
+    worker('shop_clerk', 'merchant_cap', 'ledger', hat='round_cap', robe='735258'),
+    worker('wheelwright', 'laborer_short', 'maul', hat='headband', hat_col='c6b594', apron='705444'),
+    worker('boatman', 'peddler_hat', 'scull', robe='92836b', trousers='4f5660', leg_wraps='463c38'),
+    worker('tea_server', 'waiter_apron', 'kettle', hat='headcloth', apron='556c55'),
+    worker('lamp_bearer', 'citizen_ochre', 'lantern', robe='495968', hat='futou_soft'),
+    worker('taoist_whisk', 'taoist_robe', 'whisk', beard='white', robe='8f9276', stoop=5),
+    worker('woman_parasol', 'woman_teal', 'umbrella', skirt='76846c', pibo='dd997c'),
+    worker('gift_bearer', 'citizen_indigo', 'parcel', robe='946046', hat='headband'),
+    worker('boat_tracker', 'laborer_short', 'rope', robe='727568', trim='564f3b', hat='headband'),
+    worker('flower_seller', 'woman_ochre', 'flower', robe='7e9492', skirt='905352'),
+    worker('cook_ladle', 'waiter_apron', 'ladle', apron='846346', hat='kerchief', hat_col='e0d3b9'),
+    worker('scribe_scroll', 'scholar_blue', 'scroll', robe='77725e', hat='fangjin', beard='goatee'),
+    worker('standard_bearer', 'citizen_sage', 'pennant', robe='845849', hat='futou_soft'),
+    worker('fish_seller', 'citizen_indigo', 'fish', apron='71654e', hat='douli_pointed', skin=SKIN_TAN),
+])
+
+
 def build_character(cfg):
     cid = cfg['id']
     sx = cfg.get('scale_xy', 1.0)
@@ -1019,9 +1271,12 @@ def build_character(cfg):
     # Body pivoted at hip (y = 240mm * sy)
     body = Piece(f'{cid}_body', root, (0, 240, 0), sx, sy)
     add_torso(body, cfg)
-    add_head_and_hat(body, cfg)
     add_shoulder_pole(body, cfg)
     body.finish()
+
+    head = Piece(f'{cid}_head', body.obj, (0, 468, 0), sx, sy)
+    add_head_and_hat(head, cfg)
+    head.finish()
 
     # Legs pivoted at hip (x = ±48mm * sx, y = 240mm * sy), hanging to y = 0
     for suffix, s in (('l', 1), ('r', -1)):
@@ -1039,15 +1294,15 @@ def build_character(cfg):
 
 
 def render_contact_sheet(roots, out_png):
-    """Arrange all 24 characters in a 4x6 grid and render a clean Cycles CPU studio contact sheet."""
-    cols, rows = 6, 4
+    """Arrange all 40 characters in a 5x8 grid and render a clean Cycles CPU studio contact sheet."""
+    cols, rows = 8, 5
     dx, dz = 0.88, 1.05
     for idx, root in enumerate(roots):
         r = idx // cols
         c = idx % cols
         x = (c - (cols - 1) / 2.0) * dx
         # Arrange rows in Blender Y (depth) or Z (height)? Better: staggered shelf risers!
-        # Put each row on its own stepped paper shelf so ALL 4 rows are 100% unobstructed from front-3/4!
+        # Put each row on its own stepped paper shelf so all rows are 100% unobstructed from front-3/4!
         y = r * dz
         z = r * 0.92
         root.location = (x, y, z)
@@ -1082,14 +1337,14 @@ def render_contact_sheet(roots, out_png):
     bpy.context.collection.objects.link(sun_obj)
     sun_obj.rotation_euler = (math.radians(48), math.radians(-18), math.radians(-28))
 
-    # Orthographic slightly elevated front camera so all 4 shelves frame cleanly
+    # Orthographic slightly elevated front camera so all shelves frame cleanly
     cam_data = bpy.data.cameras.new('ContactCam')
     cam_data.type = 'ORTHO'
-    cam_data.ortho_scale = 6.2
+    cam_data.ortho_scale = 8.2
     cam_obj = bpy.data.objects.new('ContactCam', cam_data)
     bpy.context.collection.objects.link(cam_obj)
-    # Center of grid: x=0, y=1.5*dz, z=1.5*0.92 + 0.34
-    target = Vector((0.0, 1.5 * dz, 1.5 * 0.92 + 0.36))
+    # Center of grid: x=0, y=2*dz, z=2*0.92 + 0.34
+    target = Vector((0.0, 2 * dz, 2 * 0.92 + 0.36))
     cam_obj.location = target + Vector((0.0, -7.5, 1.85))
     direction = target - cam_obj.location
     cam_obj.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler()
@@ -1118,7 +1373,7 @@ def main():
     required = []
     for cfg in CHARACTERS:
         cid = cfg['id']
-        required.extend([cid, f'{cid}_body', f'{cid}_leg_l', f'{cid}_leg_r', f'{cid}_sleeve_l', f'{cid}_sleeve_r'])
+        required.extend([cid, f'{cid}_head', f'{cid}_body', f'{cid}_leg_l', f'{cid}_leg_r', f'{cid}_sleeve_l', f'{cid}_sleeve_r'])
 
     export_glb(OUT)
     verify_glb(OUT, required)

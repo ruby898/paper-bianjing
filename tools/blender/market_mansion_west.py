@@ -43,6 +43,9 @@ from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/blender'))
+from gesture_card import GestureCard as CrowdCard
+from paper_beast import beast
+from paper_citizen import draw_body, sleeve
 from card_lib import Card, export_glb, group, oval, rect, stroke, verify_glb  # noqa: E402
 
 OUT = ROOT / 'public/scenes/04-riverside-market/mansion_west.glb'
@@ -197,218 +200,163 @@ def add_tile_roof(c, cx, cz, w, d, y_eave, y_ridge, rib_step=0.14, col_main=tile
                  (rx - rw, y_ridge + 0.014, cz), (rx + rw, y_ridge + 0.014, cz)], col_main)
 
 
+def rolled_cloth(card, pt, start, end, r, end_r, color):
+    """Six folded panels, useful for bent legs, sleeve tops and shoe uppers."""
+    a, b = Vector(start), Vector(end)
+    axis = (b-a).normalized()
+    across = axis.cross(Vector((0,0,1))).normalized()
+    normal = across.cross(axis)
+    def ring(center, width):
+        return [pt(*(center+width*(across*sin(i*pi/3)+normal*cos(i*pi/3)))) for i in range(6)]
+    front, back = ring(a, r), ring(b, end_r)
+    for j in range(6):
+        card.panel([front[j-1],front[j],back[j],back[j-1]],color)
+    card.panel(front[::-1],color)
+    card.panel(back,color)
+
+
 def add_person(c, cx, y0, cz, yaw=0.0, coat=robe_blue, hat=hair, scale=1.0,
                pose='stand', skin_col=skin, bare_chest=False, beard=False, pointed_hat=False,
-               arms_out=False, sash=None):
-    """Versatile Song cut-paper figure in 3D coordinates.
-    pose: 'stand', 'sit', 'lean_fwd', 'doze', 'supine', 'run', 'monk'
-    """
+               sash=None, gesture=None):
+    """The local +X axis faces the viewer for the frontal gate figures at yaw = -pi/2."""
     ca, sa = cos(yaw), sin(yaw)
+    reclining = pose == 'supine'
+    asleep = pose in ('supine','doze')
+    seated = pose in ('sit','doze')
+    child = pose == 'run' and not bare_chest
+    monk = pose == 'monk'
+    shoulder = .302 if pose == 'doze' else (.466 if pose == 'sit' else .46)
+    lean = {'lean_fwd':.063, 'run':.045, 'sit':.012, 'doze':-.056}.get(pose,0)
+    belt = sash or (robe_ochre if monk else (crimson if child else '654531'))
+    trousers = '434956' if coat != robe_blue else '544639'
+    style = 'straw' if pointed_hat else 'child' if child else 'tall' if beard else 'cap' if hat else None
 
-    def pt(lx, ly, lz):
-        return (cx + (lx * ca + lz * sa) * scale, y0 + ly * scale, cz + (-lx * sa + lz * ca) * scale)
+    def pt(x,y,z):
+        if reclining:
+            x,y = .34-y, .066+x
+        return (cx+(x*ca+z*sa)*scale, y0+y*scale, cz+(-x*sa+z*ca)*scale)
 
-    def box_local(lx, ly0, lz, sx, sy, sz, ct, cs, ce=None):
-        """Approximate rotated box using 6 panels."""
-        if ce is None:
-            ce = cs
-        hx, hz = sx / 2, sz / 2
-        ly1 = ly0 + sy
-        p000 = pt(lx - hx, ly0, lz - hz)
-        p100 = pt(lx + hx, ly0, lz - hz)
-        p101 = pt(lx + hx, ly0, lz + hz)
-        p001 = pt(lx - hx, ly0, lz + hz)
-        p010 = pt(lx - hx, ly1, lz - hz)
-        p110 = pt(lx + hx, ly1, lz - hz)
-        p111 = pt(lx + hx, ly1, lz + hz)
-        p011 = pt(lx - hx, ly1, lz + hz)
-        c.panel([p010, p110, p111, p011], ct)
-        c.panel([p001, p101, p100, p000], ce)
-        c.panel([p001, p101, p111, p011], cs)
-        c.panel([p100, p000, p010, p110], cs)
-        c.panel([p000, p001, p011, p010], ce)
-        c.panel([p101, p100, p110, p111], ce)
+    head = c.joint('sleep' if asleep else 'look', pt(lean,shoulder,0), yaw)
+    class FoldPattern:
+        """Split the shared figure at its neck seam before rotating it into position."""
+        def __init__(self,target):
+            self.target = target
 
-    if pose == 'supine':
-        # Lying flat on back asleep! Length along local +x
-        box_local(-0.22, 0.03, 0.0, 0.16, 0.10, 0.13, skin_col, skin_col)  # head
-        if hat:
-            box_local(-0.27, 0.04, 0.0, 0.08, 0.09, 0.12, hat, hat)
-        box_local(0.02, 0.02, 0.0, 0.34, 0.11, 0.18, coat, coat)  # torso
-        box_local(0.28, 0.02, -0.05, 0.24, 0.08, 0.07, robe_dark, robe_dark)  # leg L
-        box_local(0.26, 0.03, 0.06, 0.24, 0.08, 0.07, robe_dark, robe_dark)  # leg R
-        box_local(-0.04, 0.05, 0.11, 0.18, 0.05, 0.06, skin_col, skin_col)  # arm
-        return
+        def panel(self, points, color):
+            low, high = min(p[1] for p in points), max(p[1] for p in points)
+            target = self.target
+            if color in ('edb98b','cc906b'):
+                color = skin_col
+            if target is head:
+                if monk:
+                    if high > shoulder+.128:
+                        return
+                    if color == '392e2a':
+                        color = skin_col
+                if asleep and color == '362e29' and low >= shoulder+.062 and high < shoulder+.078:
+                    points = [(x,shoulder+.066+(y-shoulder-.063)*.18,z) for x,y,z in points]
+            target.panel([pt(z,y,-x) for x,y,z in points],color)
 
-    if pose == 'doze':
-        # Sitting leaning back, legs stretched forward (+x)
-        box_local(0.16, 0.02, -0.04, 0.26, 0.07, 0.07, robe_dark, robe_dark)
-        box_local(0.16, 0.02, 0.04, 0.26, 0.07, 0.07, robe_dark, robe_dark)
-        torso_col = skin_col if bare_chest else coat
-        box_local(-0.02, 0.06, 0.0, 0.15, 0.24, 0.17, torso_col, torso_col)
-        if bare_chest:
-            box_local(-0.01, 0.04, 0.0, 0.16, 0.10, 0.18, coat, coat)  # lower trousers/cloth
-        box_local(-0.05, 0.30, 0.02, 0.11, 0.11, 0.11, skin_col, skin_col)  # head tilted
-        if hat:
-            box_local(-0.06, 0.38, 0.02, 0.11, 0.05, 0.11, hat, hat)
-        return
+    draw_body(FoldPattern(c), lambda x,y,z:(x,y,z), coat, trousers, shoulder=shoulder,
+              seated=seated, lean=lean, sash=belt, child=child, bare=bare_chest,
+              head_card=FoldPattern(head), hat=style, bearded=beard or monk, stride=.083 if pose=='run' else .018)
 
-    if pose == 'sit':
-        # Seated on bench/stool
-        box_local(0.05, 0.0, -0.04, 0.07, 0.18, 0.07, robe_dark, robe_dark)
-        box_local(0.05, 0.0, 0.04, 0.07, 0.18, 0.07, robe_dark, robe_dark)
-        box_local(0.02, 0.16, 0.0, 0.16, 0.08, 0.17, coat, coat)
-        torso_col = skin_col if bare_chest else coat
-        box_local(-0.02, 0.22, 0.0, 0.14, 0.22, 0.17, torso_col, torso_col)
-        box_local(0.0, 0.44, 0.0, 0.11, 0.11, 0.11, skin_col, skin_col)
-        if beard:
-            box_local(0.05, 0.41, 0.0, 0.04, 0.07, 0.06, hair, hair)
-        if hat:
-            box_local(0.0, 0.53, 0.0, 0.12, 0.06, 0.12, hat, hat)
-        # Arms forward
-        box_local(0.08, 0.30, -0.09, 0.14, 0.06, 0.05, coat, coat)
-        box_local(0.08, 0.30, 0.09, 0.14, 0.06, 0.05, coat, coat)
-        return
+    if seated:
+        for side in (-1,1):
+            folded = pose=='doze' and side==1
+            hip = (0, .065 if pose=='doze' else .232, side*.037)
+            if pose=='doze':
+                knee = (.126, .155 if folded else .072, side*.051)
+                heel = (.195 if folded else .262, .033, side*.06)
+            else:
+                knee = (.146, .223, side*.052)
+                heel = (.16+side*.019, .035-y0/scale, side*.056)
+            rolled_cloth(c,pt,hip,knee,.045,.038,coat)
+            rolled_cloth(c,pt,knee,heel,.035,.023, trousers)
+            x,y,z = heel
+            rolled_cloth(c,pt,(x-.02,y-.012,z),(x+.06,y-.01,z),.023,.026,ink)
+            rolled_cloth(c,pt,(x,y+.014,z),(x,y+.037,z),.025,.026,'89755f')
 
-    # Standing / leaning / running / monk
-    lean = 0.07 if pose == 'lean_fwd' else (0.05 if pose == 'run' else 0.0)
-    if pose == 'monk':
-        # Flowing wide-sleeved kasaya robe, bald head, beard
-        box_local(0.0, 0.0, 0.0, 0.19, 0.28, 0.21, robe_monk, robe_monk, robe_monk_dk)
-        box_local(0.0, 0.26, 0.0, 0.17, 0.24, 0.19, robe_monk, robe_monk, robe_monk_dk)
-        # Diagonal kasaya sash
-        box_local(0.01, 0.30, 0.0, 0.185, 0.14, 0.20, robe_ochre, robe_ochre)
-        # Wide flowing sleeves
-        box_local(0.03, 0.28, -0.13, 0.14, 0.16, 0.08, robe_monk_dk, robe_monk)
-        box_local(0.03, 0.28, 0.13, 0.14, 0.16, 0.08, robe_monk_dk, robe_monk)
-        # Bald head + beard
-        box_local(0.01, 0.50, 0.0, 0.12, 0.13, 0.12, skin_col, skin_col)
-        box_local(0.06, 0.48, 0.0, 0.04, 0.06, 0.08, hair, hair)
-        return
+    if monk:
+        # Floor-length flaring robe with crossing folds and a saffron overcloth.
+        rings = []
+        for y, w, d, color in [(.048,.12,.082,robe_monk_dk),(.072,.118,.081,robe_monk_dk),
+                               (.294,.076,.054,robe_monk)]:
+            ring = [pt(d*cos(i*pi/5),y,w*sin(i*pi/5)) for i in range(10)]
+            if rings:
+                for i in range(10):
+                    c.panel([rings[i-1],rings[i],ring[i],ring[i-1]],color)
+            rings = ring
+        c.panel([pt(.049,.44,-.068),pt(.057,.44,-.032),
+                 pt(.065,.30,.069),pt(.057,.28,.049)],'c37a43')
 
-    # Legs
-    if pose == 'run':
-        box_local(0.08, 0.0, -0.04, 0.07, 0.22, 0.06, robe_dark, robe_dark)
-        box_local(-0.08, 0.03, 0.04, 0.07, 0.20, 0.06, robe_dark, robe_dark)
-    else:
-        box_local(0.0, 0.0, -0.045, 0.065, 0.24, 0.065, robe_dark, robe_dark)
-        box_local(0.0, 0.0, 0.045, 0.065, 0.24, 0.065, robe_dark, robe_dark)
+    for side in (-1,1):
+        arm_start = (lean,shoulder-.03,side*.075)
+        elbow = (lean+.014,shoulder-.118,side*.093)
+        wrist = (lean+.052,shoulder-.191,side*.08)
+        if pose=='sit':
+            wrist=(.145,.324,side*.068)
+        if gesture=='speak' and side==1:
+            wrist=(.153,.434,.068)
+        elif gesture=='offer' and side==-1:
+            wrist=(.176,.421,-.058)
+        elif pose=='doze':
+            elbow=(-.002,.155,side*.09)
+            wrist=(.107,.185 if side==1 else .095,side*.054)
+        elif reclining:
+            elbow=(.023,.331,side*.107)
+            wrist=(.083,.261,side*.022)
+        elif pose=='lean_fwd':
+            wrist=(.215,.328,side*.075)
+        elif pose=='run':
+            elbow=(lean+side*.079,.344,side*.094)
+            wrist=(lean+side*.153,.376+side*.05,side*.086)
+        elif monk:
+            wrist=(.111,.392,side*.017)
+        elif pointed_hat and side==1:
+            wrist=(.105,.35,.088)
+        elif pose=='carry':
+            wrist=(.112*side,.444,-.078)
+        elif gesture=='greet' and side==1:
+            wrist=(.147,.406,.064)
+        cloth = skin_col if bare_chest else coat
+        moving = (side==1 and gesture in ('speak','greet')) or (side==-1 and gesture=='offer')
+        group = c.joint('gesture',pt(*elbow),yaw) if moving else c
+        rolled_cloth(c,pt,arm_start,elbow,.031,.032,cloth)
+        sleeve(group,pt,elbow,wrist,cloth,skin_col,belt if not bare_chest else skin_col)
 
-    # Torso / tunic
-    torso_col = skin_col if bare_chest else coat
-    box_local(lean * 0.5, 0.22, 0.0, 0.15, 0.26, 0.18, torso_col, torso_col)
-    if sash:
-        box_local(lean * 0.5, 0.23, 0.0, 0.16, 0.07, 0.19, sash, sash)
 
-    # Arms
-    if pose == 'run' or arms_out:
-        box_local(lean + 0.10, 0.36, -0.11, 0.16, 0.055, 0.055, coat, coat)
-        box_local(lean - 0.08, 0.34, 0.11, 0.16, 0.055, 0.055, coat, coat)
-    elif pose == 'lean_fwd':
-        box_local(lean + 0.09, 0.32, -0.10, 0.14, 0.055, 0.055, coat, coat)
-        box_local(lean + 0.09, 0.32, 0.10, 0.14, 0.055, 0.055, coat, coat)
-    else:
-        box_local(lean * 0.6, 0.28, -0.11, 0.065, 0.16, 0.055, coat, coat)
-        box_local(lean * 0.6, 0.28, 0.11, 0.065, 0.16, 0.055, coat, coat)
-
-    # Head
-    box_local(lean, 0.48, 0.0, 0.11, 0.115, 0.11, skin_col, skin_col)
-    if beard:
-        box_local(lean + 0.05, 0.45, 0.0, 0.035, 0.065, 0.06, hair, hair)
-
-    # Hat
-    if pointed_hat:
-        # Wide pointed conical bamboo hat (尖顶大竹笠)
-        apex = pt(lean, 0.72, 0.0)
-        segs = 8
-        r_hat = 0.20
-        for i in range(segs):
-            a0 = 2 * pi * i / segs
-            a1 = 2 * pi * (i + 1) / segs
-            p0 = pt(lean + r_hat * cos(a0), 0.56, r_hat * sin(a0))
-            p1 = pt(lean + r_hat * cos(a1), 0.56, r_hat * sin(a1))
-            c.panel([apex, p0, p1], bamboo if i % 2 == 0 else bamboo_dark)
-    elif hat:
-        box_local(lean, 0.58, 0.0, 0.12, 0.055, 0.12, hat, hat)
+def add_basket_load(c, pivot, yaw):
+    """An arched pole, separate ropes and low woven trays pivot on the porter's shoulder."""
+    cx,cy,cz = pivot
+    load = c.joint('balance',pivot,yaw)
+    def local(x,y,z):
+        return (cx+x*cos(yaw)+z*sin(yaw),cy+y,cz-x*sin(yaw)+z*cos(yaw))
+    for sign in (-1,1):
+        end = sign*.34
+        add_beam_3d(load,pivot,local(end,-.026,0),.016,.013,bamboo,bamboo_dark)
+        for dz in (-.105,.105):
+            add_beam_3d(load,local(end,-.026,0),local(end,-.205,dz),.005,.005,wood,wood_dark)
+        last = None
+        for h,r,col in [(-.302,.115,bamboo_dark),(-.278,.124,bamboo_dark),
+                        (-.22,.143,bamboo_light),(-.204,.144,bamboo_dark)]:
+            row = [local(end+r*cos(i*pi/6),h,r*sin(i*pi/6)) for i in range(12)]
+            if last:
+                for i in range(12):
+                    load.panel([last[i-1],last[i],row[i],row[i-1]],col)
+            else:
+                load.panel(row[::-1],col)
+            last = row
+        load.panel(last,bamboo)
+        for n in range(-3,4):
+            width = (.14**2-(.033*n)**2)**.5
+            add_beam_3d(load,local(end+.033*n,-.199,-width),local(end+.033*n,-.199,width),
+                        .006,.005,bamboo_light,bamboo_dark)
 
 
 def add_quadruped(c, cx, y0, cz, yaw=0.0, body_col=ox_col, dark_col=ox_dark, scale=1.0,
                   kind='ox', saddle=False, firewood=False):
-    """Cut-paper quadruped: 'ox', 'horse', 'donkey', 'pig'."""
-    ca, sa = cos(yaw), sin(yaw)
-
-    def pt(lx, ly, lz):
-        return (cx + (lx * ca + lz * sa) * scale, y0 + ly * scale, cz + (-lx * sa + lz * ca) * scale)
-
-    def box_l(lx, ly0, lz, sx, sy, sz, ct, cs, ce=None):
-        if ce is None:
-            ce = cs
-        hx, hz = sx / 2, sz / 2
-        ly1 = ly0 + sy
-        p000, p100 = pt(lx - hx, ly0, lz - hz), pt(lx + hx, ly0, lz - hz)
-        p101, p001 = pt(lx + hx, ly0, lz + hz), pt(lx - hx, ly0, lz + hz)
-        p010, p110 = pt(lx - hx, ly1, lz - hz), pt(lx + hx, ly1, lz - hz)
-        p111, p011 = pt(lx + hx, ly1, lz + hz), pt(lx - hx, ly1, lz + hz)
-        c.panel([p010, p110, p111, p011], ct)
-        c.panel([p001, p101, p100, p000], ce)
-        c.panel([p001, p101, p111, p011], cs)
-        c.panel([p100, p000, p010, p110], cs)
-        c.panel([p000, p001, p011, p010], ce)
-        c.panel([p101, p100, p110, p111], ce)
-
-    if kind == 'pig':
-        # Plump little pig
-        box_l(0.0, 0.08, 0.0, 0.28, 0.16, 0.15, body_col, body_col, dark_col)
-        box_l(0.16, 0.10, 0.0, 0.10, 0.11, 0.10, body_col, dark_col)  # snout/head
-        box_l(0.22, 0.11, 0.0, 0.04, 0.06, 0.06, dark_col, dark_col)  # nose
-        for lx in (-0.09, 0.09):
-            for lz in (-0.05, 0.05):
-                box_l(lx, 0.0, lz, 0.04, 0.09, 0.04, dark_col, dark_col)
-        return
-
-    if kind == 'ox':
-        # Heavy Song ox facing local +x
-        for lx, lz in [(-0.26, -0.10), (-0.26, 0.10), (0.24, -0.10), (0.24, 0.10)]:
-            box_l(lx, 0.0, lz, 0.075, 0.30, 0.075, dark_col, dark_col)
-        box_l(0.0, 0.27, 0.0, 0.68, 0.33, 0.30, body_col, body_col, dark_col)
-        # Shoulder hump
-        box_l(0.16, 0.56, 0.0, 0.24, 0.10, 0.24, body_col, dark_col)
-        # Neck & head
-        box_l(0.40, 0.36, 0.0, 0.18, 0.20, 0.18, body_col, dark_col)
-        box_l(0.52, 0.32, 0.0, 0.16, 0.15, 0.14, dark_col, dark_col)
-        # Curved horns
-        box_l(0.49, 0.47, -0.10, 0.04, 0.09, 0.04, cream, cream)
-        box_l(0.49, 0.47, 0.10, 0.04, 0.09, 0.04, cream, cream)
-        # Tail
-        box_l(-0.36, 0.22, 0.0, 0.04, 0.28, 0.04, dark_col, dark_col)
-        return
-
-    # Horse or Donkey
-    h_leg = 0.36 if kind == 'horse' else 0.26
-    l_body = 0.62 if kind == 'horse' else 0.46
-    h_body = 0.26 if kind == 'horse' else 0.22
-    w_body = 0.24 if kind == 'horse' else 0.19
-    for lx in (-l_body * 0.36, l_body * 0.36):
-        for lz in (-w_body * 0.34, w_body * 0.34):
-            box_l(lx, 0.0, lz, 0.055, h_leg, 0.055, dark_col, dark_col)
-    box_l(0.0, h_leg - 0.02, 0.0, l_body, h_body, w_body, body_col, body_col, dark_col)
-    # Neck & head
-    box_l(l_body * 0.45, h_leg + h_body * 0.45, 0.0, 0.14, 0.26 if kind == 'horse' else 0.19, 0.12, body_col, dark_col)
-    box_l(l_body * 0.58, h_leg + h_body * 0.95, 0.0, 0.18, 0.11, 0.10, body_col, dark_col)
-    if kind == 'donkey':
-        # Long donkey ears
-        box_l(l_body * 0.50, h_leg + h_body * 1.35, -0.04, 0.03, 0.11, 0.03, dark_col, dark_col)
-        box_l(l_body * 0.50, h_leg + h_body * 1.35, 0.04, 0.03, 0.11, 0.03, dark_col, dark_col)
-    else:
-        # Mane & tail
-        box_l(l_body * 0.36, h_leg + h_body * 0.70, 0.0, 0.06, 0.24, 0.04, dark_col, dark_col)
-        box_l(-l_body * 0.55, h_leg - 0.06, 0.0, 0.05, 0.28, 0.05, dark_col, dark_col)
-    if saddle:
-        box_l(0.02, h_leg + h_body - 0.02, 0.0, 0.22, 0.07, w_body + 0.04, crimson, crimson_dk)
-    if firewood:
-        # Twin firewood bundles slung across donkey's back
-        for sz in (-0.14, 0.14):
-            box_l(-0.02, h_leg + h_body * 0.35, sz, 0.34, 0.16, 0.13, wood_light, wood, wood_dark)
+    beast(c,cx,y0,cz,yaw,body_col,dark_col,scale,kind,saddle=saddle,firewood=firewood)
 
 
 def add_willow_tree(c, cx, cz, height=2.6, trunk_r=0.22, lean_x=0.18, seed=1, dense=True):
@@ -612,7 +560,7 @@ def build_giant_ancient_willow():
 
 def build_dozing_man():
     root = group('dozing_man')
-    c = Card()
+    c = CrowdCard()
     # Bare-chested man sitting against east willow roots, legs stretched out, dozing
     add_person(c, 0.0, 0.0, 0.0, yaw=-0.35, coat=robe_cream, hat=None, scale=0.95,
                pose='doze', skin_col=skin_tan, bare_chest=True)
@@ -628,7 +576,7 @@ def build_dozing_man():
 def build_fortune_stall():
     """A-grade 柳下卦摊 (神课 / 看命 / 决疑)."""
     root = group('fortune_stall')
-    c = Card()
+    c = CrowdCard()
 
     # 4 corner bamboo posts
     w, d = 1.85, 1.12
@@ -684,7 +632,7 @@ def build_fortune_stall():
 
     # 2 seated clients (east & west of table) + 3 standing onlookers on west outside
     add_person(c, 0.70, 0.04, 0.06, yaw=pi, coat=robe_cream, hat=hair, scale=0.94, pose='sit')
-    add_person(c, -0.62, 0.04, 0.08, yaw=0.12, coat=robe_ochre, hat=hair, scale=0.98, pose='sit')
+    add_person(c, -0.62, 0.04, 0.08, yaw=0.12, coat=robe_ochre, hat=hair, scale=0.98, pose='sit', gesture='speak')
     # 3 standing onlookers on west side (-x)
     add_person(c, -1.04, 0.0, 0.22, yaw=0.35, coat=robe_blue, hat=hair, scale=0.95, pose='stand', sash=cream)
     add_person(c, -1.24, 0.0, 0.14, yaw=0.20, coat=robe_brown, hat=hair, scale=0.93, pose='stand', sash=robe_cream)
@@ -694,8 +642,8 @@ def build_fortune_stall():
     ob.parent = root
 
     # Animated child 1: Bearded fortune-teller behind table
-    mc = Card()
-    add_person(mc, 0.0, 0.0, 0.0, yaw=-pi / 2, coat=robe_dark, hat=hair, scale=0.96, pose='sit', beard=True)
+    mc = CrowdCard()
+    add_person(mc, 0.0, 0.0, 0.0, yaw=-pi / 2, coat=robe_dark, hat=hair, scale=0.96, pose='sit', beard=True, gesture='offer')
     mob = mc.export('fortune_stall_master')
     mob.parent = root
     mob.location = (0.05, 0.34, 0.04)  # Blender (x, -z, y) -> Three.js (0.05, 0.04, -0.34)
@@ -728,7 +676,7 @@ def build_fortune_stall():
 def build_mansion_gate():
     """A-grade 官府大宅院围墙、门楼、院内景、仪仗兵器与 7 名懒散门卒."""
     root = group('mansion_gate')
-    c = Card()
+    c = CrowdCard()
 
     wall_w = 6.2
     wall_h = 1.46
@@ -817,8 +765,8 @@ def build_mansion_gate():
 
     # West of gate steps: 2 guards sitting side-by-side on long wooden chest/bench chatting
     add_box_3d(c, -0.82, 0.0, 0.64, 0.78, 0.22, 0.32, wood_light, wood, wood_dark)
-    add_person(c, -0.62, 0.04, 0.64, yaw=-1.8, coat=robe_cream, hat=hair, scale=0.92, pose='sit', bare_chest=True)
-    add_person(c, -1.00, 0.04, 0.64, yaw=-1.2, coat=robe_blue, hat=hair, scale=0.92, pose='sit')
+    add_person(c, -0.62, 0.04, 0.64, yaw=-2.11, coat=robe_cream, hat=hair, scale=0.92, pose='sit', bare_chest=True)
+    add_person(c, -1.00, 0.04, 0.64, yaw=-.97, coat=robe_blue, hat=hair, scale=0.92, pose='sit', gesture='speak')
 
     # Far west wall: 1 guard sitting cross-legged hugging knees
     add_person(c, -1.88, 0.0, 0.62, yaw=-1.4, coat=robe_ochre, hat=hair, scale=0.90, pose='doze')
@@ -835,7 +783,7 @@ def build_mansion_gate():
     hob.location = (gate_x + 0.72, 0.75, 1.56)  # glimpsed clearly above east wall/gatehouse!
 
     # Animated child 2: Famous supine sleeping guard lying flat on his back at far west end
-    sc = Card()
+    sc = CrowdCard()
     add_person(sc, 0.0, 0.0, 0.0, yaw=0.08, coat=robe_cream, hat=hair, scale=0.95, pose='supine')
     sob = sc.export('mansion_gate_sleeper')
     sob.parent = root
@@ -879,7 +827,7 @@ def build_ditch_bridge():
 def build_south_flag_shops():
     """South row of low-profile grey-tile roofs (y <= 1.80) + peeking scholar + SE umbrella."""
     root = group('south_flag_shops')
-    c = Card()
+    c = CrowdCard()
 
     # 3 staggered low-profile grey-tile roofs along x: -2.8 .. +2.8
     # Main center hall
@@ -957,9 +905,27 @@ def add_square_sedan(c, cx, cz):
             add_post(c, cx + mx, cz + sz, y_base + 0.34, y_base + sh - 0.04, r=0.009, col=wood)
         for my in (y_base + 0.52, y_base + 0.70):
             add_beam_3d(c, (cx - sw / 2 + 0.03, my, cz + sz), (cx + sw / 2 - 0.03, my, cz + sz), 0.009, 0.009, wood)
-    # Arched black sedan roof (黑顶)
-    add_box_3d(c, cx, y_base + sh, cz, sw + 0.06, 0.08, sd + 0.06, sedan_top, sedan_top)
-    add_box_3d(c, cx, y_base + sh + 0.08, cz, sw - 0.06, 0.07, sd - 0.06, sedan_top, ink)
+    # Curved black canopy and narrow turned-out silk valance.
+    eave = y_base+sh
+    for side in (-1,1):
+        z=cz+side*(sd/2+.004)
+        for y,h,col in ((y_base,.025,wood_dark),(y_base+.305,.035,wood_light),(eave-.045,.048,wood_dark)):
+            add_box_3d(c,cx,y,z,sw+.024,h,.022,col,col)
+        for x in (-.21,.21):
+            add_box_3d(c,cx+x,y_base+.024,z,.018,.282,.009,wood,wood)
+        for x in (-.15,.15):
+            add_post(c,cx+side*.252,cz+x,y_base+.34,eave,.01,wood)
+        for x in (-.24,.24):
+            add_post(c,cx+x,z,eave-.175,eave,.014,crimson_dk)
+    roof = [(cx+i*.075,eave+.139*(1-(i/4)**2)) for i in range(-4,5)]
+    for i,((x,y),(xx,yy)) in enumerate(zip(roof,roof[1:])):
+        c.panel([(x,y,cz-.279),(xx,yy,cz-.279),(xx,yy,cz+.279),(x,y,cz+.279)],
+                sedan_top if i%2 else '39302e')
+        for sign in (-1,1):
+            z=cz+sign*.279
+            c.panel([(x,eave-.026,z),(xx,eave-.026,z),(xx,yy,z),(x,y,z)],ink)
+            add_beam_3d(c,(x,y,z),(xx,yy,z),.008,.009,wood_dark)
+    add_post(c,cx,cz,eave+.139,eave+.177,.017,wood_light)
     # Long twin horizontal carrying poles extending east & west (cleanly separated between twin sedans)
     for sz in (-sd / 2 - 0.04, sd / 2 + 0.04):
         add_beam_3d(c, (cx - 0.64, y_base + 0.18, cz + sz), (cx + 0.64, y_base + 0.18, cz + sz),
@@ -969,32 +935,20 @@ def add_square_sedan(c, cx, cz):
 def build_dual_sedans():
     """North-lane westbound dual-sedan procession (x span ~4.4u, z compact)."""
     root = group('dual_sedans')
-    c = Card()
+    c = CrowdCard()
 
-    # West front: lead groom + saddled horse heading west (yaw = pi)
-    add_quadruped(c, -1.95, 0.0, 0.02, yaw=pi, body_col=horse_pale, dark_col=horse_shade, scale=0.88,
-                  kind='horse', saddle=True)
-    add_person(c, -1.62, 0.0, 0.24, yaw=pi, coat=robe_cream, hat=hair, scale=0.92, pose='stand')
-    add_person(c, -1.78, 0.0, -0.24, yaw=pi, coat=robe_dark, hat=hair, scale=0.90, pose='stand')
-
-    # Robed steward with small square sedan stool
-    add_person(c, -1.16, 0.0, 0.08, yaw=pi, coat=robe_cream, hat=hair, scale=0.95, pose='stand')
-    add_box_3d(c, -1.36, 0.0, 0.12, 0.16, 0.18, 0.16, wood_light, wood)
-
-    # Bearers & escort
-    add_person(c, -0.02, 0.0, 0.02, yaw=pi, coat=robe_cream, hat=hair, scale=0.92, pose='lean_fwd', sash=robe_dark)
-    add_person(c, 0.16, 0.0, -0.26, yaw=pi, coat=robe_dark, hat=hair, scale=0.92, pose='stand')
-    add_person(c, 1.38, 0.0, 0.02, yaw=pi, coat=robe_ochre, hat=hair, scale=0.92, pose='lean_fwd', sash=cream)
-
-    # Trailing porters carrying rectangular gift boxes & bundles (east tail)
-    add_person(c, 1.82, 0.0, 0.06, yaw=pi, coat=robe_blue, hat=hair, scale=0.92, pose='stand')
-    add_beam_3d(c, (1.58, 0.44, 0.08), (2.08, 0.44, 0.08), 0.014, 0.014, wood_light, wood)
-    add_box_3d(c, 1.62, 0.14, 0.08, 0.22, 0.18, 0.16, crimson, crimson_dk)
-    add_box_3d(c, 2.04, 0.14, 0.08, 0.22, 0.18, 0.16, crimson, crimson_dk)
-
-    add_person(c, 2.24, 0.0, 0.20, yaw=pi, coat=robe_cream, hat=hair, scale=0.90, pose='stand')
-    add_beam_3d(c, (2.02, 0.44, 0.22), (2.48, 0.44, 0.22), 0.014, 0.014, wood, wood_dark)
-    add_box_3d(c, 2.44, 0.16, 0.22, 0.20, 0.20, 0.18, bamboo, bamboo_dark)
+    # The front groom walks on the far side of the horse, outside its tail arc.
+    add_quadruped(c,-2.28,0,0,yaw=pi,body_col=horse_pale,dark_col=horse_shade,
+                  scale=.88,kind='horse',saddle=True)
+    add_person(c,-2.42,0,-.28,yaw=pi,coat=robe_dark,scale=.92)
+    add_person(c,-1.31,0,.39,yaw=pi,coat=robe_cream,scale=.96,pose='stand')
+    for i,x in enumerate((-1.465,-.265,.265,1.465)):
+        add_person(c,x,0,0,yaw=pi,coat=(robe_cream,robe_blue,robe_ochre,robe_dark)[i],
+                   scale=.96,sash=wood_dark)
+        add_beam_3d(c,(x,.441,-.285),(x,.441,.285),.013,.013,wood_light,wood)
+    add_person(c,2.05,0,0,yaw=pi,coat=robe_blue,scale=.92,pose='carry')
+    add_basket_load(c,(2.05,.422,.072),pi)
+    add_person(c,2.39,0,-.28,yaw=pi,coat=robe_ochre,scale=.90)
 
     ob = c.export('dual_sedans_body')
     ob.parent = root
@@ -1004,14 +958,14 @@ def build_dual_sedans():
     add_square_sedan(fc, 0.0, 0.0)
     fob = fc.export('dual_sedans_front')
     fob.parent = root
-    fob.location = (-0.66, 0.0, 0.0)
+    fob.location = (-.865, 0.0, 0.0)
 
     # Rear sedan (animated subtle sway child)
     rc = Card()
     add_square_sedan(rc, 0.0, 0.0)
     rob = rc.export('dual_sedans_rear')
     rob.parent = root
-    rob.location = (0.76, 0.0, 0.0)
+    rob.location = (.865, 0.0, 0.0)
 
     return root
 
@@ -1019,7 +973,7 @@ def build_dual_sedans():
 def build_bamboo_ox_cart():
     """South-lane eastbound (+x) double-ox cart with diamond-woven arched bamboo-mat canopy."""
     root = group('bamboo_ox_cart')
-    c = Card()
+    c = CrowdCard()
 
     # Cart bed & rear vertical wooden-slat tailgate (cart centered around x = -0.65)
     cx = -0.65
@@ -1102,7 +1056,7 @@ def build_bamboo_ox_cart():
 def build_wandering_monk():
     """Iconic bald bearded wandering monk in flowing wide-sleeved kasaya robe."""
     root = group('wandering_monk')
-    c = Card()
+    c = CrowdCard()
     add_person(c, 0.0, 0.0, 0.0, yaw=pi, coat=robe_monk, hat=None, scale=1.02, pose='monk')
     ob = c.export('wandering_monk_body')
     ob.parent = root
@@ -1112,11 +1066,11 @@ def build_wandering_monk():
 def build_fan_man():
     """Pointed-hat man waving a round palm fan + 2 chatting townsfolk + donkey & driver."""
     root = group('fan_man')
-    c = Card()
+    c = CrowdCard()
     add_person(c, 0.0, 0.0, 0.0, yaw=-0.15, coat=robe_cream, hat=None, scale=0.98,
                pose='stand', pointed_hat=True)
     # 2 chatting townsfolk & donkey slightly west/north
-    add_person(c, -0.42, 0.0, -0.22, yaw=0.6, coat=robe_blue, hat=hair, scale=0.92, pose='stand')
+    add_person(c, -0.42, 0.0, -0.22, yaw=0.6, coat=robe_blue, hat=hair, scale=0.92, pose='stand', gesture='greet')
     add_person(c, -0.66, 0.0, -0.14, yaw=-0.4, coat=robe_ochre, hat=hair, scale=0.92, pose='stand')
     add_quadruped(c, -0.34, 0.0, 0.28, yaw=0.1, body_col=donkey_col, dark_col=donkey_dk, scale=0.82, kind='donkey')
     ob = c.export('fan_man_body')
@@ -1127,6 +1081,10 @@ def build_fan_man():
     add_post(fc, 0.0, 0.0, -0.06, 0.05, r=0.008, col=wood_dark)
     pts = oval(0.0, 0.13, 0.095, 0.095, steps=10)
     fc.panel([(u, v, 0.0) for u, v in pts], bamboo_light)
+    for u,v in pts[1:5]:
+        add_beam_3d(fc,(0,.049,.004),(u*.91,v-.012,.004),.003,.003,bamboo)
+    for a,b in zip(pts,pts[1:]+pts[:1]):
+        add_beam_3d(fc,(*a,.001),(*b,.001),.004,.004,bamboo_dark)
     fob = fc.export('fan_man_fan')
     fob.parent = root
     fob.location = (0.12, -0.11, 0.34)
@@ -1136,7 +1094,7 @@ def build_fan_man():
 def build_running_boy():
     """Black-capped short-tunic servant boy sprinting forward with swinging arms."""
     root = group('running_boy')
-    c = Card()
+    c = CrowdCard()
     add_person(c, 0.0, 0.0, 0.0, yaw=0.12, coat=robe_cream, hat=hair, scale=0.86, pose='run', sash=robe_dark)
     ob = c.export('running_boy_body')
     ob.parent = root
@@ -1146,10 +1104,10 @@ def build_running_boy():
 def build_west_ox_cart_half():
     """Leading half of 2nd ox-cart entering from the west (ox + 2 rope-pulling farmers)."""
     root = group('west_ox_cart_half')
-    c = Card()
+    c = CrowdCard()
     add_quadruped(c, 0.35, 0.0, 0.0, yaw=0.08, body_col=ox_col, dark_col=ox_dark, scale=0.94, kind='ox')
-    add_person(c, -0.22, 0.0, 0.24, yaw=0.15, coat=robe_ochre, hat=hair, scale=0.92, pose='lean_fwd')
-    add_person(c, -0.46, 0.0, -0.18, yaw=0.05, coat=robe_blue, hat=hair, scale=0.92, pose='lean_fwd')
+    add_person(c, -.22, 0, .341, yaw=.15, coat=robe_ochre, hat=hair, scale=0.92, pose='lean_fwd')
+    add_person(c, -.46, 0, -.34, yaw=-.12, coat=robe_blue, hat=hair, scale=0.92, pose='lean_fwd')
     # Draft shafts extending west
     for sz in (-0.20, 0.20):
         add_beam_3d(c, (-0.55, 0.38, sz), (0.28, 0.42, sz), 0.018, 0.018, wood, wood_dark)
@@ -1161,7 +1119,7 @@ def build_west_ox_cart_half():
 def build_west_edge_awning():
     """West-edge diamond bamboo awning + big round umbrella + tethered donkey."""
     root = group('west_edge_awning')
-    c = Card()
+    c = CrowdCard()
     # Slanted diamond bamboo awning
     for sx in (-0.55, 0.45):
         add_post(c, sx, -0.35, 0.0, 1.22, r=0.024, col=wood)
@@ -1171,7 +1129,9 @@ def build_west_edge_awning():
     add_umbrella(c, 0.12, 0.48, pole_h=0.86, radius=0.46, dome_h=0.14, flat_top=False, col=bamboo_dark, col_lt=bamboo)
     # Tethered donkey + seated vendor
     add_quadruped(c, 0.24, 0.0, -0.05, yaw=-0.4, body_col=donkey_col, dark_col=donkey_dk, scale=0.80, kind='donkey')
-    add_person(c, -0.25, 0.0, 0.05, yaw=0.2, coat=robe_cream, hat=hair, scale=0.90, pose='sit')
+    add_box_3d(c, -.25, 0, .05, .155, .177, .168, wood_light, wood)
+    add_person(c, -.25, 0, .05, yaw=-.81, coat=robe_cream, hat=hair, scale=.90,
+               pose='sit', gesture='offer', sash=robe_blue)
     ob = c.export('west_edge_awning_body')
     ob.parent = root
     return root
@@ -1180,28 +1140,43 @@ def build_west_edge_awning():
 def build_nw_pig_alley():
     """NW city-wall alley: 5 plump little pigs, flat-basket farmer, 3 firewood donkeys, open corner shop."""
     root = group('nw_pig_alley')
-    c = Card()
+    c = CrowdCard()
 
     # Shallow open corner shop at alley head (north-back, local z = -1.25)
     add_box_3d(c, 0.35, 0.0, -1.35, 1.55, 1.05, 0.58, wall_shade, wall_warm)
     add_tile_roof(c, 0.35, -1.35, 1.72, 0.85, 1.04, 1.48, rib_step=0.16)
+    # Timber framing, lattice shutters, plinth and a striped bamboo sunshade.
+    for x in (-.385,.162,.75,1.085):
+        add_post(c,x,-1.039,.0,1.035,.024,wood_dark)
+    for x in (-.122,.918):
+        add_box_3d(c,x,.334,-1.037,.32,.458,.026,wood_dark,wood_dark)
+        for i in range(-2,3):
+            add_post(c,x+.055*i,-1.016,.342,.791,.008,wood_light)
+        for h in (.347,.521,.752):
+            add_box_3d(c,x,h,-1.01,.346,.019,.018,wood,wood)
+    add_box_3d(c,.35,0,-1.04,1.56,.101,.1,tile,tile_dark)
+    add_box_3d(c,.454,.01,-1.038,.508,.866,.016,ink,wood_dark)
+    add_box_3d(c,.35,.822,-1.025,1.563,.095,.063,wood,wood_dark)
+    for x in (-.33,1.035):
+        add_post(c,x,-.7,0,.898,.02,wood)
+    for i in range(18):
+        x=-.35+.08*i
+        add_beam_3d(c,(x,.889,-.676),(x,1.054,-1.06),.006,.006,bamboo_dark)
     # Front bamboo awning & stacked baskets + shopkeeper
     c.panel([(-0.35, 0.88, -0.68), (1.05, 0.88, -0.68), (1.05, 1.05, -1.06), (-0.35, 1.05, -1.06)], bamboo)
     for bx in (-0.15, 0.08, 0.32):
         add_box_3d(c, bx, 0.0, -0.82, 0.18, 0.16, 0.18, bamboo_light, bamboo)
-    add_person(c, 0.55, 0.0, -0.95, yaw=-pi / 2, coat=robe_dark, hat=hair, scale=0.90, pose='stand')
+    add_person(c, 0.55, 0.0, -0.879, yaw=-pi / 2, coat=robe_dark, hat=hair, scale=0.90, pose='stand', gesture='greet')
 
     # 3 firewood-laden donkeys walking in file + robed bystander
-    for i, (dx, dz) in enumerate([(0.55, -0.15), (0.18, -0.30), (-0.18, -0.45)]):
+    for i, (dx, dz) in enumerate([(.934, .136), (.374, -.118), (-.191, -.372)]):
         add_quadruped(c, dx, 0.0, dz, yaw=-0.35, body_col=donkey_col, dark_col=donkey_dk,
                       scale=0.78, kind='donkey', firewood=True)
     add_person(c, -0.45, 0.0, -0.78, yaw=-0.4, coat=robe_ochre, hat=hair, scale=0.90, pose='stand')
 
     # Flat-basket carrying farmer (挑大扁筐农夫)
-    add_person(c, -0.75, 0.0, 0.52, yaw=1.1, coat=robe_cream, hat=hair, scale=0.92, pose='stand')
-    add_beam_3d(c, (-1.12, 0.44, 0.62), (-0.38, 0.44, 0.42), 0.014, 0.014, wood, wood_dark)
-    add_box_3d(c, -1.08, 0.16, 0.60, 0.28, 0.09, 0.28, bamboo_light, bamboo)
-    add_box_3d(c, -0.42, 0.16, 0.44, 0.28, 0.09, 0.28, bamboo_light, bamboo)
+    add_person(c, -.75, 0, .52, yaw=.26, coat=robe_cream, hat=hair, scale=.92, pose='carry')
+    add_basket_load(c, (-.769, .422, .448), .26)
 
     # Overhanging willow tree at west edge of alley above the pigs
     add_willow_tree(c, -1.55, -0.35, height=2.20, trunk_r=0.16, lean_x=0.22, seed=4081, dense=False)
@@ -1297,7 +1272,7 @@ def build_ne_willows():
 def build_south_west_foreground():
     """04-08 South foreground: low grey-tile roof (y <= 1.80), SE trees + bamboo grove, umbrella & tree-gap eatery."""
     root = group('south_west_foreground')
-    c = Card()
+    c = CrowdCard()
 
     # SW low-profile grey-tile roof with ridge finials (y <= 1.76)
     add_box_3d(c, -1.65, 0.0, 0.25, 2.55, 0.98, 1.45, wall_shade, wall_warm)
@@ -1315,7 +1290,7 @@ def build_south_west_foreground():
             add_post(c, lx, lz, 0.0, 0.42, r=0.018, col=wood_dark)
     add_box_3d(c, 2.15, 0.22, -0.62, 0.58, 0.04, 0.18, wood_light, wood)
     add_box_3d(c, 2.15, 0.22, 0.12, 0.58, 0.04, 0.18, wood_light, wood)
-    add_person(c, 2.02, 0.04, -0.62, yaw=-pi / 2, coat=robe_cream, hat=hair, scale=0.88, pose='sit')
+    add_person(c, 2.02, 0.04, -0.62, yaw=-pi / 2, coat=robe_cream, hat=hair, scale=0.88, pose='sit', gesture='speak')
     add_person(c, 2.32, 0.04, -0.62, yaw=-pi / 2, coat=robe_blue, hat=hair, scale=0.88, pose='sit')
     add_person(c, 2.15, 0.04, 0.12, yaw=pi / 2, coat=robe_ochre, hat=hair, scale=0.88, pose='sit')
 

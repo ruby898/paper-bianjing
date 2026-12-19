@@ -38,7 +38,10 @@ from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/blender'))
-from card_lib import Card, export_glb, group, verify_glb  # noqa: E402
+from paper_beast import beast
+from paper_citizen import draw_body, sleeve
+from gesture_card import GestureCard as Card
+from card_lib import export_glb, group, verify_glb  # noqa: E402
 
 OUT = ROOT / 'public/scenes/04-riverside-market/wheelwright_carts.glb'
 
@@ -428,47 +431,22 @@ def add_mini_person(c, cx, y0, cz, yaw=0.0, coat=robe_blue, trousers='463d38',
         torso_h = 0.24
     else:
         stride = 0.065 if lean_fwd > 0.06 else 0.022
-        limb((-stride, 0.01, -0.042), (0.0, 0.23, -0.042), 0.025, trousers)
-        limb((stride, 0.01, 0.042), (0.0, 0.23, 0.042), 0.025, trousers)
-        box(-stride + 0.015, 0.0, -0.042, 0.072, 0.025, 0.042, ink, ink)
-        box(stride + 0.015, 0.0, 0.042, 0.072, 0.025, 0.042, ink, ink)
         torso_y0 = 0.22
         torso_h = 0.25
 
     sh_x = lean_fwd
     sh_y = torso_y0 + torso_h
-    box(lean_fwd * 0.28, torso_y0, 0.0, 0.115, torso_h * 0.46, 0.145, coat, coat, wood_dark)
-    box(lean_fwd * 0.78, torso_y0 + torso_h * 0.40, 0.0, 0.108, torso_h * 0.62, 0.155, coat, coat, coat)
-
-    # Head & hat
-    hx = sh_x + 0.025 + lean_fwd * 0.18
-    hy = sh_y + 0.055
-    box(hx, hy - 0.044, 0.0, 0.086, 0.092, 0.086, skin, skin, skin)
-    if bearded:
-        box(hx + 0.032, hy - 0.052, 0.0, 0.040, 0.044, 0.074, hair, hair)
-    if hat == 'wide_felt':
-        # Iconic Song wide-brimmed black felt hat (黑色大檐毡帽)
-        box(hx, hy + 0.026, 0.0, 0.185, 0.022, 0.185, hair, hair, hair_edge)
-        box(hx - 0.005, hy + 0.048, 0.0, 0.105, 0.068, 0.105, hair, hair, hair_edge)
-    elif hat == 'futou':
-        # Song scholar/official futou cap
-        box(hx - 0.005, hy + 0.028, 0.0, 0.098, 0.062, 0.098, hair, hair, hair_edge)
-        box(hx - 0.010, hy + 0.048, 0.0, 0.024, 0.014, 0.195, hair, hair)
-    elif hat == 'tall':
-        box(hx, hy + 0.028, 0.0, 0.102, 0.024, 0.102, hair, hair)
-        box(hx - 0.005, hy + 0.050, 0.0, 0.076, 0.085, 0.076, hair, hair, hair_edge)
-    elif hat == 'child':
-        box(hx - 0.005, hy + 0.024, 0.0, 0.088, 0.036, 0.088, hair, hair)
-        for sz in (-0.042, 0.042):
-            box(hx - 0.01, hy + 0.048, sz, 0.034, 0.030, 0.034, hair, hair)
-    else:
-        box(hx - 0.005, hy + 0.024, 0.0, 0.092, 0.038, 0.092, hair, hair, hair_edge)
-        box(hx - 0.026, hy + 0.056, 0.0, 0.040, 0.030, 0.040, hair, hair)
+    # The crowd library faces +Z. Map to this chapter's +X convention.
+    draw_body(c, lambda x,y,z: xform(z,y,-x), coat, trousers,
+              shoulder=sh_y, lean=lean_fwd, seated=seated,
+              head_card=None if arms=='carry_right' else c.joint('glance',xform(sh_x+.016,sh_y+.006,0),yaw),
+              stride=stride if not (seated or cross_legged) else 0, child=scale<.72,
+              hat=hat, bearded=bearded, crossed=cross_legged)
 
     # Arms
     if arms == 'clasped':
         for sz in (-0.082, 0.082):
-            limb((sh_x, sh_y - 0.02, sz), (sh_x + 0.085, sh_y - 0.10, sz * 0.25), 0.023, coat)
+            sleeve(c, xform, (sh_x, sh_y - 0.02, sz), (sh_x + 0.085, sh_y - 0.10, sz * 0.25), coat, skin)
     elif arms == 'reach_down':
         for sz in (-0.082, 0.082):
             limb((sh_x, sh_y - 0.02, sz), (sh_x + 0.16, sh_y - 0.22, sz * 0.45), 0.023, coat)
@@ -484,107 +462,29 @@ def add_mini_person(c, cx, y0, cz, yaw=0.0, coat=robe_blue, trousers='463d38',
     elif arms == 'gesture':
         limb((sh_x, sh_y - 0.02, -0.082), (sh_x + 0.14, sh_y + 0.04, -0.06), 0.023, coat)
         box(sh_x + 0.14, sh_y + 0.04, -0.06, 0.036, 0.036, 0.036, skin, skin)
-        limb((sh_x, sh_y - 0.02, 0.082), (sh_x + 0.09, sh_y - 0.08, 0.06), 0.023, coat)
+        sleeve(c, xform, (sh_x, sh_y - 0.02, 0.082), (sh_x + 0.09, sh_y - 0.08, 0.06), coat, skin)
     elif arms == 'carry_right':
-        limb((sh_x, sh_y - 0.02, -0.082), (sh_x + 0.04, sh_y - 0.15, -0.095), 0.022, coat)
-        limb((sh_x, sh_y - 0.02, 0.082), (sh_x + 0.05, sh_y - 0.18, 0.11), 0.022, coat)
-        box(sh_x + 0.05, sh_y - 0.19, 0.11, 0.034, 0.034, 0.034, skin, skin)
+        # Left hand rests against the bottom tier. The other curls round the stool rail.
+        elbow = (sh_x+.08,.52,-.098)
+        limb((sh_x,.445,-.072),elbow,.026,coat)
+        sleeve(c,xform,elbow,(.038,.602,-.096),coat,skin)
+        sleeve(c,xform,(sh_x,.45,.074),(.04,.325,.139),coat,skin)
+    elif arms == 'balance':
+        sleeve(c,xform,(sh_x,.45,-.076),(.013,.285,-.087),coat,skin)
+        elbow = (.128,.354,.098)
+        limb((sh_x,.443,.074),elbow,.026,coat)
+        sleeve(c,xform,elbow,(.193,.426,.088),coat,skin)
     else:
         for sz in (-0.082, 0.082):
-            limb((sh_x, sh_y - 0.02, sz), (sh_x + 0.03, sh_y - 0.16, sz * 1.05), 0.022, coat)
+            sleeve(c, xform, (sh_x, sh_y - 0.02, sz), (sh_x + 0.03, sh_y - 0.16, sz * 1.05), coat, skin)
 
 
 def add_quadruped(c, cx, y0, cz, yaw=0.0, kind='donkey', head_turn=0.0, scale=1.0,
                   with_saddle=False, with_packs=False, skip_head=False):
-    """Build a crisp faceted cut-paper ox, horse, or donkey facing local +X rotated by yaw."""
-    ca, sa = cos(yaw), sin(yaw)
-
-    def xform(lx, ly, lz):
-        rx = lx * ca - lz * sa
-        rz = lx * sa + lz * ca
-        return (cx + rx * scale, y0 + ly * scale, cz + rz * scale)
-
-    def box(lx, ly0, lz, sx, sy, sz, ct, cs, ce=None):
-        if ce is None:
-            ce = cs
-        hx, hz = sx / 2, sz / 2
-        ly1 = ly0 + sy
-        c.panel([xform(lx - hx, ly1, lz - hz), xform(lx + hx, ly1, lz - hz),
-                 xform(lx + hx, ly1, lz + hz), xform(lx - hx, ly1, lz + hz)], ct)
-        c.panel([xform(lx + hx, ly0, lz - hz), xform(lx + hx, ly0, lz + hz),
-                 xform(lx + hx, ly1, lz + hz), xform(lx + hx, ly1, lz - hz)], cs)
-        c.panel([xform(lx - hx, ly0, lz + hz), xform(lx - hx, ly0, lz - hz),
-                 xform(lx - hx, ly1, lz - hz), xform(lx - hx, ly1, lz + hz)], cs)
-        c.panel([xform(lx - hx, ly0, lz - hz), xform(lx + hx, ly0, lz - hz),
-                 xform(lx + hx, ly1, lz - hz), xform(lx - hx, ly1, lz - hz)], ce)
-        c.panel([xform(lx + hx, ly0, lz + hz), xform(lx - hx, ly0, lz + hz),
-                 xform(lx - hx, ly1, lz + hz), xform(lx + hx, ly1, lz + hz)], ce)
-
-    def limb(p0, p1, r, col):
-        add_beam_3d(c, xform(*p0), xform(*p1), r * scale, r * scale, col, col)
-
-    if kind == 'ox':
-        body_col, dark_col, belly = ox_col, ox_dark, ox_belly
-        bl, bh, bw, leg_y = 0.72, 0.34, 0.32, 0.32
-    elif kind == 'horse':
-        body_col, dark_col, belly = horse_col, horse_dark, horse_col
-        bl, bh, bw, leg_y = 0.64, 0.26, 0.22, 0.36
-    else:
-        body_col, dark_col, belly = donkey_col, donkey_dark, donkey_col
-        bl, bh, bw, leg_y = 0.46, 0.20, 0.17, 0.27
-
-    # Body
-    box(0.0, leg_y, 0.0, bl, bh, bw, body_col, body_col, dark_col)
-    if kind == 'ox':
-        # Muscular shoulder hump
-        box(bl * 0.26, leg_y + bh * 0.76, 0.0, bl * 0.32, 0.11, bw * 0.85, dark_col, body_col)
-    # 4 legs
-    lx_off = bl * 0.36
-    lz_off = bw * 0.36
-    lr = 0.044 if kind == 'ox' else (0.026 if kind == 'horse' else 0.020)
-    for lx, lz, step in ((lx_off, -lz_off, 0.04), (lx_off, lz_off, -0.04),
-                         (-lx_off, -lz_off, -0.04), (-lx_off, lz_off, 0.04)):
-        limb((lx, leg_y + 0.04, lz), (lx + step, 0.02, lz), lr, dark_col)
-        box(lx + step, 0.0, lz, lr * 2.1, 0.03, lr * 2.1, ink, ink)
-    # Tail
-    limb((-bl * 0.48, leg_y + bh * 0.65, 0.0), (-bl * 0.56, leg_y - 0.04, 0.02), 0.014, dark_col)
-
-    if with_saddle:
-        # Warm ochre-red Song saddle & blanket (提亮街心!)
-        box(-0.02, leg_y + bh - 0.02, 0.0, bl * 0.42, 0.065, bw + 0.06, saddle_red, saddle_red, saddle_gold)
-        box(0.08, leg_y + bh + 0.04, 0.0, 0.055, 0.065, bw * 0.85, saddle_gold, wood_dark)
-        box(-0.12, leg_y + bh + 0.04, 0.0, 0.055, 0.060, bw * 0.85, saddle_gold, wood_dark)
-
-    if with_packs:
-        # Twin square woven mat/cargo bundles slung on sides
-        for sz in (-1, 1):
-            box(-0.02, leg_y + 0.03, sz * (bw * 0.68), bl * 0.68, 0.24, 0.14, mat_col, mat_dark, bamboo)
-        box(-0.02, leg_y + bh + 0.01, 0.0, bl * 0.66, 0.07, bw + 0.22, mat_col, mat_dark)
-
-    if not skip_head:
-        # Neck & head
-        if kind == 'ox':
-            limb((bl * 0.44, leg_y + bh * 0.55, 0.0), (bl * 0.62, leg_y + bh * 0.48, head_turn * 0.12), 0.065, dark_col)
-            hx, hy, hz = bl * 0.68, leg_y + bh * 0.42, head_turn * 0.16
-            box(hx, hy - 0.06, hz, 0.20, 0.15, 0.15, body_col, dark_col)
-            box(hx + 0.11, hy - 0.08, hz, 0.09, 0.10, 0.11, belly, dark_col)
-            # Sweeping curved horns
-            for sz in (-1, 1):
-                limb((hx - 0.02, hy + 0.07, hz + sz * 0.06), (hx + 0.03, hy + 0.16, hz + sz * 0.17), 0.016, cream)
-                limb((hx + 0.03, hy + 0.16, hz + sz * 0.17), (hx + 0.08, hy + 0.24, hz + sz * 0.13), 0.012, rim)
-        elif kind == 'horse':
-            limb((bl * 0.42, leg_y + bh * 0.65, 0.0), (bl * 0.60, leg_y + bh + 0.18, head_turn * 0.1), 0.052, body_col)
-            hx, hy, hz = bl * 0.66, leg_y + bh + 0.16, head_turn * 0.12
-            box(hx, hy - 0.05, hz, 0.19, 0.11, 0.10, body_col, dark_col)
-            box(hx - 0.04, hy + 0.06, hz, 0.04, 0.05, 0.08, dark_col, dark_col)  # ears
-            # Mane
-            limb((bl * 0.36, leg_y + bh + 0.03, 0.0), (bl * 0.58, leg_y + bh + 0.21, 0.0), 0.022, hair)
-        else:
-            limb((bl * 0.40, leg_y + bh * 0.65, 0.0), (bl * 0.56, leg_y + bh + 0.11, head_turn * 0.08), 0.036, body_col)
-            hx, hy, hz = bl * 0.62, leg_y + bh + 0.09, head_turn * 0.10
-            box(hx, hy - 0.04, hz, 0.14, 0.085, 0.085, body_col, dark_col)
-            for sz in (-0.03, 0.03):
-                limb((hx - 0.02, hy + 0.04, hz + sz), (hx - 0.04, hy + 0.12, hz + sz * 1.4), 0.012, dark_col)
+    coat, shade = {'ox':(ox_col,ox_dark),'horse':(horse_col,horse_dark),
+                   'donkey':(donkey_col,donkey_dark)}[kind]
+    beast(c,cx,y0,cz,-yaw,coat,shade,scale,kind,saddle=with_saddle,
+          packs=with_packs,skip_head=skip_head,head_turn=head_turn)
 
 
 def add_pitched_tile_roof(c, cx, y_eave, cz, w, d, peak_h, ridge_dir='x',
@@ -844,9 +744,10 @@ def build_storyteller_crowd():
         (0.12, 0.72, -pi * 0.55, robe_sage, 'cap', False, 0.96),
         (-0.16, 0.66, -pi * 0.42, robe_ochre, 'cap', False, 0.94),
     ]
-    for bx, bz, byaw, bcol, bhat, bbeard, bsc in back_row:
+    for i, (bx, bz, byaw, bcol, bhat, bbeard, bsc) in enumerate(back_row):
         add_mini_person(c, bx, 0.0, bz, yaw=byaw, coat=bcol, hat=bhat,
-                        bearded=bbeard, arms='clasped', scale=bsc)
+                        bearded=bbeard, arms='down' if i%3==0 else 'clasped',
+                        lean_fwd=(i%4)*.012, scale=bsc)
 
     # Small child held/standing snugly beside one back-row spectator (x=0.18, z=-0.72)
     add_mini_person(c, 0.04, 0.0, -0.56, yaw=pi * 0.65, coat=robe_ochre, hat='child', scale=0.58)
@@ -892,24 +793,43 @@ def build_branch_lane_north():
 # ================================================================================================
 # 4. 04-05 Iconic Foodbox Carrier (头顶多层食盒、手拎折叠凳男子) & Pole Walker
 # ================================================================================================
+def layers(c, x, z, rows, n=12):
+    prev = None
+    for y,r,ink in rows:
+        ring = [(x+r*cos(2*pi*i/n), y, z+r*sin(2*pi*i/n)) for i in range(n)]
+        if prev:
+            for j in range(n):
+                c.panel([prev[j-1],prev[j],ring[j],ring[j-1]],ink)
+        else:
+            c.panel(ring[::-1],ink)
+        prev = ring
+    c.panel(prev,rows[-1][2])
+
+
 def build_lane_walkers():
     # A. foodbox_carrier
     root = group('foodbox_carrier')
     c = Card()
     add_mini_person(c, 0.0, 0.0, 0.0, yaw=0.0, coat=robe_blue, trousers='463d38',
                     lean_fwd=0.03, arms='carry_right', scale=0.98)
-    # Tall stack of 4 round tiered lacquer/bamboo food boxes balanced on head (y ≈ 0.62..0.96)
-    for idx in range(4):
-        by = 0.63 + idx * 0.072
-        col = wood_light if idx % 2 == 0 else wood
-        add_box_3d(c, 0.02, by, 0.0, 0.155, 0.064, 0.155, col, wood_dark, col)
-    # Top lid knob
-    add_box_3d(c, 0.02, 0.92, 0.0, 0.055, 0.028, 0.055, wood_dark, ink)
-    # Lattice folding wooden stool held in right hand (z ≈ +0.13)
-    add_beam_3d(c, (0.04, 0.34, 0.13), (0.04, 0.08, 0.18), 0.010, 0.010, wood_light, wood)
-    add_beam_3d(c, (0.04, 0.34, 0.19), (0.04, 0.08, 0.12), 0.010, 0.010, wood_light, wood)
-    add_beam_3d(c, (0.04, 0.34, 0.11), (0.04, 0.34, 0.21), 0.012, 0.012, wood, wood_dark)
-    add_beam_3d(c, (0.04, 0.14, 0.12), (0.04, 0.14, 0.19), 0.009, 0.009, wood, wood_dark)
+    # Padded head ring, rolled lacquer rims and four nested folded paper tiers.
+    layers(c,.045,0,[(.591,.047,wood_dark),(.609,.078,cream),(.617,.076,mat_col)])
+    for i in range(4):
+        y = .616+i*.061
+        layers(c,.045,0,[(y,.086,wood_dark),(y+.008,.096,wood_light),
+                         (y+.049,.099,'8a3927' if i%2 else 'a74f30'),
+                         (y+.054,.102,'e2b56c'),(y+.062,.102,'542d24')])
+    layers(c,.045,0,[(.860,.104,'623124'),(.873,.104,'381f1d'),(.885,.06,'ad5733'),
+                     (.886,.021,'d7aa63'),(.903,.025,wood_dark),(.91,.012,wood_light)])
+    # Folding stool with cloth seat, crossed slats, tie bars and brass pivot pins.
+    for z in (.112,.18):
+        for side in (-1,1):
+            add_beam_3d(c,(.04+side*.046,.083,z),(.04-side*.042,.295,z),.007,.008,wood_light,wood)
+        add_box_3d(c,.04,.183,z,.018,.018,.022,'dec181',wood)
+    for side in (-1,1):
+        add_beam_3d(c,(.04+side*.042,.295,.106),(.04+side*.042,.295,.186),.009,.009,wood,wood_dark)
+    c.panel([(-.005,.296,.11),(.085,.296,.11),(.085,.296,.18),(-.005,.296,.18)],'93553c')
+    add_beam_3d(c,(-.009,.298,.146),(.09,.298,.146),.009,.01,wood_light,wood)
 
     ob = c.export('foodbox_carrier_body')
     ob.parent = root
@@ -919,10 +839,18 @@ def build_lane_walkers():
     p_root = group('pole_walker')
     pc = Card()
     add_mini_person(pc, 0.0, 0.0, 0.0, yaw=0.0, coat=robe_cream, trousers='4a3d35',
-                    lean_fwd=0.05, arms='down', scale=0.95)
-    # Short diagonal shoulder pole + hanging cloth bundle at rear end
-    add_beam_3d(pc, (-0.28, 0.40, 0.06), (0.24, 0.56, 0.06), 0.012, 0.012, bamboo, wood)
-    add_box_3d(pc, -0.26, 0.24, 0.07, 0.13, 0.15, 0.11, sack_col, sack_dark)
+                    lean_fwd=0.05, arms='balance', scale=0.95)
+    # The pole bears on the shoulder, offset laterally from the face.
+    add_beam_3d(pc,(-.335,.401,.084),(.05,.446,.084),.011,.011,bamboo,wood)
+    add_beam_3d(pc,(.05,.446,.084),(.26,.437,.084),.011,.011,bamboo,wood)
+    bag=pc.joint('bundle',(-.293,.408,.084))
+    for x in (-.339,-.247):
+        add_beam_3d(bag,(-.293,.408,.084),(x,.31,.084),.005,.005,wood)
+    layers(bag,-.293,.084,[(.166,.052,'9f7743'),(.195,.081,'c6a267'),
+                          (.273,.086,'d5b983'),(.321,.029,'aa8252'),
+                          (.332,.022,wood),(.351,.044,mat_col)],8)
+    for side in (-1,1):
+        add_beam_3d(bag,(-.293,.32,.084),(-.293,.263,.084+side*.085),.004,.004,cream)
     pob = pc.export('pole_walker_body')
     pob.parent = p_root
     mark_hinge(pob, delay=0.18, flat_h=0.035)
@@ -1108,8 +1036,19 @@ def build_parked_sedan():
         add_post(c, wx, 0.24, 0.46, 0.92, 0.008, wood_light)
         add_post(c, wx, -0.24, 0.46, 0.92, 0.008, wood_light)
     # Curved black-top sedan roof (黑顶小轿)
-    add_box_3d(c, 0.0, 0.94, 0.0, 0.62, 0.06, 0.62, hair, hair_edge, hair)
-    add_box_3d(c, 0.0, 1.00, 0.0, 0.42, 0.07, 0.42, hair, ink, hair)
+    for side in (-1,1):
+        for z0,z1,h0,h1 in [(0,.17,1.062,1.035),(.17,.32,1.035,.966)]:
+            c.panel([(-.31,h0,z0*side),(.31,h0,z0*side),(.31,h1,z1*side),(-.31,h1,z1*side)],hair)
+        add_beam_3d(c,(-.32,.966,.32*side),(.32,.966,.32*side),.009,.009,wood_light,ink)
+        for height in (.089,.417,.928):
+            add_beam_3d(c,(-.25,height,.255*side),(.25,height,.255*side),.009,.009,'b88349',wood_dark)
+        for x in (-.19,.19):
+            add_post(c,x,.255*side,.09,.41,.008,'b88349')
+        for i in range(8):
+            a=-.238+i*.0595
+            c.panel([(side*.242,.939,a),(side*.242,.939,a+.0595),
+                     (side*.244,.464,a+.0595),(side*.244,.464,a)],'843b30' if i%2 else 'ac5639')
+    add_beam_3d(c,(-.32,1.065,0),(.32,1.065,0),.015,.015,ink,wood_dark)
     # Long carrying poles extending east (+X) and slightly west (-X)
     for sz in (-0.27, 0.27):
         add_beam_3d(c, (-0.36, 0.34, sz), (1.05, 0.34, sz), 0.018, 0.018, wood_light, wood)
@@ -1117,7 +1056,7 @@ def build_parked_sedan():
     add_beam_3d(c, (0.96, 0.34, -0.28), (0.96, 0.34, 0.28), 0.014, 0.014, wood_dark)
 
     # Waiting attendant standing beside sedan with clasped hands
-    add_mini_person(c, 0.44, 0.0, -0.18, yaw=pi * 0.45, coat=robe_cream, arms='clasped', scale=0.92)
+    add_mini_person(c, 0.56, 0.0, 0.48, yaw=-pi * 0.65, coat=robe_cream, arms='clasped', scale=0.92)
 
     ob = c.export('parked_sedan_body')
     ob.parent = root
@@ -1155,10 +1094,7 @@ def build_horse_donkey_group():
 
     # Articulated horse head + neck for subtle gentle nod
     hd = Card()
-    add_beam_3d(hd, (0.0, 0.0, 0.0), (-0.18, 0.19, 0.0), 0.052, 0.052, horse_col, horse_dark)
-    add_box_3d(hd, -0.24, 0.12, 0.0, 0.19, 0.11, 0.10, horse_col, horse_dark)
-    add_box_3d(hd, -0.20, 0.23, 0.0, 0.04, 0.05, 0.08, horse_dark, horse_dark)
-    add_beam_3d(hd, (0.04, 0.03, 0.0), (-0.16, 0.22, 0.0), 0.022, 0.022, hair)
+    beast(hd,.28,-.55,0,pi,horse_col,horse_dark,1.05,'horse',head_only=True)
     hd_ob = hd.export('horse_donkey_group_horse_head')
     hd_ob.parent = body_ob
     hd_ob.location = (-0.26, 0.26, 0.55)  # Three.js (-0.26, 0.55, -0.26)
@@ -1229,11 +1165,7 @@ def build_double_ox_tassel_cart():
 
     # Articulated lead ox head + sweeping horns for subtle breathing/nodding
     oh = Card()
-    add_box_3d(oh, 0.12, -0.05, 0.0, 0.22, 0.16, 0.16, ox_col, ox_dark)
-    add_box_3d(oh, 0.24, -0.07, 0.0, 0.10, 0.11, 0.12, ox_belly, ox_dark)
-    for sz in (-1, 1):
-        add_beam_3d(oh, (0.08, 0.08, sz * 0.07), (0.14, 0.20, sz * 0.20), 0.018, 0.018, cream)
-        add_beam_3d(oh, (0.14, 0.20, sz * 0.20), (0.20, 0.30, sz * 0.15), 0.014, 0.014, rim)
+    beast(oh,-.40,-.64,.10,-.28,ox_col,ox_dark,1.14,'ox',head_only=True)
     oh_ob = oh.export('double_ox_tassel_cart_lead_ox_head')
     oh_ob.parent = body_ob
     oh_ob.location = (1.88, 0.36, 0.64)  # Three.js (1.88, 0.64, -0.36)

@@ -1,3 +1,4 @@
+import {addStock} from '../../paper/actors/stock.js';
 import * as T from 'three';
 import {track} from './route.js';
 import {foldOpenness} from './stage.js';
@@ -74,7 +75,7 @@ export function donkey(assets,materials,bodyType='donkey',horse=false){
 
 // One procession per visit. Each actor remains in the scene at the far bank.
 // Its simulation is independent of camera movement, visibility and fold state.
-export function caravan(assets,materials,stage=null){
+export function caravan(assets,materials,stage=null,stock=null){
   const root=new T.Group();
   const members=[];
   // Two handlers flank the five laden animals. The smaller leading
@@ -83,6 +84,10 @@ export function caravan(assets,materials,stage=null){
     [3.74,.97],[4.7,1],[5.46,1.04,'rear']];
   for(const [gap,size,role] of order){
     const actor=role?walker(assets,materials,role):donkey(assets,materials);
+    if(stock && !role && (members.length===2 || members.length===4)){
+      const top=actor.body.geometry.boundingBox.max.y;
+      addStock(stock,'bedroll',actor.body,materials,{y:top-.028,z:-.02,scale:.76});
+    }
     if(stage){
       // Wrap interior children in a ground-level crease so the caravan pops up like paper cutouts.
       const leaf=new T.Group();

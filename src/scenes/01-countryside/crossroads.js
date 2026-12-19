@@ -1,3 +1,5 @@
+import {addStock,placeStock} from '../../paper/actors/stock.js';
+import {furnishFarm} from './furnish.js';
 import {Group,Vector3,CatmullRomCurve3} from 'three';
 import {walker,donkey} from './caravan.js';
 import {road,farBend} from './terrain.js';
@@ -17,7 +19,7 @@ function foot(stage,rig,name,size=1){
   return base;
 }
 
-export function crossroads(stage,assets,materials,scenery,village){
+export function crossroads(stage,assets,materials,scenery,village,stock){
   const cut=(name,site)=>placeCut(stage,assets,materials,name,site);
   const ink=materials.paper({vary:false});
   function model(name){
@@ -26,17 +28,50 @@ export function crossroads(stage,assets,materials,scenery,village){
     part.castShadow=part.receiveShadow=true;
     return part;
   }
-  const shed=cut('thatch_house',farmHut);
-  for(const site of walls)cut('earth_wall',site);
-  for(const site of hedges)cut('wattle',site);
-  const log=model('stone_drum');
-  log.userData={};
-  log.position.y=-.104;
+  const [x,z,yaw,scale]=farmHut;
+  const shed=placeStock(stock,'yard_cottage',{stage,materials,x,z,yaw,scale,kind:'thatch_house'})||
+    cut('thatch_house',farmHut);
+  if(stock)furnishFarm(stock,stage,materials,shed);
+  for(const [x,z,yaw,width] of walls){
+    if(!stock){cut('earth_wall',[x,z,yaw,width]);continue}
+    for(const sign of [-1,1]){
+      const quarter=sign*width*.25;
+      const wall=placeStock(stock,'earthen_wall',{stage,materials,x:x+quarter*Math.cos(yaw),
+        z:z-quarter*Math.sin(yaw),yaw,kind:'earth_wall'});
+      wall.scale.set(width/2/1.05,.91,.78);
+    }
+  }
+  for(const [x,z,yaw,width] of hedges){
+    const fence=placeStock(stock,'wattle',{stage,materials,x,z,yaw,kind:'wattle'});
+    if(fence)fence.scale.x=width/.83;
+    else cut('wattle',[x,z,yaw,width]);
+  }
+  const log=stock?stock.getObjectByName('stone_drum').clone():model('stone_drum');
+  if(stock){
+    log.material=ink;
+    log.castShadow=log.receiveShadow=true;
+    log.userData.prototypeId='stone_drum';
+    log.scale.set(1,.92,.62);
+    log.position.z=-.09;
+    addStock(stock,'panniers',log,materials,{x:.13,y:.012,z:-.39,yaw:-.08,scale:.71});
+  }else{
+    log.userData={};
+    log.position.y=-.104;
+  }
   const stone=foot(stage,log,'unhitched');
   stone.position.set(stoneLog[0],.012,stoneLog[1]);
   stone.rotation.y=stoneLog[2];
 
   const oxen=cattle.map(([x,z,yaw],i)=>{
+    if(stock){
+      const body=new Group();
+      const animal=addStock(stock,i?'standing_ox':'resting_calf',body,materials,
+        {yaw:-Math.PI/2,z:i?-.08:-.05,scale:i?1.02:1.19});
+      const base=foot(stage,body,'ox');
+      base.position.set(x,.012,z);
+      base.rotation.y=yaw;
+      return {base,animal,rest:animal.scale.y,clock:0};
+    }
     const body=model(i?'ox_stand':'ox_rest'),head=model('ox_face');
     head.position.set(0,i?.431:.319,.369);
     body.add(head);
@@ -48,7 +83,23 @@ export function crossroads(stage,assets,materials,scenery,village){
 
   function walk(role,cargo=false){
     const actor=walker(assets,materials,role);
-    if(!cargo)return actor;
+    if(stock && role==='guide' && !cargo){
+      const hand=new Group();
+      actor.sleeves[1].add(hand);
+      hand.position.set(0,-.161,.038);
+      addStock(stock,'walking_staff',hand,materials,{y:-.26,scale:.68});
+      const gait=actor.pose;
+      actor.pose=(phase,pace,time)=>{
+        gait(phase,pace,time);
+        actor.sleeves[1].rotation.x=-.86-.13*Math.sin(phase)*pace;
+        hand.rotation.x=-actor.sleeves[1].rotation.x-actor.coat.rotation.x+.16*Math.sin(phase)*pace;
+      };
+    }
+    if(!cargo){
+      if(stock && role==='farmer')addStock(stock,'pack_frame',actor.coat,materials,
+        {z:-.159,y:-.023,yaw:Math.PI,scale:.84});
+      return actor;
+    }
     const pole=actor.part(actor.coat,'pole',.07,.19,0);
     const boxes=[-1,1].map(sign=>actor.part(pole,'bundle',0,-.282,sign*.45));
     for(const box of boxes){
@@ -87,8 +138,16 @@ export function crossroads(stage,assets,materials,scenery,village){
   }
 
   function chair(){
-    const root=new Group(),cabin=model('branch_litter');
+    const root=new Group(),cabin=new Group();
+    cabin.name='branch_litter';
     root.add(cabin);
+    if(stock){
+      // A 2-unit carrying pole at 0.74 scale spans the two bearers standing 1.226 units apart.
+      addStock(stock,'curtained_litter',cabin,materials,{y:.296,yaw:Math.PI/2,scale:.74});
+      for(const side of [-1,1]){
+        addStock(stock,'blossom_branch',cabin,materials,{x:side*.11,y:.797,yaw:side*.64,scale:.62});
+      }
+    }else cabin.add(model('branch_litter'));
     const pair=[-1,1].map(s=>{
       const man=walk('bearer');
       man.root.position.z=s*.613;
@@ -135,10 +194,10 @@ export function crossroads(stage,assets,materials,scenery,village){
 
   const near=party('near',Array.from({length:11},(_,i)=>{
     const x=-32.02+i*.68;
-    return [x,road(x)-.31+.33*Math.sin((x+30)*.83)];
+    return [x,road(x)-.29+.42*Math.sin((x+29.8)*.91)];
   }),[
-    [.48,walk('farmer'),.88],[1.22,mount('rider'),.94],[2.22,walk('guide',true),.86],
-    [3.22,mount('passenger'),.93],[4,walk('host'),.91],
+    [.48,walk('farmer'),.88],[1.36,mount('rider'),.94],[2.47,walk('guide',true),.86],
+    [3.35,mount('passenger'),.93],[4.2,walk('host'),.91],
   ],2.36,.37);
 
   const far=party('far',farBend,[
@@ -165,6 +224,10 @@ export function crossroads(stage,assets,materials,scenery,village){
     for(const [i,ox] of oxen.entries()){
       const active=foldOpenness(ox.base);
       ox.clock+=dt*active;
+      if(ox.animal){
+        ox.animal.scale.y=ox.rest*(1+.012*Math.sin(ox.clock*1.8+i));
+        continue;
+      }
       ox.head.rotation.y=.24*Math.sin(ox.clock*.64+i);
       ox.head.rotation.x=(i?.4:.03)+.112*Math.sin(ox.clock*1.07+i);
     }

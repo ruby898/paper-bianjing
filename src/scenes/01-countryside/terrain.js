@@ -1,5 +1,3 @@
-import {CONFIG} from '../../paper/core/config.js';
-
 // The scroll starts on the right. All navigation and geometry share this centreline.
 export const bridgeX = -2.1;
 export const startX = .82;
@@ -110,13 +108,8 @@ export function track(s){
 }
 
 export const paper={left:-35.4,right:10.8,top:-9.8,bottom:9.8,trim:.16};
-// The ink frame is the limit. Allow for the hat beyond the feet at
-// the far edge and the pack at either side. Route adds the foot radius.
-const pack=2*CONFIG.player.radius;
-export const bounds={
-  left:paper.left+pack,right:paper.right-pack,
-  top:paper.top+CONFIG.TRAVELLER_HEIGHT*.7,bottom:paper.bottom,
-};
+// The route reserves one foot radius inside the ink line. Camera padding is visual only.
+export const bounds = {left:paper.left, right:paper.right, top:paper.top, bottom:paper.bottom};
 export const onBridge=(x,z)=>Math.abs(x-bridgeX)<=span && Math.abs(z-.18)<=.54;
 
 // Footpaths terminate at a doorstep, another track or a strip of planted land.

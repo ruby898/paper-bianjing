@@ -9,13 +9,20 @@
 <section><div class="filters">
 <input type="search" placeholder="搜索名称或模型 ID" aria-label="搜索名称或模型 ID">
 <select id="chapter" aria-label="来源"></select><select id="category" aria-label="类别"></select>
+<select id="state" aria-label="检查状态"><option value="">全部状态</option><option>未检查</option><option>需调整</option><option>已通过</option></select>
 </div><nav><span id="count"></span><button id="layout">列表</button></nav>
 <div id="items"></div></section>
 <article>
-<h2 id="title">正在展卷…</h2><small id="subtitle"></small>
+<div class="identity"><h2 id="title">正在展卷…</h2><select id="variants" aria-label="同包同类模型"></select></div><small id="subtitle"></small>
 <div id="viewer"></div>
 <div id="angles"></div>
-<div class="actions"><button id="reset">复位</button><button id="spin">自动旋转</button><button id="play" hidden>播放动作</button></div>
+<div class="actions"><button id="reset">复位</button><button id="spin">自动旋转</button><button id="play" hidden>播放动作</button>
+<button id="assembly" hidden>查看组合</button><button id="ruler" aria-pressed="false">小书生比尺</button><button id="wire" aria-pressed="false">线框</button>
+<label id="foldControl" hidden>收展 <input id="fold" type="range" min="0" max="100" value="100"></label></div>
+<div id="report">
+<select id="verdict" aria-label="本件检查结果"><option>未检查</option><option>需调整</option><option>已通过</option></select>
+<input id="memo" placeholder="本地检查笔记" aria-label="本地检查笔记" maxlength="800">
+<button id="export">导出记录</button></div>
 <div id="info"></div>
 </article></main>
 <script type="module" src="./gallery.js"></script></html>

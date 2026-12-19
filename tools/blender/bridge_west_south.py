@@ -25,7 +25,10 @@ from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/blender'))
-from card_lib import Card, export_glb, group, hinges, oval, print_line, rect, stroke, verify_glb  # noqa: E402
+from paper_beast import beast
+from paper_citizen import draw_body, sleeve
+from gesture_card import GestureCard as Card
+from card_lib import export_glb, group, hinges, oval, print_line, rect, stroke, verify_glb  # noqa: E402
 
 OUT = ROOT / 'public/scenes/03-rainbow-bridge/west_south.glb'
 
@@ -230,44 +233,30 @@ def add_mini_person(c, cx, y0, cz, yaw=0.0, coat=robe_blue, trousers='463d38',
     else:
         # Standing / striding legs
         stride = 0.055 if lean_fwd > 0.04 else 0.02
-        limb((-stride, 0.01, -0.042), (0.0, 0.23, -0.042), 0.026, trousers)
-        limb((stride, 0.01, 0.042), (0.0, 0.23, 0.042), 0.026, trousers)
-        # Shoes
-        box(-stride + 0.015, 0.0, -0.042, 0.075, 0.026, 0.044, ink, ink)
-        box(stride + 0.015, 0.0, 0.042, 0.075, 0.026, 0.044, ink, ink)
         torso_y0 = 0.22
         torso_h = 0.25
 
     # Torso (tilted forward by lean_fwd)
     sh_x = lean_fwd
     sh_y = torso_y0 + torso_h
-    upper_col = skin_tan if bare_chest else coat
-    # Lower robe / waist sash
-    box(lean_fwd * 0.25, torso_y0, 0.0, 0.11, torso_h * 0.45, 0.145, coat, coat, wood_dark)
-    # Upper chest
-    box(lean_fwd * 0.75, torso_y0 + torso_h * 0.40, 0.0, 0.105, torso_h * 0.62, 0.155, upper_col, upper_col, upper_col)
-    if bare_chest:
-        # Draped cloth sash across one shoulder
-        limb((lean_fwd * 0.3, torso_y0 + 0.06, -0.075), (sh_x, sh_y - 0.02, 0.065), 0.022, robe_cream)
+    # The crowd library faces +Z. Map to this chapter's +X convention.
+    draw_body(c, lambda x,y,z: xform(z,y,-x), coat, trousers,
+              shoulder=sh_y, lean=lean_fwd, seated=seated,
+              head_card=c.joint('glance', xform(sh_x+.016, sh_y+.006, 0), yaw),
+              stride=0 if seated else stride, child=scale<.72, turn=-.45 if scale<.72 else 0,
+              hat='tall' if tall_hat else None, bare=bare_chest, bearded=bearded,
+              shouting=arms=='shout_cup')
 
-    # Head + hair / hat
-    hx = sh_x + 0.025 + lean_fwd * 0.15
-    hy = sh_y + 0.055
-    box(hx, hy - 0.045, 0.0, 0.088, 0.095, 0.088, skin, skin, skin)
-    if bearded:
-        box(hx + 0.032, hy - 0.052, 0.0, 0.042, 0.042, 0.078, hair, hair)
-        box(hx - 0.008, hy + 0.028, 0.0, 0.105, 0.045, 0.102, hair, hair)
-    elif tall_hat:
-        # Song tall scholarly/merchant black cap (高帽深袍观物客)
-        box(hx, hy + 0.032, 0.0, 0.105, 0.026, 0.105, hair, hair)
-        box(hx - 0.005, hy + 0.056, 0.0, 0.078, 0.095, 0.078, hair, hair, hair_edge)
-    else:
-        box(hx - 0.005, hy + 0.026, 0.0, 0.094, 0.040, 0.094, hair, hair, hair_edge)
-        box(hx - 0.028, hy + 0.060, 0.0, 0.042, 0.032, 0.042, hair, hair)
-
+    hx, hy = sh_x + .016, sh_y + .063
     # Arms
     arm_col = skin_tan if bare_chest else coat
-    if arms == 'shout_cup':
+    if arms == 'child':
+        for side in (-1, 1):
+            elbow = (sh_x+.024, sh_y-.125, side*.087)
+            wrist = (sh_x+.122, sh_y-.068, side*.054)
+            limb((sh_x,sh_y-.026,side*.077), elbow, .024, coat)
+            sleeve(c, xform, elbow, wrist, coat, skin, 'a34734')
+    elif arms == 'shout_cup':
         # Both hands raised high to mouth/forehead cupping & shouting! (03-06 船顶呼喊船工)
         for sz in (-0.088, 0.088):
             elbow = (sh_x + 0.09, sh_y + 0.01, sz * 1.15)
@@ -279,12 +268,13 @@ def add_mini_person(c, cx, y0, cz, yaw=0.0, coat=robe_blue, trousers='463d38',
         # One arm raised high waving, other down
         limb((sh_x, sh_y - 0.02, -0.088), (sh_x + 0.05, sh_y + 0.18, -0.11), 0.024, arm_col)
         box(sh_x + 0.05, sh_y + 0.18, -0.11, 0.042, 0.052, 0.034, skin, skin)
-        limb((sh_x, sh_y - 0.02, 0.088), (sh_x + 0.04, sh_y - 0.12, 0.095), 0.022, arm_col)
+        sleeve(c, xform, (sh_x, sh_y - 0.02, 0.088), (sh_x + 0.04, sh_y - 0.12, 0.095), arm_col, skin)
     elif arms == 'pull':
-        # Reaching forward & down gripping ox-cart ropes
-        for sz in (-0.088, 0.088):
-            limb((sh_x, sh_y - 0.02, sz), (sh_x + 0.14, sh_y - 0.12, sz * 0.72), 0.025, arm_col)
-            box(sh_x + 0.14, sh_y - 0.14, sz * 0.72, 0.042, 0.040, 0.040, skin, skin)
+        # Forearms converge on a wooden grip across the side trace.
+        for sz in (-.063,.063):
+            elbow = (.155,.345,sz*1.39)
+            limb((sh_x,.44,sz*1.31),elbow,.024,arm_col)
+            sleeve(c,xform,elbow,(.228,.366,sz),arm_col,arm_col,arm_col)
     elif arms == 'push':
         # Pushing forward solidly against cart rear rail
         for sz in (-0.088, 0.088):
@@ -297,11 +287,13 @@ def add_mini_person(c, cx, y0, cz, yaw=0.0, coat=robe_blue, trousers='463d38',
         box(sh_x + 0.15, sh_y - 0.09, 0.0, 0.068, 0.032, 0.068, cream, 'd5ccb2')
     elif arms == 'trade':
         # Seated guest reaching hand across table
-        limb((sh_x, sh_y - 0.03, -0.08), (sh_x + 0.13, sh_y - 0.07, -0.03), 0.021, arm_col)
-        limb((sh_x, sh_y - 0.03, 0.08), (sh_x + 0.06, sh_y - 0.12, 0.07), 0.021, arm_col)
+        pivot = (sh_x, sh_y - 0.03, -0.08)
+        hand = c.joint('offer', xform(*pivot), yaw)
+        sleeve(hand, xform, pivot, (sh_x + 0.13, sh_y - 0.07, -0.03), arm_col, skin)
+        sleeve(c, xform, (sh_x, sh_y - 0.03, 0.08), (sh_x + 0.06, sh_y - 0.12, 0.07), arm_col, skin)
     else:
         for sz in (-0.085, 0.085):
-            limb((sh_x, sh_y - 0.02, sz), (sh_x + 0.03, sh_y - 0.17, sz * 0.95), 0.022, arm_col)
+            sleeve(c, xform, (sh_x, sh_y - 0.02, sz), (sh_x + 0.03, sh_y - 0.17, sz * 0.95), arm_col, skin)
 
 
 def build_roof_pair(h, name_prefix, width, ridge_h, run, drop, style='tile', cx=0, cz=0, delay=.35):
@@ -421,9 +413,9 @@ def build_sw_ox_cart():
     # Extra tied sacks tucked at front & back
     add_box_3d(c, cart_x - 0.38, bed_y + 0.05, 0.0, 0.18, 0.24, 0.44, mat_col, sack_col, sack_dark)
 
-    # ---- B. Bare-Chested Bearded Puller leaning forward at shaft front (x = -0.26) ----
+    # ---- B. Bare-Chested Bearded Puller leaning forward beside the near shaft ----
     # Facing -X (yaw = pi)
-    add_mini_person(c, -0.26, 0.0, 0.0, yaw=pi, coat=robe_brown, trousers='4a3c35',
+    add_mini_person(c, -.235, 0, .352, yaw=pi, coat=robe_brown, trousers='4a3c35',
                     lean_fwd=0.09, arms='pull', bare_chest=True, bearded=True, scale=1.06)
 
     # ---- C. Rear Pushing Helper gripping cart rear rail (x = +1.18) ----
@@ -432,28 +424,20 @@ def build_sw_ox_cart():
 
     # ---- D. Draft Ox straining forward at front (body center x = -0.98, facing -X) ----
     ox_x = -0.98
-    # Barrel torso (warm brown back, lighter flanks)
-    add_box_3d(c, ox_x, 0.26, 0.0, 0.54, 0.27, 0.24, ox_col, ox_col, ox_dark)
-    # Muscular shoulder hump (牛肩峰)
-    add_box_3d(c, ox_x - 0.17, 0.48, 0.0, 0.18, 0.09, 0.20, ox_dark, ox_col)
-    # Four striding ox legs touching y = 0.0
-    for lx, lz, step in ((-0.20, -0.085, -0.04), (-0.20, 0.085, 0.04),
-                         (0.20, -0.085, 0.04), (0.20, 0.085, -0.04)):
-        add_beam_3d(c, (ox_x + lx, 0.30, lz), (ox_x + lx + step, 0.02, lz), 0.026, 0.026, ox_dark, ox_col)
-        add_box_3d(c, ox_x + lx + step, 0.0, lz, 0.055, 0.032, 0.052, ink, ink)
+    beast(c,ox_x,0,0,pi,ox_col,ox_dark,.84,'ox',skip_head=True,skip_tail=True)
     # Wooden neck yoke (牛轭) snugly across shoulder/neck
     yoke_x = ox_x - 0.22
     add_box_3d(c, yoke_x, 0.46, 0.0, 0.055, 0.065, 0.34, wood_light, wood)
     for sz in (-0.13, 0.13):
         add_post(c, yoke_x, sz, 0.32, 0.48, 0.016, wood_dark)
 
-    # ---- E. Twin Taut Harness Ropes connecting Ox Yoke -> Puller Shoulders -> Cart Shafts ----
-    for sz in (-1, 1):
-        p_yoke = (yoke_x, 0.45, sz * 0.14)
-        p_puller = (-0.28, 0.43, sz * 0.10)
-        p_shaft = (-0.14, axle_y + 0.03, sz * 0.19)
-        add_beam_3d(c, p_yoke, p_puller, 0.011, 0.011, sack_dark, wood_dark)
-        add_beam_3d(c, p_puller, p_shaft, 0.011, 0.011, sack_dark, wood_dark)
+    # Keep the traces inside the shaft walker's stance. His hands close on
+    # the transverse grip; the short side line runs clear of his outside hip.
+    for side in (-1,1):
+        add_beam_3d(c,(yoke_x,.46,side*.147),(-.14,axle_y+.03,side*.19),.009,.009,sack_dark,wood_dark)
+    add_beam_3d(c,(-.50,.395,.239),(-.50,.395,.458),.011,.011,wood_light,wood)
+    add_beam_3d(c,(-.50,.395,.239),(-.14,.37,.19),.009,.009,sack_dark,wood_dark)
+    add_beam_3d(c,(-.50,.395,.239),(yoke_x,.46,.16),.008,.008,sack_dark,wood_dark)
 
     body_ob = c.export('sw_ox_cart_body')
     body_ob.parent = root
@@ -464,12 +448,7 @@ def build_sw_ox_cart():
 
     # Separate hinged ox head + curved horns for subtle nodding animation
     hd = Card()
-    add_box_3d(hd, -0.08, -0.04, 0.0, 0.18, 0.14, 0.14, ox_col, ox_dark, ox_col)
-    add_box_3d(hd, -0.17, -0.07, 0.0, 0.08, 0.09, 0.10, ox_belly, ox_dark)  # muzzle
-    # Curved twin horns
-    for sz in (-1, 1):
-        add_beam_3d(hd, (-0.03, 0.08, sz * 0.06), (-0.06, 0.15, sz * 0.14), 0.014, 0.014, cream, mat_dark)
-        add_beam_3d(hd, (-0.06, 0.15, sz * 0.14), (-0.11, 0.18, sz * 0.12), 0.011, 0.011, ink, mat_dark)
+    beast(hd,.25,-.42,0,pi,ox_col,ox_dark,.84,'ox',head_only=True)
     hd_ob = hd.export('sw_ox_cart_ox_head')
     hd_ob.parent = body_ob
     hd_ob.location = (ox_x - 0.25, 0.0, 0.42)
@@ -480,7 +459,7 @@ def build_sw_ox_cart():
     add_box_3d(tl, 0.095, -0.25, 0.0, 0.035, 0.055, 0.035, hair, hair)
     tl_ob = tl.export('sw_ox_cart_ox_tail')
     tl_ob.parent = body_ob
-    tl_ob.location = (ox_x + 0.27, 0.0, 0.44)
+    tl_ob.location = (ox_x + .267, 0, .402)
 
     return root
 
@@ -948,46 +927,64 @@ def build_sb_shouter_boat():
 def build_sw_porter():
     root = group('sw_porter')
 
-    # Torso, head & bamboo carrying pole with twin full produce baskets
+    # The walking line is along X. Keep feet planted while the shoulder takes the weight.
     body = Card()
-    body.profile([(-.070, .22), (.070, .22), (.062, .46), (-.062, .46)], skin_tan, .018)
-    for s in (-1, 1):
-        print_line(body, (-.066, .26), (.066, .26), .030, robe_cream, .013 * s)
-    # Crosswise torso panel
-    add_box_3d(body, 0.0, 0.22, 0.0, 0.11, 0.24, 0.14, skin_tan, skin_tan, robe_cream)
-    # Head + dark hair bun
-    body.profile(oval(0.0, .535, .052, .060), skin, .018)
-    body.profile([(-.052, .548), (.052, .548), (.054, .600), (-.048, .600)], hair, .022, edge_color=hair_edge)
-    # Long bamboo carrying pole & twin hanging round baskets
-    add_beam_3d(body, (-0.48, 0.45, 0.0), (0.0, 0.49, 0.0), 0.015, 0.015, bamboo, wood_light)
-    add_beam_3d(body, (0.0, 0.49, 0.0), (0.48, 0.45, 0.0), 0.015, 0.015, bamboo, wood_light)
-    for bx in (-0.42, 0.42):
-        add_beam_3d(body, (bx, 0.45, 0.0), (bx, 0.29, 0.0), 0.008, 0.008, wood_dark)
-        add_box_3d(body, bx, 0.14, 0.0, 0.18, 0.15, 0.18, mat_col, sack_col, mat_dark)
-        # Produce mound peeking out of basket
-        add_box_3d(body, bx, 0.29, 0.0, 0.14, 0.045, 0.14, '8a9a62', '768752')
-
+    draw_body(body, lambda x,y,z:(-z,y,x), robe_ochre,'594532',seated=True,
+              shoulder=.462,lean=.028,bare=True,sash='84583a',
+              head_card=body.joint('glance',(-.044,.47,0),pi))
     bob = body.export('sw_porter_body')
     bob.parent = root
-
-    # Two separate arms steadying the carrying pole
-    for side, sy in (('l', 0.082), ('r', -0.082)):
-        arm = Card()
-        arm.profile([(-.026, .015), (.026, .015), (-.065, .085), (-.105, .055)], skin_tan, .016)
-        arm.profile(oval(-.085, .072, .022, .022), skin, .016)
-        aob = arm.export(f'sw_porter_arm_{side}')
-        aob.parent = root
-        aob.location = (0.0, sy, 0.42)
-
-    # Two hinged legs & cloth shoes
-    for side, sy in (('l', 0.036), ('r', -0.036)):
+    for side, z, step in [('l',-.039,-.048), ('r',.039,.044)]:
         leg = Card()
-        leg.profile([(-.032, -.22), (.032, -.22), (.036, 0), (-.036, 0)], '4a3e38', .016)
-        leg.profile([(-.056, -.235), (.034, -.235), (.034, -.19), (-.048, -.19)], ink, .018)
-        lob = leg.export(f'sw_porter_leg_{side}')
-        lob.parent = root
-        lob.location = (0.0, sy, 0.23)
+        add_beam_3d(leg,(0,0,0),(step,-.201,0),.026,.024,'554236',ink)
+        add_beam_3d(leg,(step,-.158,0),(step,-.193,0),.027,.026,'ac8559',wood_light)
+        leg.profile([(step-.067,-.228),(step+.027,-.228),(step+.026,-.19),
+                     (step-.019,-.19),(step-.061,-.205)],ink,.047,edge_color='46352c')
+        ob = leg.export('sw_porter_leg_'+side)
+        ob.parent = root
+        ob.location = (0,-z,.228)
 
+    pole = Card()
+    for sign in (-1,1):
+        add_beam_3d(pole,(0,0,0),(.48*sign,-.048,0),.012,.011,bamboo,wood_light)
+    bar = pole.export('sw_porter_yoke')
+    bar.parent = root
+    bar.location = (-.026,-.081,.47)
+    bar['gesture'] = 'balance'
+    for side, sign in [('l',-1), ('r',1)]:
+        basket = Card()
+        for dx in (-.078,.078):
+            add_beam_3d(basket,(0,0,0),(dx,-.135,0),.004,.005,wood)
+        last = None
+        for y,r,col in [(-.28,.066,wood),(-.27,.069,mat_dark),(-.21,.083,mat_col),
+                        (-.20,.088,bamboo),(-.142,.100,sack_col),(-.13,.103,wood_light),
+                        (-.13,.091,cream),(-.116,.077,'77874c'),(-.09,.032,'9caa63')]:
+            ring=[(r*cos(i*pi/6),y,r*sin(i*pi/6)) for i in range(12)]
+            if last:
+                for j in range(12):
+                    basket.panel([last[j-1],last[j],ring[j],ring[j-1]],col)
+            else:
+                basket.panel(ring[::-1],col)
+            last=ring
+        basket.panel(last,'788a4c')
+        for i in range(6):
+            ca,sa=cos(i*pi/3),sin(i*pi/3)
+            add_beam_3d(basket,(.07*ca,-.27,.07*sa),(.102*ca,-.14,.102*sa),.003,.003,mat_dark)
+        ob=basket.export('sw_porter_basket_'+side)
+        ob.parent=bar
+        ob.location=(sign*.417,0,-.0417)
+        ob['gesture']='pendulum'
+
+    for side, z in [('l',-.078),('r',.081)]:
+        arm=Card()
+        elbow=(-.064,-.089,0) if side=='r' else (.015,-.089,0)
+        add_beam_3d(arm,(0,0,0),elbow,.024,.025,skin_tan)
+        wrist=(-.144,.004,0) if side=='r' else (.079,-.15,-.014)
+        sleeve(arm,lambda x,y,z:(x,y,z),elbow,wrist,skin_tan,skin,'795035')
+        ob=arm.export('sw_porter_arm_'+side)
+        ob.parent=root
+        ob.location=(-.026,-z,.432)
+        ob['gesture']='steady' if side=='r' else 'rest'
     return root
 
 
@@ -1098,7 +1095,7 @@ def build_sw_townsfolk():
     # 2. Small Song child (小孩, ~0.62 scale, warm terracotta/cream tunic)
     c_root = group('sw_child')
     cc = Card()
-    add_mini_person(cc, 0.0, 0.0, 0.0, yaw=0.0, coat=robe_ochre, scale=0.62)
+    add_mini_person(cc, 0.0, 0.0, 0.0, yaw=0.0, coat=robe_ochre, arms="child", scale=0.62)
     cob = cc.export('sw_child_body')
     cob.parent = c_root
 

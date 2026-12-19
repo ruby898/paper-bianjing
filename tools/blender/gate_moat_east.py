@@ -3,7 +3,7 @@
 Builds `public/scenes/05-city-gate/moat_east.glb` with 6 museum-grade slotted
 cut-paper root groups (Three.js +X east, +Y up, +Z south, resting cleanly on y = 0):
   1. `moat_bridge`        (护城河木梁平桥 + 八字斜撑透空护栏 + 排柱木桩桥墩, deck y = 0.36)
-  2. `song_wheelbarrow`   (北宋重载独轮大车 + 14辐大木轮 + 墨纹覆布货堆)
+  2. `song_wheelbarrow`   (北宋重载独轮大车 + 16辐大木轮 + 墨纹覆布货堆)
   3. `east_bamboo_stall`  (护城河东岸斜撑方形竹席凉棚 + 摊案食盘 + 货筐 + 双油纸伞)
   4. `moat_north_house_a` (护城河北岸四开间青瓦临水人家 + 半掀布幔 + 矮墙)
   5. `moat_north_house_b` (护城河北岸三开间歇山青瓦院舍 + 木栅围栏)
@@ -187,7 +187,7 @@ class Piece:
             self.face([tuple(v) for v in r0], shade(color, 0.88), tuple(-t))
             self.face([tuple(v) for v in r1], shade(color, 0.88), tuple(t))
 
-    def slab(self, p00, p10, p11, p01, thick, color, top_col=None, edge=CORE):
+    def slab(self, p00, p10, p11, p01, thick, color, top_col=None, edge=CORE, top_aligned=False):
         """Thickened arbitrary quad slab (e.g. pitched roof slope or tilted bamboo canopy)."""
         v00, v10, v11, v01 = Vector(p00), Vector(p10), Vector(p11), Vector(p01)
         n = (v10 - v00).cross(v01 - v00)
@@ -196,7 +196,11 @@ class Piece:
         n.normalize()
         if n.y < 0:
             n = -n
-        off = n * (thick * 0.5)
+        # Bridge planks use their walking surface as the datum. Extrude vertically
+        # below the four corners so adjacent slope segments meet without gaps.
+        off = (Vector((0,1,0)) if top_aligned else n) * (thick * 0.5)
+        if top_aligned:
+            v00, v10, v11, v01 = (v-off for v in (v00,v10,v11,v01))
         top = [tuple(v + off) for v in (v00, v10, v11, v01)]
         bot = [tuple(v - off) for v in (v00, v10, v11, v01)]
         self.face(top, top_col or color, tuple(n))
@@ -245,8 +249,8 @@ def build_moat_bridge():
     p = Piece('moat_bridge_mesh', root)
 
     deck_y = 0.36
-    flat_half_x = 2.02
-    ramp_end_x = 2.60
+    flat_half_x = 2.00
+    ramp_end_x = 2.65
     half_z = 1.48
     rail_z = 1.41
 
@@ -258,6 +262,14 @@ def build_moat_bridge():
         x1 = -flat_half_x + (i + 1) * pw - 0.005
         col = WOOD_WARM if i % 2 == 0 else shade(WOOD_WARM, 0.94)
         p.box(x0, x1, deck_y - 0.065, deck_y, -half_z + 0.04, half_z - 0.04, col, top=col, bottom=WOOD_DEEP)
+
+        for z in (-.86,.86):
+            p.cylinder_y((x0+x1)*.5, z, deck_y, deck_y+.004, .017, .013, WOOD_DEEP,
+                         sides=6, cap_bot=False)
+        if i%3 == 1:
+            z = (1 if i%2 else -1)*1.37
+            p.face([(x0+.064, deck_y+.002, z), (x0+.078, deck_y+.002, z),
+                    (x0+.078, deck_y+.002, z*.78)], WOOD_DARK, (0,1,0))
 
     # 1b. Heavy longitudinal edge fascia beams (桥沿大木) & 3 under-deck stringers (纵梁)
     for sz in (-1, 1):
@@ -271,8 +283,8 @@ def build_moat_bridge():
     for sz in (-0.86, 0.0, 0.86):
         p.box(-flat_half_x - 0.15, flat_half_x + 0.15, deck_y - 0.17, deck_y - 0.065, sz - 0.065, sz + 0.065, WOOD_DEEP)
 
-    # 1c. Gentle east & west timber approach ramps (taper smoothly from y=0.36 at |x|=2.02 to y=0.01 at |x|=2.60)
-    ramp_steps = 6
+    # 1c. Same eight segments and x stations as moatBridgeDeckY / pickElevatedRay.
+    ramp_steps = 8
     for side in (-1, 1):
         for s in range(ramp_steps):
             t0 = s / ramp_steps
@@ -291,20 +303,20 @@ def build_moat_bridge():
                 col,
                 top_col=col,
                 edge=WOOD_DARK,
+                top_aligned=True,
             )
-        # Side curb timber along ramp
-        for sz in (-1, 1):
-            p.beam(
-                (side * flat_half_x, deck_y - 0.02, sz * (half_z - 0.04)),
-                (side * ramp_end_x, 0.02, sz * (half_z - 0.04)),
-                0.09, 0.08, WOOD_DARK,
-            )
+            for sz in (-1,1):
+                z = sz*(half_z-.04)
+                p.beam((rx0,y0-.024,z),(rx1,y1-.024,z),.085,.085,WOOD_DARK)
+                p.beam((rx0,y0-.078,sz*.86),(rx1,y1-.078,sz*.86),.10,.07,WOOD_DEEP)
 
     # 1d. Timber trestle piers (排柱木桩桥墩) descending below y=0 into moat water
     for px in (-1.28, 1.28):
         # 4 sturdy vertical timber piles per trestle bent
         for pz in (-1.24, -0.42, 0.42, 1.24):
             p.cylinder_y(px, pz, -0.36, deck_y - 0.13, 0.082, 0.074, WOOD_DEEP, sides=8, cap_top=True, cap_bot=False)
+            for y in (.104, .125):
+                p.cylinder_y(px,pz,y,y+.014,.083,.083,ROPE_HEMP,sides=8)
         # Transverse cap beam (盖梁) & lower cross-tie beam (横联系梁)
         p.box(px - 0.09, px + 0.09, deck_y - 0.22, deck_y - 0.12, -half_z - 0.08, half_z + 0.08, WOOD_DARK)
         p.box(px - 0.06, px + 0.06, -0.05, 0.04, -half_z - 0.04, half_z + 0.04, WOOD_DEEP)
@@ -335,7 +347,8 @@ def build_moat_bridge():
             p.box(px - 0.042, px + 0.042, 0.36, 0.78, rz - 0.042, rz + 0.042, WOOD_DARK)
             # Collar & lotus-bud finial cap
             p.box(px - 0.052, px + 0.052, 0.76, 0.79, rz - 0.052, rz + 0.052, WOOD_MID)
-            p.box(px - 0.032, px + 0.032, 0.79, 0.83, rz - 0.032, rz + 0.032, WOOD_WARM)
+            p.cylinder_y(px,rz,.79,.828,.033,.044,WOOD_WARM,sides=8)
+            p.cylinder_y(px,rz,.828,.864,.044,.012,WOOD_LIGHT,sides=8)
             # Signature Song exterior A-frame diagonal brace struts (八字斜撑) on each post!
             p.beam((px, 0.72, rz + sz * 0.03), (px - 0.13, 0.38, rz + sz * 0.075), 0.030, 0.030, WOOD_MID)
             p.beam((px, 0.72, rz + sz * 0.03), (px + 0.13, 0.38, rz + sz * 0.075), 0.030, 0.030, WOOD_MID)
@@ -360,10 +373,10 @@ def build_song_wheelbarrow():
     root = group('song_wheelbarrow')
     p = Piece('song_wheelbarrow_mesh', root)
 
-    # 2a. Large spoked central wheel (r = 0.42, 14 spokes + iron tire)
+    # 2a. Large spoked central wheel (r = 0.42, 16 spokes + iron tire)
     wheel_r = 0.42
-    cy = wheel_r + 0.005
-    n_spokes = 14
+    cy = wheel_r + 0.010
+    n_spokes = 16
     # Hub
     for seg in range(10):
         a0 = seg * math.tau / 10
@@ -399,10 +412,18 @@ def build_song_wheelbarrow():
         z_rail = sz * 0.24
         # Main longitudinal chassis rail
         p.beam((-0.62, 0.42, z_rail), (0.64, 0.42, z_rail), 0.055, 0.062, WOOD_DARK)
-        # Rear pushing handles extending toward -X (slightly splayed & raised)
-        p.beam((-0.60, 0.42, z_rail), (-1.18, 0.56, sz * 0.29), 0.048, 0.050, WOOD_MID)
+        # Taper from the broad cargo cradle to two grips a shoulder width apart.
+        # The grips at x=-1.11 are level with the labourer's palms at scale .8.
+        p.beam((-.60,.42,z_rail), (-1.02,.442,sz*.107), .048,.050,WOOD_MID)
+        p.beam((-1.02,.442,sz*.107), (-1.19,.442,sz*.107), .033,.033,WOOD_WARM)
+        for x in (-1.17,-1.05):
+            p.beam((x-.009,.442,sz*.107), (x+.009,.442,sz*.107), .039,.039,ROPE_HEMP)
         # Front pulling shafts extending toward +X
-        p.beam((0.60, 0.42, z_rail), (1.14, 0.48, sz * 0.22), 0.044, 0.046, WOOD_MID)
+        p.beam((.60,.42,z_rail), (1.36,.345,sz*.162), .042,.043,WOOD_MID)
+        # Harness follows the donkey's shoulder on both sides of the saddle.
+        p.beam((1.29,.348,sz*.173), (1.29,.473,sz*.118), .031,.026,WOOD_DEEP)
+        p.beam((1.25,.357,sz*.173), (1.29,.485,sz*.118), .016,.020,ROPE_HEMP)
+        p.beam((1.29,.35,sz*.165),(1.48,.317,sz*.101),.028,.021,WOOD_DEEP)
         # Side cargo rack ledges (货架边板)
         p.box(-0.46, 0.48, 0.43, 0.47, sz * 0.14 if sz > 0 else -0.38, 0.38 if sz > 0 else -0.14, WOOD_WARM)
         # Side guard rails
@@ -412,6 +433,8 @@ def build_song_wheelbarrow():
         # Ground-resting prop legs near rear (standing legs)
         p.beam((-0.54, 0.41, z_rail), (-0.60, 0.02, z_rail), 0.042, 0.042, WOOD_DEEP)
 
+    p.beam((1.29,.473,-.118), (1.29,.473,.118),.034,.025,WOOD_DEEP)
+    p.beam((1.48,.317,-.101), (1.48,.317,.101),.036,.019,WOOD_MID)
     # Crossbars tying chassis
     for cx in (-0.54, -0.30, 0.30, 0.56):
         p.box(cx - 0.03, cx + 0.03, 0.38, 0.43, -0.30, 0.30, WOOD_DARK)

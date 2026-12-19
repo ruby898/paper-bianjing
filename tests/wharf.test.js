@@ -49,11 +49,14 @@ test('第二章接缝道路连续、汴河水面禁行、所有泊船不穿岸',
   }
 });
 
-test('纤绳依次穿过全部六名纤夫挂点并紧扣大船桅顶，街市行人持续移动',()=>{
+test('纤绳依次穿过全部五名纤夫挂点并紧扣大船桅顶，街市行人持续移动',()=>{
   const world=new Scene();
   const stage=paperStage(world);
   const wPath=createWharfPath();
   const wharf=buildWharf({gltfScene:wharfGltf.scene,sharedAssets:sharedGltf.scene,materials,stage,scenery:world,path:wPath});
+  assert.equal(wharf.trackers.length,5);
+  const [rear,next,third]=wharf.trackers;
+  assert.ok(rear.baseX-next.baseX > 1.5*(next.baseX-third.baseX));
   const hookPos=new Vector3(), mastPos=new Vector3();
   const walkerStart=wharf.walkers.map(w=>w.obj.position.clone());
   for(const t of [0, 1.2, 3.7, 6.4]){
@@ -85,11 +88,11 @@ test('分段按需加载并跨接缝走到汴河纤夫旁，折返郊外不跳�
       return {left:WHARF_LEFT,right:SEAM_X,path:wPath,update:(dt,t)=>wharf.update(dt,t)};
     },
   });
-  // Near start of chapter 1: chapter 2 must NOT load yet.
+  // Without an explicit prefetch, the initial position is outside the lead distance.
   assert.equal(scroll.ensureLoaded(0,false),null);
   assert.equal(loadCalls,0);
-  // Approaching seam (x = -26 < -24): triggers lazy load once.
-  await scroll.ensureLoaded(-26,false);
+  // The next segment starts 27.4 units ahead of the seam.
+  await scroll.ensureLoaded(-8,false);
   assert.equal(loadCalls,1);
   assert.equal(scroll.loaded,true);
   assert.equal(scroll.paper.left,WHARF_LEFT);

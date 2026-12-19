@@ -27,7 +27,7 @@ export function printWater(ctx,line,rand,height){
   ctx.save();
   for(const [depth,ink] of [
     [-.16,'#949464'],[-.131,'#c4ae7b'],[-.075,'#93754f'],[-.05,'#ecd5ab'],
-    [0,'#92c1ac'],[.09,'#75ada0'],[.26,'#64a19a'],[.48,'#599995'],
+    [0,'#aebfa9'],[.09,'#93b2a4'],[.26,'#7ca59e'],[.48,'#699b98'],
   ]){
     outline(depth);
     ctx.fillStyle=ink;

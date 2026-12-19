@@ -4,7 +4,6 @@ import {CONFIG} from './paper/core/config.js';
 // when the next segment loads, its bounds, clearance, ground height and road guidance
 // splice onto the seam without resetting actors or camera.
 export function createScrollWorld({seamX,paper,basePath,loadNext,loaders}){
-  const pack=2*CONFIG.player.radius;
   const radius=CONFIG.player.radius;
   const scrollPaper={...paper};
   const bounds={...basePath.bounds};
@@ -22,6 +21,13 @@ export function createScrollWorld({seamX,paper,basePath,loadNext,loaders}){
     return x<segments.at(-1).left ? segments.at(-1) : segments[0];
   }
 
+  function nearSeam(x){
+    for(let i=0;i<segments.length-1;i++){
+      if(Math.abs(x-segments[i].left)<.6)return true;
+    }
+    return false;
+  }
+
   function clearance(x,z){
     let space=Math.min(x-bounds.left,bounds.right-x,z-bounds.top,bounds.bottom-z);
     if(segments.length===1){
@@ -30,22 +36,8 @@ export function createScrollWorld({seamX,paper,basePath,loadNext,loaders}){
     // Near the seam (within 0.6 units) combine both segments' interior obstacles
     // while ignoring the internal seam wall so the scholar walks across smoothly.
     const seg=segmentAt(x);
-    if(seg.path.interiorClearance){
-      space=Math.min(space,seg.path.interiorClearance(x,z));
-    }else{
-      const raw=seg.path.clearance(x,z);
-      // When crossing the east-west seam, chapter 1's own bounds.left wall is removed.
-      if(seg===segments[0] && x<basePath.bounds.left+1.4){
-        const seamDist=x-basePath.bounds.left;
-        if(raw>=seamDist-1e-4){
-          space=Math.min(space,1);
-        }else{
-          space=Math.min(space,raw);
-        }
-      }else{
-        space=Math.min(space,raw);
-      }
-    }
+    const interior=seg.path.interiorClearance||seg.path.clearance;
+    space=Math.min(space,interior(x,z));
     // Check neighbouring segment obstacles within 0.6 of any internal seam.
     for(let i=0;i<segments.length-1;i++){
       const seam=segments[i].left;
@@ -80,24 +72,17 @@ export function createScrollWorld({seamX,paper,basePath,loadNext,loaders}){
       const t=(.012-ray.origin.y)/ray.direction.y;
       if(t<0)return null;
       const x=ray.origin.x+t*ray.direction.x;
+      // Ground picks and keyboard movement share bounds even across former page edges.
+      const z=ray.origin.z+t*ray.direction.z;
+      if(nearSeam(x))return this.pick(x,z);
       const seg=segmentAt(x);
-      if(seg===segments[0] && segments.length>1){
-        // On chapter 1 when chapter 2 is attached, still let pickRay test bridge first.
-        const hit=seg.path.pickRay(ray);
-        if(hit)return hit;
-        const z=ray.origin.z+t*ray.direction.z;
-        return this.pick(x,z);
-      }
-      return seg.path.pickRay ? seg.path.pickRay(ray) : this.pick(x,ray.origin.z+t*ray.direction.z);
+      return seg.path.pickRay ? seg.path.pickRay(ray) : this.pick(x,z);
     },
     pick(x,z){
-      const seg=segmentAt(x);
-      if(seg===segments[0] && segments.length>1){
-        // Near seam, chapter 1's own pick rejects x < basePath.bounds.left + radius;
-        // use unified clearance instead.
-        if(x<basePath.bounds.left+radius+.2)return isWalkable(x,z)?{x,z}:null;
+      if(nearSeam(x)){
+        return isWalkable(x,z)?{x,z}:null;
       }
-      return seg.path.pick(x,z);
+      return segmentAt(x).path.pick(x,z);
     },
     nearRoad:(x,z)=>segmentAt(x).path.nearRoad(x,z),
     along({x,z},dir){
@@ -106,7 +91,7 @@ export function createScrollWorld({seamX,paper,basePath,loadNext,loaders}){
       }
       const seg=segmentAt(x);
       const segIdx=segments.indexOf(seg);
-      if(segIdx<segments.length-1 && x<=seg.left+pack+radius+.4 && dir<0){
+      if(segIdx<segments.length-1 && x<=seg.left+radius+.4 && dir<0){
         // Keep following the road seamlessly across the seam into the next chapter.
         return {x:-1,z:0};
       }
@@ -118,14 +103,16 @@ export function createScrollWorld({seamX,paper,basePath,loadNext,loaders}){
     const segRight=right ?? scrollPaper.left;
     segments.push({left,right:segRight,path:segPath});
     scrollPaper.left=Math.min(scrollPaper.left,left);
-    bounds.left=scrollPaper.left+pack;
+    bounds.left=scrollPaper.left;
     if(update)updaters.push(update);
     loaded=true;
   }
 
-  function ensureLoaded(playerX,overview=false){
+  function ensureLoaded(playerX,force=false,westEdge=playerX){
     if(loading || nextIdx>=queue.length)return loading;
-    if(!overview && playerX>scrollPaper.left+11.4)return null;
+    // Allow a full street block for decoding, and at least 14 units beyond
+    // the viewport even in the wide or oblique views. X decreases westward.
+    if(!force && playerX-scrollPaper.left>28 && westEdge-scrollPaper.left>14)return null;
     const loader=queue[nextIdx];
     loading=Promise.resolve(loader()).then(seg=>{
       nextIdx++;

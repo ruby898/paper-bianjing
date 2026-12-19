@@ -8,7 +8,12 @@ import { audio } from './config/audio.js';
 
 export const TILE_SIZE = shared.TILE_SIZE;
 export const CONFIG = {
-  ...shared, palette, spring, player, world, book, audio, QUALITY,
+  ...shared, palette, player, world, book, audio, QUALITY,
+  // Let the crease slow before it locks. A large roof should settle with
+  // a small flex, and land without a sharp kick when the page closes.
+  spring:{...spring,stiffness:48,damping:6.6,dampingLarge:.9,
+    flutterDamping:.10,wobble:.038,downAnticipation:.45,
+    downStiffness:9,downPull:3.6,restitution:.12},
   camera:{...camera,distance:13.4,pitchDeg:45,screenUp:.48,screenRight:-.79},
   // White stock in spring daylight. Keep the upstream fibre, shadow and grading passes.
   lights:{

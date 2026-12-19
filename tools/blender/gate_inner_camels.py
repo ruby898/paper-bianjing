@@ -23,6 +23,7 @@ from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/blender'))
+from paper_citizen import draw_body, sleeve
 from card_lib import export_glb, get_paper_mat, linear, verify_glb  # noqa: E402
 
 OUT = ROOT / 'public/scenes/05-city-gate/inner_camels.glb'
@@ -917,55 +918,17 @@ def build_bow_tester_shop():
     # Standing clearly visible at (x = -0.04, z = 0.26) in the wide open bay, drawing a recurve bow toward -X!
     ax, az = -0.04, 0.26
     artisan = Piece('bow_tester_artisan', root, (ax, 0.0, az))
-    tunic_edge = shade(TUNIC_CREAM, 0.90)
-
-    # Braced legs (wide archery stance)
-    leg_l_pts = [
-        (ax - 0.12, 0.00), (ax - 0.05, 0.00), (ax - 0.03, 0.28), (ax - 0.09, 0.28),
-    ]
-    leg_r_pts = [
-        (ax + 0.05, 0.00), (ax + 0.12, 0.00), (ax + 0.09, 0.28), (ax + 0.03, 0.28),
-    ]
-    artisan.card('side', leg_l_pts, az + 0.02, 0.036, TUNIC_INDIGO, back=shade(TUNIC_INDIGO, 0.90), edge=shade(TUNIC_INDIGO, 0.85))
-    artisan.card('side', leg_r_pts, az - 0.02, 0.036, shade(TUNIC_INDIGO, 0.92), back=shade(TUNIC_INDIGO, 0.86), edge=shade(TUNIC_INDIGO, 0.85))
-    # Boots
-    artisan.box(ax - 0.14, ax - 0.04, 0.00, 0.05, az - 0.02, az + 0.06, IRON_DARK)
-    artisan.box(ax + 0.04, ax + 0.14, 0.00, 0.05, az - 0.06, az + 0.02, IRON_DARK)
-
-    # Sculpted belted Song tunic torso (leaning slightly into the draw)
-    torso_pts = [
-        (ax - 0.10, 0.25),
-        (ax + 0.11, 0.25),
-        (ax + 0.12, 0.42),
-        (ax + 0.10, 0.59),
-        (ax + 0.02, 0.63),
-        (ax - 0.06, 0.62),
-        (ax - 0.12, 0.56),
-        (ax - 0.11, 0.40),
-    ]
-    artisan.card('side', torso_pts, az, 0.072, TUNIC_CREAM, back=shade(TUNIC_CREAM, 0.94), edge=tunic_edge)
-    # Cross-slotted torso rib + dark waist sash
-    artisan.card('front', oval_2d(az, 0.44, 0.078, 0.16, 10), ax, 0.030, shade(TUNIC_CREAM, 0.96), edge=tunic_edge)
-    artisan.box(ax - 0.118, ax + 0.122, 0.37, 0.415, az - 0.045, az + 0.045, SASH_DARK)
-
-    # Sculpted head turned left (-X) sighting down the arrow + Song topknot
-    head_pts = oval_2d(ax - 0.02, 0.695, 0.056, 0.064, 12)
-    artisan.card('side', head_pts, az, 0.062, SKIN_WARM, back=SKIN_WARM, edge=shade(SKIN_WARM, 0.90))
-    artisan.card('front', oval_2d(az, 0.695, 0.054, 0.060, 10), ax - 0.02, 0.024, SKIN_WARM, edge=shade(SKIN_WARM, 0.90))
-    # Dark hair cap & topknot (发髻)
-    hair_pts = [
-        (ax - 0.06, 0.72), (ax + 0.04, 0.73), (ax + 0.05, 0.67),
-        (ax + 0.03, 0.76), (ax - 0.04, 0.76),
-    ]
-    artisan.card('side', hair_pts, az, 0.068, INK_BLACK, back=INK_BLACK, edge=INK_BLACK)
-    artisan.box(ax + 0.00, ax + 0.05, 0.75, 0.79, az - 0.025, az + 0.025, INK_BLACK)
-
-    # Extended left arm (-X) gripping the bow handle + drawn right arm (+X) pulling string
-    artisan.beam((ax - 0.08, 0.57, az + 0.03), (ax - 0.29, 0.59, az + 0.04), 0.044, 0.046, TUNIC_CREAM)
-    artisan.box(ax - 0.32, ax - 0.27, 0.565, 0.615, az + 0.015, az + 0.065, SKIN_WARM)  # left grip hand
-    artisan.beam((ax + 0.09, 0.57, az + 0.03), (ax + 0.17, 0.61, az + 0.06), 0.044, 0.046, TUNIC_CREAM)
-    artisan.beam((ax + 0.17, 0.61, az + 0.06), (ax + 0.06, 0.62, az + 0.05), 0.036, 0.038, TUNIC_CREAM)
-    artisan.box(ax + 0.03, ax + 0.08, 0.595, 0.640, az + 0.025, az + 0.068, SKIN_WARM)  # right draw hand
+    # The same paper pattern used in the market, on a wide archery stance.
+    class Pattern:
+        panel = staticmethod(artisan.face)
+    draw_body(Pattern,lambda x,y,z:(ax-1.22*z,1.29*y,az+1.14*x),TUNIC_CREAM,TUNIC_INDIGO,
+              stride=.073,sash=SASH_DARK,lean=.013)
+    def local(x,y,z):
+        return (ax+x,y,az+z)
+    sleeve(Pattern,local,(-.034,.568,.072),(-.286,.59,.045),TUNIC_CREAM,SKIN_WARM)
+    artisan.tube([local(0,.556,-.082),local(.165,.588,-.065),local(.182,.617,.017)],
+                 [.037,.032,.027],TUNIC_CREAM,sides=7)
+    sleeve(Pattern,local,(.182,.617,.017),(.071,.615,.045),TUNIC_CREAM,SKIN_WARM)
 
     # Large curved Song recurve bow (满弓) drawn taut + bowstring + nocked arrow!
     bow_pts = [

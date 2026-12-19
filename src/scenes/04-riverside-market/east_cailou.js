@@ -1,3 +1,4 @@
+import {addStock, placeStock} from '../../paper/actors/stock.js';
 import * as T from 'three';
 import {plant, foldOpenness} from '../01-countryside/stage.js';
 import {dryLand, road} from './terrain.js';
@@ -87,7 +88,7 @@ function makeCalligraphyPlane(lines, width, height, {
   return mesh;
 }
 
-export function buildEastCailou({gltfScene, sharedAssets, townsfolkAssets = null, materials, stage, scenery, path}) {
+export function buildEastCailou({gltfScene, stock = null, sharedAssets, townsfolkAssets = null, materials, stage, scenery, path}) {
   const root = new T.Group();
   root.name = 'market-east-cailou';
   scenery.add(root);
@@ -131,6 +132,10 @@ export function buildEastCailou({gltfScene, sharedAssets, townsfolkAssets = null
   // A-grade Landmark: 十千脚店彩楼欢门 (shifted east right beside Ch03 SW bridgehead market!)
   const cailouGroup = placeBuilding('shiqian_cailou', 'inn', -93.95, 3.85, 0.32, 1.08, 0.46);
   const cailouBody = cailouGroup.getObjectByName('shiqian_cailou_body');
+  // Fine fittings share the same crease as the existing high bamboo tower.
+  addStock(stock,'round_lantern',cailouBody,materials,{x:-.94,y:.96,z:.60,scale:.84});
+  addStock(stock,'sealed_wine',cailouBody,materials,{x:-.75,y:.06,z:.28,scale:.89});
+  addStock(stock,'wine_vat',cailouBody,materials,{x:-.44,y:.06,z:.25,scale:.77});
   const wineBanner = cailouGroup.getObjectByName('wine_banner');
 
   // Attach crisp Song-calligraphy decals directly to cailouBody & wineBanner so they fold cleanly!
@@ -180,6 +185,7 @@ export function buildEastCailou({gltfScene, sharedAssets, townsfolkAssets = null
 
   // Saddled horse/mule resting head-down outside the wooden picket fence
   const tetheredHorse = placeProp('tethered_horse', 'townsfolk', -94.25, 4.45, 0.28, 0.16);
+  addStock(stock,'hitch',tetheredHorse.getObjectByName('tethered_horse_body'),materials,{x:.52,z:-.10});
   const horseTail = tetheredHorse.getObjectByName('tethered_horse_tail');
 
   // Foreground 3 iconic figure groups (posed in place — rigid single-mesh figures never ice-skate!)
@@ -193,11 +199,17 @@ export function buildEastCailou({gltfScene, sharedAssets, townsfolkAssets = null
 
   // A-grade Landmark: 二层五开间酒楼 (pulled south alongside the narrower road so the deep semicircular bay wraps behind it!)
   const pavilionGroup = placeBuilding('wine_pavilion', 'inn', -98.85, 3.15, -0.26, 1.82, 0.70);
+  const pavilionBody = pavilionGroup.getObjectByName('wine_pavilion_body');
+  // Second floor table in the left open bay, local top 1.12 + .28 + .032.
+  addStock(stock,'wine_ewer',pavilionBody,materials,{x:-.94,y:1.432,z:.085,scale:.78});
+  addStock(stock,'eating_set',pavilionBody,materials,{x:-.78,y:1.432,z:.173,scale:.92});
+  addStock(stock,'plum_vase',pavilionBody,materials,{x:-.77,y:1.432,z:.026,scale:.77});
   const pavilionServer = pavilionGroup.getObjectByName('wine_pavilion_server');
   const pavilionBanquet = pavilionGroup.getObjectByName('wine_pavilion_banquet');
 
   // Compact courtyard wing bridging 04-01 cailou -> 04-02 wine pavilion (removed extra west wing so the semicircular river bay sweeps deep!)
-  placeBuilding('courtyard_east', 'house', -96.45, 3.65, -0.22, 0.96, 0.50);
+  const wing = placeBuilding('courtyard_east', 'house', -96.45, 3.65, -0.22, 0.96, 0.50);
+  addStock(stock,'bamboo_shade',wing.getObjectByName('courtyard_east_body'),materials,{x:.36,y:.486,z:.552,scale:1});
   placeBuilding('courtyard_west', 'house', -101.65, 2.05, -0.32, 0.94, 0.50);
 
   // Ancient gnarled leafless early-spring trees behind & beside the two-story wine pavilion
@@ -213,15 +225,19 @@ export function buildEastCailou({gltfScene, sharedAssets, townsfolkAssets = null
   }
 
   // ---- North-Bank Waterside Settlement (沿半圆形河湾连续铺开的临水人家、岸树与行人) ----------
-  for (const [asset, nx, nz, nyaw, nsc] of [
+  for (const [asset, nx, nz, nyaw, nsc, prototype] of [
     ['courtyard_east', -93.45,  -6.65, -0.08, 1.00],
-    ['courtyard_west', -96.15,  -6.85, -0.18, 0.98],
-    ['thatch_stall',   -98.35,  -7.15, -0.32, 1.02],
-    ['courtyard_east', -100.35, -7.85, -0.48, 0.92],
+    ['courtyard_west', -96.15,  -6.85, -0.18, 0.98, 'mat_warehouse'],
+    ['thatch_stall',   -98.35,  -7.15, -0.32, 1.02, 'tea_bay'],
+    ['courtyard_east', -100.35, -7.85, -0.48, 0.92, 'yard_cottage'],
     ['courtyard_west', -102.35, -8.55, -0.62, 0.88],
   ]) {
     if (dryLand(nx, nz) >= 0.35) {
-      placeProp(asset, 'house', nx, nz, nyaw, 0, nsc);
+      if (stock && prototype) {
+        placeStock(stock,prototype,{stage,materials,x:nx,z:nz,yaw:nyaw,scale:nsc,kind:'house'});
+      } else {
+        placeProp(asset, 'house', nx, nz, nyaw, 0, nsc);
+      }
       path.addBox(nx, nz, 0.88, 0.46, nyaw);
     }
   }
@@ -242,7 +258,9 @@ export function buildEastCailou({gltfScene, sharedAssets, townsfolkAssets = null
     ['flowers',    -100.15, -6.35, 0.82, -0.12],
   ]) {
     if (dryLand(tx, tz) >= 0.35) {
-      placeSharedTree(kind, tx, tz, sz, ang, kind === 'flowers' ? 0 : 0.20);
+      if (stock && kind === 'flowers') {
+        placeStock(stock,'river_rush',{stage,materials,x:tx,z:tz,scale:sz,yaw:ang,kind:'flowers'});
+      } else placeSharedTree(kind, tx, tz, sz, ang, kind === 'flowers' ? 0 : 0.20);
     }
   }
 
@@ -261,6 +279,9 @@ export function buildEastCailou({gltfScene, sharedAssets, townsfolkAssets = null
       placeProp('foreground_shrub', 'copse', sx, sz, yaw, 0.16, sc);
     }
   }
+
+  // The secondary shop entrance faces north; the tall Shiqian landmark remains distinct across the street.
+  placeStock(stock,'wine_arch',{stage,materials,path,x:-94.92,z:7.11,yaw:Math.PI+.1,scale:.76,kind:'inn',box:[.5,.15]});
 
   // ---- North & South Margin Extensions (疏朗错落的院落瓦顶与庭院树，绝不拥挤或穿屋) ------------
   for (const [asset, mx, mz, myaw, msc] of [
@@ -284,7 +305,9 @@ export function buildEastCailou({gltfScene, sharedAssets, townsfolkAssets = null
     ['bank_tree',  -102.0,  7.95, 0.88,  0.20],
   ]) {
     if (dryLand(tx, tz) >= 0.35) {
-      placeSharedTree(kind, tx, tz, sz, ang, 0.22);
+      if (stock && kind === 'bank_tree') {
+        placeStock(stock,'nesting_elm',{stage,materials,path,x:tx,z:tz,scale:sz,yaw:ang,kind,radius:.22});
+      } else placeSharedTree(kind, tx, tz, sz, ang, 0.22);
     }
   }
 
@@ -298,15 +321,15 @@ export function buildEastCailou({gltfScene, sharedAssets, townsfolkAssets = null
     {obj: fgPeddler, baseYaw: -0.10, phase: 3.1, amp: 0.030},
   ];
 
-  // Articulated walking Song citizens from the 24-character cut-paper library (strictly clear of pavilion eaves!)
+  // Articulated walking Song citizens from the shared cut-paper library (strictly clear of pavilion eaves!)
   const walkers = [
-    ['waiter_apron',  -92.3,  6.35, -95.6,  6.05, 0.46, 0.4, 0.96],
-    ['merchant_cap',  -96.0,  6.10, -100.0, 5.45, 0.42, 1.9, 0.96],
+    ['tea_server',  -92.3,  6.35, -95.36,  6.05, 0.46, 0.4, 0.96],
+    ['shop_clerk',  -96.0,  6.10, -99.67, 5.51, 0.42, 1.9, 0.96],
     ['scholar_blue',  -96.8,  5.05, -100.6, 4.45, 0.38, 3.1, 0.96],
-    ['woman_teal',    -100.0, 5.25, -103.8, 4.35, 0.44, 4.5, 0.96],
+    ['woman_parasol',    -100.0, 5.25, -103.8, 4.35, 0.44, 4.5, 0.96],
     // North-bank riverside residents strolling past the waterside houses toward the bend
     ['citizen_ochre', -92.6,  -5.55, -95.4,  -5.85, 0.36, 0.8, 0.94],
-    ['citizen_cream', -95.2,  -5.95, -98.4, -6.55, 0.34, 2.4, 0.94],
+    ['citizen_cream', -95.85, -5.95, -97.36, -6.16, 0.34, 2.4, 0.94],
   ].map(([role, x0, z0, x1, z1, speed, phase, scale]) =>
     addArticulatedWalker({sharedAssets, townsfolkAssets, materials, stage, scenery: root, path, role, x0, z0, x1, z1, speed, phase, scale}),
   ).filter(Boolean);
@@ -315,7 +338,7 @@ export function buildEastCailou({gltfScene, sharedAssets, townsfolkAssets = null
     addArticulatedBeast({
       sharedAssets, materials, stage, scenery: root, path,
       bodyType: 'donkey', horse: false,
-      x0: -95.6, z0: 6.15, x1: -100.4, z1: 5.05, speed: 0.36, phase: 1.1, scale: 0.92,
+      x0: -95.99, z0: 6.66, x1: -100.27, z1: 5.93, speed: 0.36, phase: 1.1, scale: 0.92,
     }),
   ].filter(Boolean);
 

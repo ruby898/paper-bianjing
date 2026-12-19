@@ -271,7 +271,7 @@ GATE_HEADROOM = 2.45     # Clear headroom y in [0.0, 2.45] (after 0.82 scale -> 
 
 PLAT_LOW_Y = 3.15        # Lower terrace deck
 PLAT_HIGH_Y = 3.95       # Upper pavilion veranda deck
-PAV_EAVE_Y = 5.42
+PAV_EAVE_Y = 5.58
 PAV_RIDGE_Y = 7.05
 
 
@@ -327,6 +327,19 @@ def build_wall(root):
                        0.0, y_p, z0, z1,
                        PLINTH_STONE, shade(PLINTH_STONE, 0.90), PLINTH_STONE, PLINTH_DARK,
                        draw_bottom=True)
+        # Staggered stone courses follow the batter at the foot of the wall.
+        for side in (-1,1):
+            for row in range(2):
+                ya,yb = row*.14, row*.14+.133
+                xa,xb = side*(wall_hx(ya)+.035-ya*.035),side*(wall_hx(yb)+.035-yb*.035)
+                for j in range(6):
+                    za = z0 + (j-.5*row)*.56
+                    zb = min(za+.544,z1-.008)
+                    za = max(z0+.008,za)
+                    if za >= zb:
+                        continue
+                    p.face([(xa,ya,za),(xa,ya,zb),(xb,yb,zb),(xb,yb,za)],
+                           shade(PLINTH_STONE,.91+.05*((j+row)%3)),(side,.18,0))
         # Main battered rammed-earth body (y = 0.28..2.98)
         y_top_earth = 2.98
         p.trap_prism_z(-wall_hx(y_p), wall_hx(y_p),
@@ -446,6 +459,10 @@ def build_wall(root):
         zf0, zf1 = min(z_face, z_in), max(z_face, z_in)
         for ry in (0.16, 1.18, 2.18):
             p.box(-1.12, 0.18, ry - 0.055, ry + 0.055, zf0, zf1, DOOR_FRAME)
+        for col in range(1,7):
+            x = -1.12 + 1.30*col/7
+            z = z_in - zs*.005
+            p.face([(x,.03,z),(x+.012,.03,z),(x+.012,2.36,z),(x,2.36,z)],DOOR_FRAME,(0,0,-zs))
         # Rows of iron door studs (门钉) facing into the passage
         zs0, zs1 = min(z_face - zs * 0.012, z_face), max(z_face - zs * 0.012, z_face)
         for row_y in (0.48, 0.84, 1.52, 1.88):
@@ -453,7 +470,13 @@ def build_wall(root):
                 p.box(col_x - 0.022, col_x + 0.022, row_y - 0.022, row_y + 0.022,
                       zs0, zs1, IRON_DARK)
         # Iron ring knocker (铺首门环)
-        p.box(-0.48, -0.34, 1.06, 1.24, zs0, zs1, IRON_DARK)
+        p.box(-.478,-.342,1.11,1.25,zs0,zs1,IRON_DARK)
+        z = z_face - zs*.046
+        p.box(-.436,-.384,1.146,1.185,min(z,z_face),max(z,z_face),BRICK_TOP)
+        ring = [(-.41+.076*math.cos(i*math.pi/6),1.09+.084*math.sin(i*math.pi/6),z)
+                for i in range(12)]
+        for a,b in zip(ring,ring[1:]+ring[:1]):
+            p.beam(a,b,.021,.020,BRICK_TOP,cap=False)
 
     # Crisp cut-paper cream fold-edge trims (纸芯切边) along the 4 outer battered wall corners
     for sx in (-1, 1):
@@ -810,13 +833,13 @@ def build_pavilion(root):
         return (x, y, z)
 
     # 1) East & West Main Roof Slopes (segmented into concave tile bands + alternating tile ribs)
-    n_z_ribs = 24
+    n_z_ribs = 36
     s_knots = [0.0, 0.24, s_g, 0.66, 0.83, 1.0]
     for side_x in (-1, 1):
         for iz in range(n_z_ribs):
             zf0 = -1.0 + 2.0 * iz / n_z_ribs
             zf1 = -1.0 + 2.0 * (iz + 1) / n_z_ribs
-            col_t = TILE_MAIN if iz % 3 == 0 else (TILE_MID if iz % 3 == 1 else TILE_DARK)
+            col_t = shade(TILE_MAIN,(1,.93,1.05)[iz%3])
             for js in range(len(s_knots) - 1):
                 s0, s1 = s_knots[js], s_knots[js + 1]
                 p00 = slope_pt_ew(side_x, zf0, s0)
@@ -845,16 +868,16 @@ def build_pavilion(root):
                            0.032, 0.030, TILE_DARK, cap=False)
 
     # 2) North & South Lower Hip Skirts (歇山前后坡)
-    n_x_ribs = 12
-    n_ns_segs = 4
+    n_x_ribs = 20
+    hip_knots = [(s - s_g)/(1-s_g) for s in s_knots if s >= s_g]
+    n_ns_segs = len(hip_knots)-1
     for side_z in (-1, 1):
         for ix in range(n_x_ribs):
             xf0 = -1.0 + 2.0 * ix / n_x_ribs
             xf1 = -1.0 + 2.0 * (ix + 1) / n_x_ribs
-            col_t = TILE_MAIN if ix % 3 == 0 else (TILE_MID if ix % 3 == 1 else TILE_DARK)
+            col_t = shade(TILE_MAIN,(1,.93,1.05)[ix%3])
             for js in range(n_ns_segs):
-                u0 = js / n_ns_segs
-                u1 = (js + 1) / n_ns_segs
+                u0,u1 = hip_knots[js:js+2]
                 p00 = slope_pt_ns(side_z, xf0, u0)
                 p10 = slope_pt_ns(side_z, xf1, u0)
                 p11 = slope_pt_ns(side_z, xf1, u1)
@@ -865,6 +888,10 @@ def build_pavilion(root):
                 u11 = (p11[0], p11[1] - 0.055, p11[2])
                 u01 = (p01[0], p01[1] - 0.055, p01[2])
                 p.face([u01, u11, u10, u00], WOOD_DARK, (0.0, -0.85, -side_z * 0.5))
+                # Extend the tile ribs onto the end slopes, using the same hip
+                # stations so the two faces close neatly along the ridge.
+                p.beam((p00[0],p00[1]+.009,p00[2]),(p01[0],p01[1]+.009,p01[2]),
+                       .021,.022,TILE_DARK,cap=False)
                 if js == n_ns_segs - 1:
                     p.face([p01, p11, u11, u01], CORE, (0.0, 0.0, side_z))
 
@@ -926,6 +953,10 @@ def build_pavilion(root):
                 bh = 0.075 + (0.045 if bi == 3 else 0.0)
                 p.box(bp[0] - 0.032, bp[0] + 0.032, bp[1] + 0.08, bp[1] + 0.08 + bh,
                       bp[2] - 0.032, bp[2] + 0.032, RIDGE_BEAST, top=TILE_MID)
+                x,y,z = bp[0],bp[1]+.08+bh,bp[2]
+                p.beam((x-sx*.05,y-.024,z-sz*.05),(x+sx*.025,y,z+sz*.025),.054,.048,RIDGE_BEAST)
+                p.beam((x+sx*.014,y,z+sz*.014),(x+sx*.030,y+.054,z+sz*.03),.044,.036,TILE_MID)
+                p.beam((x+sx*.030,y+.048,z+sz*.03),(x+sx*.061,y+.042,z+sz*.061),.03,.025,RIDGE_GREY)
 
     # Crisp cut-paper cream eave-edge trims (檐口纸芯切边) tracing all 4 sweeping eave edges
     for sx in (-1, 1):
@@ -934,11 +965,10 @@ def build_pavilion(root):
             a, b = epts[k], epts[k + 1]
             p.beam((a[0] + sx * 0.015, a[1] - 0.025, a[2]), (b[0] + sx * 0.015, b[1] - 0.025, b[2]), 0.036, 0.034, CORE)
     for sz in (-1, 1):
-        a = slope_pt_ew(-1, sz, 1.0)
-        b = slope_pt_ew(1, sz, 1.0)
-        mid = (0.0, PAV_EAVE_Y, sz * eave_z)
-        p.beam((a[0], a[1] - 0.025, a[2] + sz * 0.015), (mid[0], mid[1] - 0.025, mid[2] + sz * 0.015), 0.036, 0.034, CORE)
-        p.beam((mid[0], mid[1] - 0.025, mid[2] + sz * 0.015), (b[0], b[1] - 0.025, b[2] + sz * 0.015), 0.036, 0.034, CORE)
+        corners = [slope_pt_ns(sz, -1+2*i/n_x_ribs, 1) for i in range(n_x_ribs+1)]
+        for a,b in zip(corners,corners[1:]):
+            p.beam((a[0],a[1]-.025,a[2]+sz*.015),(b[0],b[1]-.025,b[2]+sz*.015),
+                   .036,.034,CORE,cap=False)
 
     ob = p.finalize()
     ob['hinge'] = True

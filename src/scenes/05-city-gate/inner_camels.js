@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {addStock, placeStock} from '../../paper/actors/stock.js';
 import {plant, foldOpenness} from '../01-countryside/stage.js';
 import {donkey} from '../01-countryside/caravan.js';
 import {plantCutPaperTree} from '../../paper/actors/trees.js';
@@ -21,6 +22,7 @@ function cloneAsset(source, name, materials) {
 
 export function buildInnerCamels({
   gltfScene,
+  stock = null,
   sharedAssets = null,
   treeAssets = null,
   pineAssets = null,
@@ -72,8 +74,8 @@ export function buildInnerCamels({
   }
 
   function placeSharedTree(name, x, z, size = 1, angle = 0, collideR = 0) {
-    if (treeAssets && treeAssets.getObjectByName('song_pine')) {
-      const variety = name === 'old_willow' ? 'song_old_pine' : (name === 'bank_tree' ? 'song_broadleaf' : 'song_pine');
+    const variety = name === 'bank_tree' ? 'song_broadleaf' : 'song_willow';
+    if (treeAssets?.getObjectByName(variety)) {
       plantCutPaperTree(stage, treeAssets, materials, variety, x, z, size, angle);
       if (path && collideR > 0) path.addCircle(x, z, collideR);
       return true;
@@ -105,10 +107,22 @@ export function buildInnerCamels({
   const camelSpecs = [
     {asset: 'bactrian_camel',       x: -145.9, z: 1.60, yaw: 0.06, scale: 1.00, phase: 0.2},
     {asset: 'bactrian_camel_plume', x: -150.4, z: 1.58, yaw: 0.03, scale: 1.02, phase: 1.9},
-    {asset: 'bactrian_camel',       x: -152.3, z: 1.72, yaw: 0.05, scale: 0.98, phase: 3.6},
+    {asset: 'bactrian_camel', stockId: 'caravan_camel', x: -152.3, z: 1.72, yaw: 0.05, scale: 0.98, phase: 3.6},
   ];
   const camels = camelSpecs.map(spec => {
-    const obj = placeAsset(spec.asset, 'horse', spec.x, spec.z, spec.yaw, spec.scale, camelsGroup, 0.043);
+    // Give the last animal its lighter travelling packs and lower head.
+    const tailCamel = spec.stockId && placeStock(stock, spec.stockId, {
+      stage, materials, path, x: spec.x, z: spec.z, yaw: spec.yaw, scale: 1.24, kind: 'horse',
+    });
+    if (tailCamel) {
+      camelsGroup.add(tailCamel);
+      for (const side of [-1, 1]) {
+        addStock(stock, 'wrapped_cargo', tailCamel.children[0], materials, {
+          x: -.06, y: .66, z: side * .122, scale: .52,
+        });
+      }
+    }
+    const obj = tailCamel || placeAsset(spec.asset, 'horse', spec.x, spec.z, spec.yaw, spec.scale, camelsGroup, 0.043);
     if (path) path.addBox(spec.x, spec.z, 0.52, 0.23, spec.yaw);
     const body = obj.getObjectByName(`${spec.asset}_body`) || null;
     const head = obj.getObjectByName(`${spec.asset}_head`) || null;
@@ -138,14 +152,34 @@ export function buildInnerCamels({
   ];
 
   // ---- 2. North Inner-Gate 3-Bay Tax Office Corridor (05-06 税务官署敞廊) -----------------------
-  placeAsset('inner_tax_office', 'inn', -152.6, -4.2, 0, 1.0, taxOfficeGroup, 0.03);
+  const office = placeAsset('inner_tax_office', 'inn', -152.6, -4.2, 0, 1.0, taxOfficeGroup, 0.03);
+  // Local coordinates keep the ledger, weighing table and storage on their
+  // respective plinths as the entire office folds down.
+  const hall = office.getObjectByName('inner_tax_office_hinge');
+  addStock(stock, 'slips', hall, materials, {x: -.37, y: .495, z: .25});
+  addStock(stock, 'tea_cup', hall, materials, {x: .40, y: .495, z: .10});
+  addStock(stock, 'drawers', hall, materials, {x: -1.75, y: .08, z: .06, yaw: Math.PI / 2});
+  addStock(stock, 'altar', hall, materials, {x: -1.14, y: .08, z: .44, scale: 1.10});
+  addStock(stock, 'steelyard', hall, materials, {x: -1.12, y: .454, z: .44, scale: .88});
+  addStock(stock, 'travel_chest', hall, materials, {x: 1.50, y: .46, z: .31, scale: .88});
+  addStock(stock, 'wrapped_cargo', hall, materials, {x: 1.11, y: .66, z: -.69, scale: .87});
+  addStock(stock, 'bedroll', hall, materials, {x: 1.59, y: .66, z: -.69, scale: .72});
+  addStock(stock, 'back_chair', hall, materials, {x: .97, y: .08, z: -.34, yaw: .56});
+  const annex = placeStock(stock, 'inspection_bay', {
+    stage, materials, path, x: -155.90, z: -4.59, scale: 1.08, kind: 'house', box: [.84, .50],
+  });
+  if (annex) {
+    taxOfficeGroup.add(annex);
+    addStock(stock, 'wrapped_cargo', annex.children[0], materials, {x: -.43, y: .41, z: .32});
+    addStock(stock, 'slips', annex.children[0], materials, {x: -.07, y: .41, z: .34});
+  }
   if (path) path.addBox(-152.6, -4.2, 2.18, 1.24, 0);
 
   // Tax official behind desk, clerks inspecting bales, porters with loads
   posedFolks.push(
     addPosedTownsfolk({
       townsfolkAssets, materials, stage, scenery: taxOfficeGroup, path,
-      role: 'official_red', x: -152.58, z: -4.52, yaw: 0.08, scale: 0.96, radius: 0, phase: 0.4,
+      role: 'official_red', x: -152.58, z: -4.32, yaw: 0.08, scale: 0.96, radius: 0, phase: 0.4,
     }),
     addPosedTownsfolk({
       townsfolkAssets, materials, stage, scenery: taxOfficeGroup, path,
@@ -157,7 +191,7 @@ export function buildInnerCamels({
     }),
     addPosedTownsfolk({
       townsfolkAssets, materials, stage, scenery: taxOfficeGroup, path,
-      role: 'porter_pole', x: -151.55, z: -2.80, yaw: -0.42, scale: 0.95, radius: 0.16, phase: 3.4,
+      role: 'porter_pole', x: -150.58, z: -2.44, yaw: -0.42, scale: 0.95, radius: 0.16, phase: 3.4,
     }),
     addPosedTownsfolk({
       townsfolkAssets, materials, stage, scenery: taxOfficeGroup, path,
@@ -165,20 +199,37 @@ export function buildInnerCamels({
     }),
   );
 
-  // 1 pack donkey tethered near the west edge of the tax office
+  // The office floor is one step above the road. The two porters stay outside.
+  for (const person of posedFolks) {
+    if (person?.obj.parent === taxOfficeGroup && person.obj.position.z < -3.2) person.obj.position.y += .08;
+  }
+
+  // Two pack donkeys in front of the inspection office, on the north edge of the street.
+  const packDonkey = placeStock(stock, 'load_donkey', {
+    stage, materials, path, x: -153.40, z: -1.75, yaw: .18, scale: 1.06, kind: 'donkey', box: [.34,.20],
+  });
+  if (packDonkey) {
+    taxOfficeGroup.add(packDonkey);
+    const post = placeStock(stock, 'hitch', {
+      stage, materials, path, x: -152.85, z: -1.97, yaw: -.2, radius: .08,
+    });
+    taxOfficeGroup.add(post);
+  }
+
   let tetheredDonkey = null;
-  if (sharedAssets && sharedAssets.getObjectByName('bales_body')) {
-    const d = donkey(sharedAssets, materials, 'bales', false);
+  if (sharedAssets?.getObjectByName('saddle_body')) {
+    const d = donkey(sharedAssets, materials, 'saddle', false);
+    addStock(stock, 'wrapped_cargo', d.body, materials, {y: .144, z: -.025, scale: .92});
     const leaf = new T.Group();
     leaf.userData = {hinge: true, foldAngle: Math.PI / 2, flatHeight: 0.043, wobble: 0.18};
     for (const child of [...d.root.children]) leaf.add(child);
     d.root.add(leaf);
-    d.root.position.set(-154.48, 0.012, -1.68);
+    d.root.position.set(-154.40, 0.012, -1.61);
     d.root.rotation.y = 1.38;
     d.root.scale.setScalar(0.94);
     taxOfficeGroup.add(d.root);
     stage.add(d.root, 'donkey', false);
-    if (path) path.addCircle(-154.48, -1.68, 0.30);
+    if (path) path.addCircle(d.root.position.x, d.root.position.z, .30);
     tetheredDonkey = d;
   }
 
@@ -199,9 +250,27 @@ export function buildInnerCamels({
   );
 
   // Gnarled ancient tree in open ground behind the bow-testing shop (clear of both roofs!)
-  placeSharedTree('old_willow', -156.25, -5.85, 0.96, 0.25, 0.26);
+  if (stock) {
+    const elm = placeStock(stock, 'nesting_elm', {
+      stage, materials, path, x: -154.53, z: -2.24, yaw: .16, scale: 1.24, kind: 'willow', radius: .15,
+    });
+    bowShopGroup.add(elm);
+  } else {
+    placeSharedTree('old_willow', -156.25, -5.85, .96, .25, .26);
+  }
 
   // ---- 4. Freight Flat-Cart & South Gate Slanted-Awning Booth (05-05 + 05-06) -------------------
+  // Behind the laden open cart the smaller covered wagon has a mule between
+  // its shafts. The wagon origin is the axle, not the footprint centre.
+  const wagon = placeStock(stock, 'covered_wagon', {
+    stage, materials, path, x: -156.46, z: 1.57, yaw: -.04, scale: 1.02,
+  });
+  if (wagon) {
+    root.add(wagon);
+    addStock(stock, 'draft_mule', wagon.children[0], materials, {x: 1.06, scale: 1.08});
+    addStock(stock, 'grain_sack', wagon.children[0], materials, {x: .16, y: .32, z: .06, scale: .73});
+    path.addBox(-155.91, 1.59, 1.04, .33, -.04);
+  }
   placeAsset('freight_flat_cart', 'bale', -154.35, 2.65, -0.08, 1.0, root, 0.04);
   if (path) path.addBox(-154.35, 2.65, 1.06, 0.50, -0.08);
 
@@ -218,18 +287,24 @@ export function buildInnerCamels({
 
   // South gate booth rotated yaw = PI so pavilion, slanted awning & twin umbrellas face -Z (street)
   // Placed at z = 5.65 -> backing house reaches z ≈ 6.91, strictly inside |z| <= 8.1!
-  placeAsset('south_gate_booth', 'house', -151.8, 5.65, Math.PI, 1.0, root, 0.03);
+  const booth = placeAsset('south_gate_booth', 'house', -151.8, 5.65, Math.PI, 1.0, root, 0.03);
+  const awning = booth.getObjectByName('south_gate_booth_hinge');
+  addStock(stock, 'wine_ewer', awning, materials, {x: -.47, y: .38, z: .21, scale: .85});
+  addStock(stock, 'tea_cup', awning, materials, {x: -.63, y: .38, z: .34, scale: .9});
+  addStock(stock, 'tea_cup', awning, materials, {x: -.36, y: .38, z: .35, scale: .9});
+  addStock(stock, 'wide_dish', awning, materials, {x: -.50, y: .38, z: .40, scale: .65});
+  addStock(stock, 'pitcher_stove', awning, materials, {x: -.86, z: .01});
   if (path) path.addBox(-151.8, 5.65, 2.25, 1.28, 0);
 
   // 2 patrons conversing under the slanted cloth awning
   posedFolks.push(
     addPosedTownsfolk({
       townsfolkAssets, materials, stage, scenery: root, path,
-      role: 'citizen_cream', x: -151.22, z: 5.26, yaw: -1.45, scale: 0.92, radius: 0, phase: 1.3,
+      role: 'citizen_cream', x: -150.72, z: 5.13, yaw: -1.45, scale: 0.92, radius: 0, phase: 1.3,
     }),
     addPosedTownsfolk({
       townsfolkAssets, materials, stage, scenery: root, path,
-      role: 'citizen_sage', x: -151.92, z: 5.26, yaw: 1.45, scale: 0.92, radius: 0, phase: 3.7,
+      role: 'citizen_sage', x: -151.89, z: 5.05, yaw: 1.45, scale: 0.92, radius: 0, phase: 3.7,
     }),
   );
 
@@ -245,10 +320,10 @@ export function buildInnerCamels({
 
   // ---- 5. Articulated Street Walkers (strolling cleanly north of camel lane, NO whips!) ---------
   const walkers = [
-    ['citizen_indigo', -149.0, -0.35, -152.6, -0.45, 0.42, 0.4, 0.95],
+    ['citizen_indigo', -150.20, -0.35, -152.6, -0.45, 0.42, 0.4, 0.95],
     ['woman_teal',     -152.8,  0.12, -156.4,  0.06, 0.38, 2.0, 0.94],
     ['merchant_hat',   -150.2, -0.82, -154.1, -0.88, 0.40, 3.5, 0.96],
-    ['elder_cane',     -154.4,  0.22, -156.6,  0.18, 0.32, 5.1, 0.94],
+    ['elder_cane',     -154.4,  0.55, -156.6,  0.50, 0.32, 5.1, 0.94],
   ].map(([role, x0, z0, x1, z1, speed, phase, scale]) =>
     addArticulatedWalker({
       sharedAssets, townsfolkAssets, materials, stage, scenery: root, path,

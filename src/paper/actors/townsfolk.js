@@ -3,7 +3,7 @@
  *
  * Loads articulated characters from `public/shared/townsfolk.glb` (built by
  * `tools/blender/townsfolk.py`). Each character root `<id>` faces +Z and holds:
- *   <id>_body -> (<id>_sleeve_l, <id>_sleeve_r)
+ *   <id>_body -> (<id>_head, <id>_sleeve_l, <id>_sleeve_r)
  *   <id>_leg_l, <id>_leg_r
  *
  * Children are wrapped in a ground-level `hinge` group so `stage.add(root, 'townsfolk', false)`
@@ -36,11 +36,43 @@ export const TOWNSFOLK_ROLES = [
   'monk_robe',
   'taoist_robe',
   'fan_stroller',
+  'child_drum',
+  'child_pinwheel',
+  'shop_clerk',
+  'wheelwright',
+  'boatman',
+  'tea_server',
+  'lamp_bearer',
+  'taoist_whisk',
+  'woman_parasol',
+  'gift_bearer',
+  'boat_tracker',
+  'flower_seller',
+  'cook_ladle',
+  'scribe_scroll',
+  'standard_bearer',
+  'fish_seller',
 ];
 
 const STEADY_RIGHT_ARM = new Set([
   'elder_cane',
   'official_red',
+  'child_drum',
+  'child_pinwheel',
+  'shop_clerk',
+  'wheelwright',
+  'boatman',
+  'tea_server',
+  'lamp_bearer',
+  'taoist_whisk',
+  'woman_parasol',
+  'gift_bearer',
+  'boat_tracker',
+  'flower_seller',
+  'cook_ladle',
+  'scribe_scroll',
+  'standard_bearer',
+  'fish_seller',
   'woman_ochre',
   'peddler_hat',
 ]);
@@ -57,7 +89,7 @@ const FAN_RIGHT_ARM = new Set([
  * @param {object} materials - Shared paper material factory (`materials.paper(...)`)
  * @param {string} role - One of `TOWNSFOLK_ROLES`
  * @param {{ scale?: number, tint?: string | number | THREE.Color | null }} [opts]
- * @returns {{ root: THREE.Group, pose: (phase: number, pace?: number, clock?: number) => void, body: THREE.Object3D | null, legs: THREE.Object3D[], sleeves: THREE.Object3D[], hinge: THREE.Group }}
+ * @returns {{ root: THREE.Group, pose: (phase: number, pace?: number, clock?: number) => void, head: THREE.Object3D | null, body: THREE.Object3D | null, legs: THREE.Object3D[], sleeves: THREE.Object3D[], hinge: THREE.Group }}
  */
 export function spawnTownsfolk(glbScene, materials, role, { scale = 1, tint = null } = {}) {
   const source = glbScene.getObjectByName(role);
@@ -106,6 +138,7 @@ export function spawnTownsfolk(glbScene, materials, role, { scale = 1, tint = nu
   }
 
   const body = hinge.getObjectByName(`${role}_body`) || null;
+  const head = hinge.getObjectByName(`${role}_head`) || null;
   const legL = hinge.getObjectByName(`${role}_leg_l`) || null;
   const legR = hinge.getObjectByName(`${role}_leg_r`) || null;
   const sleeveL = hinge.getObjectByName(`${role}_sleeve_l`) || null;
@@ -118,7 +151,8 @@ export function spawnTownsfolk(glbScene, materials, role, { scale = 1, tint = nu
   const legRestY = [legL ? legL.position.y : 0.24, legR ? legR.position.y : 0.24];
   const steadyRight = STEADY_RIGHT_ARM.has(role);
   const fanRight = FAN_RIGHT_ARM.has(role);
-  const isElder = role === 'elder_cane' || role === 'elder_robe';
+  const isElder = role === 'elder_cane' || role === 'elder_robe' || role === 'taoist_whisk';
+  const isChild = role.startsWith('child_');
   const strideAmp = isElder ? 0.38 : 0.52;
 
   function pose(phase, pace = 1, clock = 0) {
@@ -131,6 +165,12 @@ export function spawnTownsfolk(glbScene, materials, role, { scale = 1, tint = nu
       body.rotation.x = (isElder ? 0.05 : 0.035) * p + 0.022 * swing;
       body.rotation.y = -0.055 * swing;
       body.rotation.z = 0.02 * Math.cos(phase) * p;
+    }
+
+    if (head) {
+      const glance = Math.sin(clock * 1.18 + phase * 0.3);
+      head.rotation.y = (isChild ? 0.32 : 0.18) * glance * (1 - 0.6 * p);
+      head.rotation.x = (isChild ? -0.11 : 0) + 0.035 * Math.sin(clock * 2.1) - 0.024 * swing;
     }
 
     if (legL) {
@@ -149,16 +189,17 @@ export function spawnTownsfolk(glbScene, materials, role, { scale = 1, tint = nu
     }
     if (sleeveR) {
       if (steadyRight) {
-        // Holding cane, basket, or court tablet: steady forward carry with gentle cadence
-        sleeveR.rotation.x = -0.22 - 0.14 * swing;
+        // The elbow and grip are already posed in the model. Keep loaded hands level.
+        const lift = role === 'cook_ladle' ? .075 * Math.sin(clock * 1.85) : 0;
+        sleeveR.rotation.x = -.055 * swing - lift;
       } else if (fanRight) {
         // Strolling scholar / fan walker: gentle rhythmic fanning motion
-        sleeveR.rotation.x = -0.36 - 0.16 * swing - 0.12 * Math.sin(clock * 3.4);
+        sleeveR.rotation.x = -0.05 - 0.08 * swing - 0.12 * Math.sin(clock * 3.4);
       } else {
         sleeveR.rotation.x = -0.46 * swing - 0.02 * Math.sin(clock * 1.8) * (1 - p);
       }
     }
   }
 
-  return { root, pose, body, legs, sleeves, hinge };
+  return { root, pose, head, body, legs, sleeves, hinge };
 }

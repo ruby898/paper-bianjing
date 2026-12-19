@@ -61,6 +61,17 @@ def arch_under_y(u):
     return max(0.012, dy - thick)
 
 
+def timber(c, v, half_width, u0, u1, y0, y1, height, face, top, bottom):
+    """A rectangular timber with a sloping axis following the bridge or the roof."""
+    l, r = v - half_width, v + half_width
+    a, b, d, e = (l,y0,u0), (r,y0,u0), (r,y1,u1), (l,y1,u1)
+    at, bt, dt, et = [(x,y+height,z) for x,y,z in (a,b,d,e)]
+    c.panel([a,b,d,e], bottom)
+    c.panel([et,dt,bt,at], top)
+    for lo,hi,lo1,hi1 in ((a,at,b,bt), (b,bt,d,dt), (d,dt,e,et), (e,et,a,at)):
+        c.panel([lo,hi,hi1,lo1], face)
+
+
 def build_rainbow_bridge():
     root = group('rainbow_bridge')
 
@@ -69,22 +80,24 @@ def build_rainbow_bridge():
     segs = 22
     us = [-HALF_LEN + i * (2 * HALF_LEN) / segs for i in range(segs + 1)]
 
-    # Outer & inner layered arched timber ribs across the width (4 longitudinal arch ribs!).
-    for vx, col in (
-        (-HALF_W, wood),
-        (-HALF_W + 0.10, wood_dark),
-        (HALF_W - 0.10, wood_dark),
-        (HALF_W, wood),
-        (-0.55, timber_light),
-        (0.55, timber_light),
-    ):
-        for i in range(segs):
-            u0, u1 = us[i], us[i + 1]
-            y0_top, y1_top = deck_y(u0) - 0.02, deck_y(u1) - 0.02
-            y0_bot, y1_bot = arch_under_y(u0), arch_under_y(u1)
-            if max(y0_top - y0_bot, y1_top - y1_bot) < 0.03:
-                continue
-            arch.panel([(vx, y0_bot, u0), (vx, y0_top, u0), (vx, y1_top, u1), (vx, y1_bot, u1)], col)
+    # Woven ribs alternate above and below each transverse member. The two
+    # runs meet at the same beam, leaving openings through which its underside reads.
+    for k in range(-8, 9):
+        for i in range(3, segs-3):
+            u0, u1 = us[i], us[i+1]
+            def level(u, station):
+                return arch_under_y(u) + (.158 if (station+k) % 2 else .002)
+            timber(arch,k*.17,.065,u0,u1,level(u0,i),level(u1,i+1),.064,
+                   wood, timber_light, '8e6945' if k%2 else '735233')
+    for side in (-1, 1):
+        for i in range(3, segs-3):
+            u0, u1 = us[i], us[i+1]
+            y0, y1 = deck_y(u0), deck_y(u1)
+            timber(arch,side*1.40,.05,u0,u1,y0-.117,y1-.117,.111,wood,timber_light,wood_dark)
+            timber(arch,side*1.43,.03,u0,u1,y0-.066,y1-.066,.025,deck_plank,timber_light,wood)
+            # Angled outer chord; the transverse heads pass through this layer.
+            timber(arch,side*1.45,.023,u0,u1,arch_under_y(u0),arch_under_y(u1),.071,
+                   '966f48', timber_light, wood_dark)
 
     # Interlocking transverse cross-beams with protruding square beam-ends (原画 03-02 外露方形横梁端头)
     for k in range(1, segs):
@@ -102,20 +115,17 @@ def build_rainbow_bridge():
         arch.panel([(v0, ym, u - 0.055), (v1, ym, u - 0.055), (v1, ym + bm_h, u - 0.055), (v0, ym + bm_h, u - 0.055)], wood_dark)
         arch.panel([(v0, ym, u + 0.055), (v1, ym, u + 0.055), (v1, ym + bm_h, u + 0.055), (v0, ym + bm_h, u + 0.055)], wood_dark)
         arch.panel([(v0, ym, u - 0.055), (v1, ym, u - 0.055), (v1, ym, u + 0.055), (v0, ym, u + 0.055)], wood)
+        arch.panel([(v0, ym+bm_h, u-.055), (v0, ym+bm_h, u+.055),
+                    (v1, ym+bm_h, u+.055), (v1, ym+bm_h, u-.055)], timber_light)
         # Protruding square end-caps with protective collar (方框护板端头) on both east & west faces
         for side in (-1, 1):
             ve = side * (HALF_W + 0.14)
-            arch.panel([(ve, ym - 0.02, u - 0.075), (ve, ym - 0.02, u + 0.075),
-                        (ve, ym + bm_h + 0.02, u + 0.075), (ve, ym + bm_h + 0.02, u - 0.075)], timber_light)
-
-    # Underside soffit planking / dense longitudinal rafters visible when looking through the arch
-    for i in range(segs):
-        u0, u1 = us[i], us[i + 1]
-        if abs((u0 + u1) / 2) > ARCH_SPAN + 0.2:
-            continue
-        y0, y1 = arch_under_y(u0) + 0.015, arch_under_y(u1) + 0.015
-        arch.panel([(-HALF_W + 0.06, y0, u0), (HALF_W - 0.06, y0, u0),
-                    (HALF_W - 0.06, y1, u1), (-HALF_W + 0.06, y1, u1)], wood_dark)
+            timber(arch,ve-side*.028,.028,u-.083,u+.083,ym-.027,ym-.027,.154,
+                   wood_dark, timber_light, ink)
+            for width, offset, col in ((.059,.003,'bd9361'),(.025,.006,wood),(.011,.009,deck_col)):
+                x=ve+side*offset
+                arch.panel([(x,ym+.05-width,u-width),(x,ym+.05-width,u+width),
+                            (x,ym+.05+width,u+width),(x,ym+.05+width,u-width)],col)
 
     # Stone-faced abutment piers ONLY on dry land at |u| > 4.65 (zero piers in water!)
     for side in (-1, 1):
@@ -129,6 +139,15 @@ def build_rainbow_bridge():
         y_face = deck_y(u_in) - 0.02
         arch.panel([(-HALF_W - 0.04, 0.0, u_in), (HALF_W + 0.04, 0.0, u_in),
                     (HALF_W + 0.04, y_face, u_in), (-HALF_W - 0.04, y_face, u_in)], stone)
+
+        for course in range(2):
+            y = y_face*course/2
+            z = u_in-side*.005
+            if course:
+                arch.panel([(-1.49,y,z), (1.49,y,z), (1.49,y+.009,z), (-1.49,y+.009,z)], stone_line)
+            for j in range(6):
+                x = -1.36 + j*.49 + course*.22
+                arch.panel([(x,y,z), (x+.009,y,z), (x+.009,y+y_face/2,z), (x,y+y_face/2,z)], stone_line)
 
     arch_ob = arch.export('rainbow_bridge_arch')
     arch_ob.parent = root
@@ -169,24 +188,20 @@ def build_rainbow_bridge():
             if abs((u0 + u1) / 2) > 4.95:
                 continue
             y0, y1 = deck_y(u0), deck_y(u1)
-            # Top rail
-            rc.panel([(vx, y0 + rail_h - 0.055, u0), (vx, y0 + rail_h, u0),
-                      (vx, y1 + rail_h, u1), (vx, y1 + rail_h - 0.055, u1)], rail_red)
-            # Mid horizontal rail
-            rc.panel([(vx, y0 + rail_h * 0.46, u0), (vx, y0 + rail_h * 0.54, u0),
-                      (vx, y1 + rail_h * 0.54, u1), (vx, y1 + rail_h * 0.46, u1)], wood)
-            # Bottom rail
-            rc.panel([(vx, y0 + 0.02, u0), (vx, y0 + 0.07, u0),
-                      (vx, y1 + 0.07, u1), (vx, y1 + 0.02, u1)], wood_dark)
+            timber(rc,vx,.043,u0,u1,y0+rail_h-.055,y1+rail_h-.055,.055,rail_red,timber_light,wood_dark)
+            timber(rc,vx,.023,u0,u1,y0+.19,y1+.19,.030,wood,timber_light,wood_dark)
+            timber(rc,vx,.030,u0,u1,y0+.02,y1+.02,.046,wood_dark,wood,ink)
             # Dense vertical balusters (3 slats per segment + heavier main post at segment seam)
-            for sub in range(3):
+            for sub in range(4 if i==segs-3 else 3):
                 um = u0 + (u1 - u0) * (sub / 3.0)
                 ym = deck_y(um)
-                bw = 0.032 if sub == 0 else 0.016
-                bh = rail_h + (0.06 if sub == 0 else 0.0)
-                col = rail_red if sub == 0 else wood
-                rc.panel([(vx, ym + 0.02, um - bw), (vx, ym + 0.02, um + bw),
-                          (vx, ym + bh, um + bw), (vx, ym + bh, um - bw)], col)
+                bw = 0.032 if sub in (0,3) else 0.016
+                bh = rail_h + (0.06 if sub in (0,3) else 0.0)
+                col = rail_red if sub in (0,3) else wood
+                timber(rc,vx,bw,um-bw,um+bw,ym+.012,ym+.012,bh-.012,col,timber_light,wood_dark)
+                if sub in (0,3):
+                    timber(rc,vx,.043,um-.043,um+.043,ym+bh-.02,ym+bh-.02,.023,
+                           wood,timber_light,wood_dark)
 
         rob = rc.export(f'rainbow_bridge_rail_{sname}')
         rob.parent = root
@@ -198,7 +213,7 @@ def build_rainbow_bridge():
 
 def build_north_corridor():
     """North-bank stone-block revetment base & waterside lattice-railing timber corridor
-    sitting cleanly along the north bank waterline east of the north abutment."""
+    sitting cleanly along the north bank waterline behind the arch."""
     root = group('north_corridor')
     w, d, base_h, corr_h = 2.6, 0.85, 0.36, 0.62
 
@@ -208,6 +223,14 @@ def build_north_corridor():
                 (w / 2, base_h, d / 2), (-w / 2, base_h, d / 2)], stone)
     base.panel([(-w / 2, 0, d / 2), (w / 2, 0, d / 2),
                 (w / 2, base_h, d / 2), (-w / 2, base_h, d / 2)], stone)
+    for side in (-1,1):
+        x=side*w/2
+        base.panel([(x,0,-d/2),(x,0,d/2),(x,base_h,d/2),(x,base_h,-d/2)],'a2957e')
+    for j in range(2):
+        for i in range(6):
+            x = -w/2+.145+i*.40+j*.20
+            z = d/2+.008
+            base.panel([(x,.16*j,z),(x+.012,.16*j,z),(x+.012,.16*j+.16,z),(x,.16*j+.16,z)],stone_line)
     # Stone course lines
     for y in (0.16, 0.32):
         base.panel([(-w / 2, y, d / 2 + 0.012), (w / 2, y, d / 2 + 0.012),
@@ -231,6 +254,10 @@ def build_north_corridor():
                 (w / 2 + 0.12, base_h + corr_h + 0.24, -d / 2 - 0.06),
                 (w / 2 + 0.12, base_h + corr_h - 0.04, d / 2 + 0.12),
                 (-w / 2 - 0.12, base_h + corr_h - 0.04, d / 2 + 0.12)], tile)
+
+    for i in range(23):
+        timber(base, (i-11)*.125, .012, -d/2-.06, d/2+.12, base_h+corr_h+.235,
+               base_h+corr_h-.045, .024, tile_line, '75817c', tile_line)
 
     ob = base.export('north_corridor_body')
     ob.parent = root

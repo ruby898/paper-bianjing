@@ -32,7 +32,7 @@ function drawRiverWater(ctx,rand){
   ctx.save();
   for(const [depth,ink] of [
     [-.18,'#949464'],[-.14,'#c4ae7b'],[-.08,'#93754f'],[-.045,'#ecd5ab'],
-    [0,'#92c1ac'],[.12,'#75ada0'],[.32,'#64a19a'],[.58,'#599995'],
+    [0,'#aebfa9'],[.12,'#93b2a4'],[.32,'#7ca59e'],[.58,'#699b98'],
   ]){
     riverPath(depth);
     ctx.fillStyle=ink;

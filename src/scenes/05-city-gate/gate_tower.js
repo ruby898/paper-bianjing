@@ -80,9 +80,6 @@ export function buildGateTower({
     animatedActors.push({actor: onlooker, phase: 0.5, baseYaw: -Math.PI * 0.62, amp: 0.035});
   }
 
-  // Register the complete gate tower (including veranda onlooker) with stage
-  stage.add(gateGroup, 'city_gate', false);
-
   // Match the gate body and the narrower stairs in tools/blender/gate_tower.py.
   // All dimensions below use the model's local axes before the 0.82 scale.
   function block(x, z, halfWidth, halfLength) {
@@ -95,6 +92,8 @@ export function buildGateTower({
   const cos = Math.cos(GATE_WALL_YAW);
   const slope = Math.tan(GATE_WALL_YAW);
   for (const side of [-1, 1]) {
+    // Open leaves and their projecting ring handles narrow the inner passage.
+    block(-.47, side * 1.43, .65, .096);
     block(0, side * (opening + towerEnd) / 2, 1.78, (towerEnd - opening) / 2);
     block(0, side * (towerEnd + stairEnd) / 2, 1.38, (stairEnd - towerEnd) / 2);
 
@@ -130,6 +129,9 @@ export function buildGateTower({
     block(0, (start + outside) / 2, halfWidth, Math.abs(outside - start) / 2);
   }
 
+  // The extension courses and tower must rise as one assembly.
+  stage.add(gateGroup, 'city_gate', false);
+
   // ---- 4. Outer Gate Guards / Clerks Flanking the East (+X) Gate Jambs -------------------------
   // Kept strictly outside the central lane (|worldZ - 0.85| >= 1.45)
   const guardSpecs = [
@@ -149,23 +151,21 @@ export function buildGateTower({
     animatedActors.push({actor, phase: g.phase, baseYaw: g.yaw, amp: 0.042});
   }
 
-  // ---- 5. Perimeter Song Pines Framing North & South Wall Feet ---------------------------------
+  // ---- 5. Perimeter willows Framing North & South Wall Feet ---------------------------------
   // Placed in open dry ground outside the battered wall footprint and clear of the gate mouth.
   const pineSrc = pineAssets?.getObjectByName('moat_pine') || null;
   const willowSpecs = [
     ['old_willow', -146.40, -6.20, 1.08, -0.25], // outer north wall foot
-    ['willow',     -145.65, -3.55, 1.02,  0.32], // outer north-mid wall foot
     ['willow',     -144.65,  4.10, 1.04, -0.18], // outer south-mid wall foot
     ['old_willow', -144.20,  6.55, 1.10,  0.28], // outer south wall foot
-    ['willow',     -152.65, -7.55, 0.94,  0.22], // inner north open margin (well clear of tax office & wall)
   ];
   for (const [kind, tx, tz, size, ang] of willowSpecs) {
     if (dryLand(tx, tz) < 0.40) continue;
-    // Never overlap the battered wall body + pine canopy radius, or block the gate mouth
+    // Never overlap the battered wall body + tree canopy radius, or block the gate mouth
     if (Math.abs(tx - wallCenterX(tz)) < 2.55) continue;
     if (Math.abs(tz - GATE_CENTER.z) < 2.40) continue;
-    if (treeAssets && treeAssets.getObjectByName('song_old_pine')) {
-      const variety = kind === 'old_willow' ? 'song_old_pine' : 'song_pine';
+    if (treeAssets?.getObjectByName('song_willow')) {
+      const variety = kind === 'old_willow' ? 'song_broadleaf' : 'song_willow';
       plantCutPaperTree(stage, treeAssets, materials, variety, tx, tz, size, ang);
     } else if (pineSrc) {
       const rig = cloneGateAsset(pineAssets, 'moat_pine', materials);

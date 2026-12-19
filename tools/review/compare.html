@@ -12,6 +12,7 @@
 <main>
   <section class="bar">
     <div><button id="prev" title="上一处">‹</button><select aria-label="观察点"></select><button id="next" title="下一处">›</button></div>
+    <div id="seams" aria-label="章节接缝">接缝</div>
     <div id="sources"><button id="archive">归档实图</button><button id="live">实时取景</button></div>
     <div><button id="pair">并排</button><button id="overlay">叠加</button><button id="single">仅原画</button></div>
   </section>
@@ -22,6 +23,14 @@
     <label>转角 <input type="range" id="yaw" min="-90" max="90" step="1" value="0"></label>
     <label>俯仰 <input type="range" id="tilt" min="-30" max="55" value="0"></label>
     <label>镜头 <input type="range" id="zoom" min=".5" max="3" step=".1" value="1"></label><button id="reset">复位</button>
+    <button id="save">记住机位</button>
+    <div id="layers">
+      <button id="motion">播放动作</button>
+      <label><input type="checkbox" id="plants">隐藏草木</label>
+      <label><input type="checkbox" id="people">隐藏行人</label>
+      <label><input type="checkbox" id="buildings">隐藏房舍</label>
+      <label><input type="checkbox" id="blocked">红点标出禁行区</label>
+    </div>
   </aside>
   <div id="stage">
     <figure><figcaption><a id="reference" target="_blank" rel="noopener">张择端本 · 原画 ↗</a><small id="size"></small></figcaption>
@@ -31,7 +40,7 @@
       <div class="frame"><img id="still" alt="归档实图"><iframe hidden title="实时场景" tabindex="-1"></iframe></div>
     </figure>
   </div>
-  <footer><span id="note"></span><label hidden id="blend">实景透明度 <input type="range" id="alpha" min="0" max="100" value="50"><output>50%</output></label></footer>
+  <footer><span id="note"></span><small id="metrics"></small><label hidden id="blend">实景透明度 <input type="range" id="alpha" min="0" max="100" value="50"><output>50%</output></label></footer>
 </main>
 <script type="module" src="./compare.js"></script>
 </body></html>

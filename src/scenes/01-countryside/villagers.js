@@ -1,3 +1,4 @@
+import {addStock} from '../../paper/actors/stock.js';
 import * as T from 'three';
 import {walker} from './caravan.js';
 import {stream} from './route.js';
@@ -6,7 +7,7 @@ import {foldOpenness} from './stage.js';
 
 // The inn comes first on the far bank, followed by the plots and well.
 // Positions condense the scroll for this study. No dialogue or inferred cargo.
-export function villagers(assets,materials,well){
+export function villagers(assets,materials,well,stock){
   const root=new T.Group();
   const host=walker(assets,materials,'host');
   const farmer=walker(assets,materials,'farmer');
@@ -22,12 +23,13 @@ export function villagers(assets,materials,well){
     work.position.copy(well.parent.position).negate();
   }else root.add(work);
   work.add(farmer.root);
-  const bucket=farmer.part(work,'pail');
+  const bucket=addStock(stock,'pail_staves',work,materials,{scale:.76})||farmer.part(work,'pail');
+  bucket.name='pail';
   const line=new T.Mesh(new T.BoxGeometry(.009,1,.009),materials.paper({color:'#5b4030'}));
   const drop=line.clone();
   drop.name='well-rope';
   work.add(line,drop);
-  const guide=new T.Vector3(site[0],.735,site[1]),delta=new T.Vector3();
+  const guide=new T.Vector3(site[0]+(stock ? .04 : 0),stock ? .51 : .735,site[1]),delta=new T.Vector3();
   function cord(mesh,end){
     mesh.position.lerpVectors(guide,end,.5);
     mesh.scale.y=guide.distanceTo(end);
@@ -35,10 +37,16 @@ export function villagers(assets,materials,well){
   }
   const up=new T.Vector3(0,1,0),hand=new T.Vector3(),grip=new T.Vector3();
   const pole=porter.part(porter.coat,'pole',.07,.19,0);
-  const loads=[-1,1].map(sign=>porter.part(pole,'pail',0,-.31,sign*.45));
-  const boat=farmer.part(root,'skiff',stream(2.51)+.22,.012,2.51);
-  boat.rotation.y=1.12;
-  boat.scale.set(.74,.8,.89);
+  const loads=[-1,1].map(sign=>addStock(stock,'pail_staves',pole,materials,
+    {y:-.273,z:sign*.45,yaw:Math.PI/2,scale:.86})||porter.part(pole,'pail',0,-.31,sign*.45));
+  const boat=addStock(stock,'crossing_skiff',root,materials,
+    {x:stream(2.51)+.22,z:2.51,yaw:1.12-Math.PI/2,scale:.84})||
+    farmer.part(root,'skiff',stream(2.51)+.22,.012,2.51);
+  boat.name='skiff';
+  if(!stock){
+    boat.rotation.y=1.12;
+    boat.scale.set(.74,.8,.89);
+  }
   // The pail handles sit on the bent ends of the pole.
   let prevTime=0,farmerTime=0,porterTime=0,hostTime=0;
   function update(time){
@@ -55,12 +63,12 @@ export function villagers(assets,materials,well){
     farmer.coat.rotation.x=.1+.46*lean;
     farmer.sleeves[0].rotation.x=-.78-1.84*lean;
     farmer.sleeves[1].rotation.x=-.56-1.51*lean;
-    bucket.position.set(site[0],.065+.322*(1-lean),site[1]);
+    bucket.position.set(site[0],.065+(stock ? .166 : .322)*(1-lean),site[1]);
     bucket.rotation.z=.026*Math.sin(farmerTime*2.8)*fActive;
 
     // Keep the paper cord attached to the hand and to the rotating pail.
     farmer.sleeves[0].localToWorld(hand.set(0,-.162,.038));
-    bucket.localToWorld(grip.set(0,.265,0));
+    bucket.localToWorld(grip.set(0,stock ? .27 : .265,0));
     cord(line,work.worldToLocal(hand));
     cord(drop,work.worldToLocal(grip));
 
@@ -85,7 +93,7 @@ export function villagers(assets,materials,well){
     host.root.position.set(innSite[0]+1.3,.012,innSite[1]-.18-.45*step);
     host.root.rotation.y=Math.PI*(.5*Math.tanh(3.4*stride)-.5);
     host.pose(-5.75*step,Math.abs(stride)*hActive,hostTime);
-    boat.rotation.z=.027*Math.sin(time*1.9);
+    boat.rotation[stock?'x':'z']=.027*Math.sin(time*1.9);
     boat.position.y=.012+.006*Math.sin(time*1.6);
   }
   update(0);

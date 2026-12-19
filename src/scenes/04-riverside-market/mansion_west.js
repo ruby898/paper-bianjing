@@ -1,3 +1,4 @@
+import {addStock, placeStock} from '../../paper/actors/stock.js';
 import * as T from 'three';
 import {foldOpenness} from '../01-countryside/stage.js';
 import {donkey} from '../01-countryside/caravan.js';
@@ -6,9 +7,7 @@ import {cloneVehicle, animateOxCart} from '../../paper/actors/vehicles.js';
 import {plantCutPaperTree} from '../../paper/actors/trees.js';
 import {
   DITCH_Z,
-  DITCH_EAST_X,
-  DITCH_WEST_X,
-  DITCH_BRIDGE_X,
+  ditchBridges,
   DITCH_BRIDGE_WEST_X,
   MARKET_LEFT,
   road,
@@ -27,7 +26,7 @@ function cloneAsset(source, name, materials) {
   return obj;
 }
 
-export function buildMansionWest({gltfScene, sharedAssets, townsfolkAssets = null, vehiclesAssets = null, treeAssets = null, materials, stage, scenery, path}) {
+export function buildMansionWest({gltfScene, stock = null, sharedAssets, townsfolkAssets = null, vehiclesAssets = null, treeAssets = null, materials, stage, scenery, path}) {
   const root = new T.Group();
   root.name = 'riverside-market-mansion-west';
   scenery.add(root);
@@ -55,17 +54,11 @@ export function buildMansionWest({gltfScene, sharedAssets, townsfolkAssets = nul
   }
 
   // ---- 04-07: Giant Ancient Cut-Paper Tree, Dozing Man & Fortune-Telling Stall (神课 / 看命) ----
-  if (treeAssets && treeAssets.getObjectByName('song_old_pine')) {
-    plantCutPaperTree(stage, treeAssets, materials, 'song_old_pine', -119.7, -2.6, 1.32, 0.08);
-    plantCutPaperTree(stage, treeAssets, materials, 'song_shrub', -120.2, -2.35, 0.88, -0.4);
-    path.addCircle(-119.7, -2.6, 0.52);
-  } else {
-    placeAsset('giant_ancient_willow', 'tree', -119.7, -2.6, {
-      yaw: 0.08,
-      delay: 0.04,
-      circle: 0.52,
-    });
-  }
+  placeAsset('giant_ancient_willow', 'old_willow', -119.7, -2.6, {
+    yaw: 0.08,
+    delay: 0.04,
+    circle: 0.52,
+  });
 
   const dozingMan = placeAsset('dozing_man', 'townsfolk', -119.15, -2.12, {
     yaw: -0.18,
@@ -78,6 +71,11 @@ export function buildMansionWest({gltfScene, sharedAssets, townsfolkAssets = nul
     delay: 0.08,
     box: [1.02, 0.56],
   });
+  // The existing book and counting rods occupy the centre of the divination table.
+  addStock(stock,'slips',fortuneStall.rig,materials,{x:-.32,y:.49,z:.08,scale:.93});
+  addStock(stock,'tea_cup',fortuneStall.rig,materials,{x:.43,y:.49,z:.12,scale:.89});
+  addStock(stock,'arm_screen',fortuneStall.rig,materials,{x:.02,z:-.54,scale:1.11});
+  addStock(stock,'back_chair',fortuneStall.rig,materials,{x:.69,z:-.4,yaw:-.58,scale:.94});
   const fortuneStallGroup = fortuneStall.obj;
   const fortunePlaques = fortuneStall.rig.getObjectByName('fortune_stall_plaques');
   const fortuneMaster = fortuneStall.rig.getObjectByName('fortune_stall_master');
@@ -92,28 +90,20 @@ export function buildMansionWest({gltfScene, sharedAssets, townsfolkAssets = nul
   const mansionHorse = mansionGate.rig.getObjectByName('mansion_gate_horse');
   const mansionSleeper = mansionGate.rig.getObjectByName('mansion_gate_sleeper');
 
-  // ---- 04-07 & 04-08: Twin Drainage Ditch Bridges & Non-Bridge Ditch Colliders ----------------
-  // Bridge 1: Mansion Gate forecourt arch bridge (x = -122.4)
-  placeAsset('ditch_bridge', 'bale', DITCH_BRIDGE_X, DITCH_Z, {
-    yaw: 0.0,
-    flatHeight: 0.018,
-    delay: 0.06,
-  });
-  // Bridge 2: West cross-road arch bridge right behind the front sedan (x = -129.6) with a crossing Song porter!
-  placeAsset('ditch_bridge', 'bale', DITCH_BRIDGE_WEST_X, DITCH_Z, {
-    yaw: 0.04,
-    flatHeight: 0.018,
-    delay: 0.08,
-  });
+  for(const {x,yaw} of ditchBridges){
+    const {rig}=placeAsset('ditch_bridge','bale',x,DITCH_Z,{
+      yaw,flatHeight:.018,delay:x===DITCH_BRIDGE_WEST_X ? .08 : .06,
+    });
+    if(stock){
+      const planks=rig.getObjectByName('ditch_bridge_body');
+      planks.geometry=stock.getObjectByName('foot_planks').geometry;
+      planks.userData.prototypeId='foot_planks';
+    }
+  }
   const westBridgeWalker = addPosedTownsfolk({
     townsfolkAssets, materials, stage, scenery: root, path,
-    role: 'porter_pole', x: DITCH_BRIDGE_WEST_X + 0.05, z: DITCH_Z - 0.15, yaw: Math.PI * 0.92, radius: 0.16, phase: 1.4,
+    role: 'porter_pole', x: DITCH_BRIDGE_WEST_X + 0.89, z: DITCH_Z - 0.56, yaw: Math.PI * 0.92, radius: 0.16, phase: 1.4,
   });
-  // Thin obstacle boxes along the 3 non-bridge spans of the extended ditch
-  path.addBox(-131.25, DITCH_Z, 0.90, 0.25, 0); // west of Bridge 2 (-132.15..-130.35)
-  path.addBox(-126.0,  DITCH_Z, 2.80, 0.25, 0); // between Bridge 2 & Bridge 1 (-128.8..-123.2)
-  path.addBox(-121.2,  DITCH_Z, 0.40, 0.25, 0); // east of Bridge 1 (-121.6..-120.8)
-
   // ---- 04-07: Enclosed Courtyard Ring Opposite Mansion Gate (官府对面合院一圈瓦房 + 院中大树) ----
   // Street-facing north wing of the courtyard compound
   placeAsset('south_flag_shops', 'house', -122.5, 5.15, {
@@ -130,7 +120,13 @@ export function buildMansionWest({gltfScene, sharedAssets, townsfolkAssets = nul
   const wineFlag = wineFlagAsset.obj;
   const wineFlagBanner = wineFlagAsset.rig.getObjectByName('wine_flag_banner');
 
-  // ---- 04-08: North-Lane Westbound Dual-Sedan Procession (refined black_sedan + 24-role bearers!)
+  // ---- 04-08: North-Lane Westbound Dual-Sedan Procession (refined black_sedan + articulated bearers!)
+  // Keep the west bridge landing clear, including the horse's nose and swishing tail.
+  const sedanX = -125.93;
+  const horseX = sedanX - 2.32;
+  // Crossbars are at y=.415 and ±.94 along each pole in black_sedan.
+  // Keep the bar just behind the neck at the carriers' shoulder height.
+  const carryLift = .026;
   let sedansGroup = null;
   let sedanFront = null;
   let sedanRear = null;
@@ -139,7 +135,7 @@ export function buildMansionWest({gltfScene, sharedAssets, townsfolkAssets = nul
   if (vehiclesAssets && vehiclesAssets.getObjectByName('black_sedan') && townsfolkAssets) {
     sedansGroup = new T.Group();
     sedansGroup.name = 'dual_sedans_refined';
-    sedansGroup.position.set(-128.1, 0.012, -1.18);
+    sedansGroup.position.set(sedanX, 0.012, -1.18);
     sedansGroup.rotation.y = 0.02;
     root.add(sedansGroup);
 
@@ -149,7 +145,7 @@ export function buildMansionWest({gltfScene, sharedAssets, townsfolkAssets = nul
       const holder = new T.Group();
       const leaf = new T.Group();
       leaf.userData = {hinge: true, foldAngle: Math.PI / 2, flatHeight: 0.04, wobble: 0.14, delay: 0.10};
-      rig.position.y = 0.24; // carried aloft on bearers' shoulders
+      rig.position.y = carryLift;
       leaf.add(rig);
       holder.add(leaf);
       holder.position.set(lx, 0, 0);
@@ -158,22 +154,24 @@ export function buildMansionWest({gltfScene, sharedAssets, townsfolkAssets = nul
     };
     sedanFront = mountSedan(-1.12);
     sedanRear = mountSedan(1.12);
-    // Register sedansGroup itself (world x = -128.1) so stage.js unfolds BOTH sedans when player approaches!
     stage.add(sedansGroup, 'bale', false);
 
     // 4 refined Song sedan bearers (front & rear of each sedan), steward, lead groom & 2 trailing porters
-    for (const [role, wx, wz, wyaw, ph] of [
-      ['laborer_short',  -130.08, -1.18, -Math.PI * 0.5, 0.2], // front bearer of front sedan
-      ['citizen_indigo', -128.36, -1.18, -Math.PI * 0.5, 0.9], // rear bearer of front sedan
-      ['citizen_ochre',  -127.84, -1.18, -Math.PI * 0.5, 1.5], // front bearer of rear sedan
-      ['laborer_short',  -126.12, -1.18, -Math.PI * 0.5, 2.2], // rear bearer of rear sedan
-      ['official_green', -129.45, -0.78, -Math.PI * 0.5, 2.8], // robed steward walking beside front sedan
-      ['citizen_cream',  -131.05, -1.15, -Math.PI * 0.5, 3.4], // lead horse groom
-      ['porter_pole',    -125.45, -1.15, -Math.PI * 0.5, 4.1], // trailing gift-box porter 1
-      ['porter_pole',    -124.75, -1.20, -Math.PI * 0.5, 4.8], // trailing gift-box porter 2
+    for (const [role, offset, wz, wyaw, ph] of [
+      ['laborer_short',  -2.10, -1.14, -Math.PI * 0.5, 0.2], // front bearer of front sedan
+      ['citizen_indigo', -.22, -1.17, -Math.PI * 0.5, 0.9], // rear bearer of front sedan
+      ['citizen_ochre',   .14, -1.19, -Math.PI * 0.5, 1.5], // front bearer of rear sedan
+      ['laborer_short',  2.02, -1.22, -Math.PI * 0.5, 2.2], // rear bearer of rear sedan
+      ['official_green', -1.35, -.76, -Math.PI * 0.5, 2.8], // robed steward walking beside front sedan
+      ['citizen_cream',  -2.48, -.99, -Math.PI * 0.5, 3.4], // lead horse groom
+      ['porter_pole',    1.12, -1.85, -Math.PI * 0.5, 4.1], // trailing gift-box porter 1
+      ['gift_bearer',    2.01, -1.83, -Math.PI * 0.5, 4.8], // trailing gift-box porter 2
     ]) {
-      const p = addPosedTownsfolk({townsfolkAssets, materials, stage, scenery: root, path, role, x: wx, z: wz, yaw: wyaw, radius: 0, phase: ph});
-      if (p) sedanEntourage.push(p);
+      const p = addPosedTownsfolk({townsfolkAssets, materials, stage, scenery: root, path, role, x: sedanX + offset, z: wz, yaw: wyaw, radius: 0, phase: ph});
+      if (p) {
+        p.obj.userData.foldAnchor=sedansGroup;
+        sedanEntourage.push(p);
+      }
     }
 
     // Lead saddled horse from sharedAssets (slotted cut-paper horse!) at the west head of the procession
@@ -183,15 +181,19 @@ export function buildMansionWest({gltfScene, sharedAssets, townsfolkAssets = nul
       leaf.userData = {hinge: true, foldAngle: Math.PI / 2, flatHeight: 0.043, wobble: 0.16, delay: 0.10};
       for (const ch of [...h.root.children]) leaf.add(ch);
       h.root.add(leaf);
-      h.root.position.set(-130.35, 0.012, -1.18);
+      h.root.position.set(horseX, 0.012, -1.75);
       h.root.rotation.y = -Math.PI * 0.5;
       root.add(h.root);
       stage.add(h.root, 'horse', false);
+      h.root.userData.foldAnchor=sedansGroup;
       sedanLeadHorse = h;
     }
-    path.addBox(-128.1, -1.18, 2.55, 0.42, 0.02);
+    path.addBox(sedanX, -1.18, 2.23, .42, .02);
+    path.addBox(horseX, -1.75, .56, .20);
+    path.addCircle(sedanX - 2.48, -.99, .17);
+    path.addBox(sedanX + 1.39, -1.84, .81, .17);
   } else {
-    const dualSedans = placeAsset('dual_sedans', 'bale', -128.1, -1.18, {
+    const dualSedans = placeAsset('dual_sedans', 'bale', sedanX, -1.18, {
       yaw: 0.02,
       delay: 0.10,
       box: [2.25, 0.40],
@@ -201,7 +203,7 @@ export function buildMansionWest({gltfScene, sharedAssets, townsfolkAssets = nul
     sedanRear = dualSedans.rig.getObjectByName('dual_sedans_rear');
   }
 
-  // ---- 04-08: South-Lane Eastbound Bamboo-Mat Double-Ox Cart (sculpted oxen + 24-role attendants!)
+  // ---- 04-08: South-Lane Eastbound Bamboo-Mat Double-Ox Cart (sculpted oxen + articulated attendants!)
   let oxCartGroup = null;
   let leadOx = null;
   if (vehiclesAssets && vehiclesAssets.getObjectByName('bamboo_ox_cart')) {
@@ -242,7 +244,12 @@ export function buildMansionWest({gltfScene, sharedAssets, townsfolkAssets = nul
     delay: 0.15,
     circle: 0.30,
   });
-  const fanPivot = fanMan.rig.getObjectByName('fan_man_fan');
+  let fanPivot = fanMan.rig.getObjectByName('fan_man_fan');
+  if (stock) {
+    const hand = fanPivot.position;
+    fanPivot.removeFromParent();
+    fanPivot = addStock(stock,'paper_fan',fanMan.rig,materials,{x:hand.x,y:hand.y-.05,z:hand.z,scale:1.07});
+  }
 
   const runningBoy = placeAsset('running_boy', 'townsfolk', -131.25, 3.18, {
     yaw: 0.0,
@@ -268,27 +275,25 @@ export function buildMansionWest({gltfScene, sharedAssets, townsfolkAssets = nul
     delay: 0.06,
     box: [1.55, 1.15],
   });
-  const alleyPigs = nwPigAlley.rig.getObjectByName('nw_pig_alley_pigs');
-
-  if (treeAssets && treeAssets.getObjectByName('song_old_pine')) {
-    // Authentic pop-up cut-paper pine grove beside the Mansion Gate (replaces 3D ne_willows!)
-    for (const [kind, tx, tz, sc, ang] of [
-      ['song_old_pine',    -125.65, -4.45, 1.12,  0.22],
-      ['song_pine',        -126.75, -4.70, 1.05, -0.78],
-      ['song_old_pine',    -127.85, -4.60, 0.98,  1.25],
-      ['song_shrub',       -126.20, -3.75, 0.92,  0.40],
-      ['song_flower_bush', -127.40, -3.80, 0.88, -0.55],
-    ]) {
-      plantCutPaperTree(stage, treeAssets, materials, kind, tx, tz, sc, ang);
-    }
-    path.addBox(-126.6, -4.45, 1.45, 0.55, 0);
-  } else {
-    placeAsset('ne_willows', 'tree', -126.6, -4.45, {
-      yaw: 0.0,
-      delay: 0.05,
-      box: [1.45, 0.55],
-    });
+  let alleyPigs = nwPigAlley.rig.getObjectByName('nw_pig_alley_pigs');
+  if (stock) {
+    // Preserve the original animated group pivot and the standoff from the willow.
+    const herd = new T.Group();
+    herd.position.copy(alleyPigs.position);
+    for (const [x,z,yaw,scale] of [
+      [-.26,-.16,.42,.68],[.05,-.27,.35,.74],[.27,-.07,.50,.65],
+      [-.09,.08,.38,.71],[.2,.16,.45,.63],
+    ]) addStock(stock,'alley_hog',herd,materials,{x,z,yaw,scale});
+    alleyPigs.removeFromParent();
+    nwPigAlley.rig.add(herd);
+    herd.name = alleyPigs.name;
+    alleyPigs = herd;
   }
+
+  // The gate's west wall ends under a grove of ancient willows (04-08).
+  placeAsset('ne_willows', 'old_willow', -126.6, -4.45, {
+    yaw: 0, delay: .05, box: [1.45,.55],
+  });
 
   placeAsset('south_west_foreground', 'house', -128.9, 5.65, {
     yaw: 0.0,
@@ -298,6 +303,7 @@ export function buildMansionWest({gltfScene, sharedAssets, townsfolkAssets = nul
 
   // Enclosing east, west & south wings of the courtyard compound opposite the Mansion Gate,
   // with a prominent cut-paper tree standing right in the open center!
+  placeStock(stock,'yard_bamboo',{stage,materials,path,x:-124.57,z:6.52,scale:.91,yaw:.36,kind:'copse',radius:.19});
   const eastWing = placeAsset('south_flag_shops', 'house', -120.2, 6.95, {yaw: -Math.PI * 0.5, delay: 0.04, box: [0.80, 1.60]});
   eastWing.obj.scale.setScalar(0.58);
   const westWing = placeAsset('south_flag_shops', 'house', -125.6, 6.95, {yaw:  Math.PI * 0.5, delay: 0.04, box: [0.80, 1.60]});
@@ -327,7 +333,7 @@ export function buildMansionWest({gltfScene, sharedAssets, townsfolkAssets = nul
   const walkers = [
     ['official_red', -119.4, -0.15, -122.0, -0.35, 0.42, 0.4, 0.96],
     ['taoist_robe',  -120.0, 1.85,  -124.4, 1.75,  0.46, 1.7, 0.96],
-    ['monk_robe',    -122.8, -0.35, -125.6, -0.25, 0.38, 3.0, 0.96],
+    ['monk_robe',    -122.8, -0.35, -125.34, -0.25, 0.38, 3.0, 0.96],
     ['fan_stroller', -125.0, 1.80,  -128.6, 1.80,  0.44, 4.3, 0.96],
     ['woman_lotus',  -125.8, -0.25, -130.4, -0.25, 0.40, 5.1, 0.96],
   ].map(([role, x0, z0, x1, z1, speed, phase, scale]) =>
@@ -338,7 +344,7 @@ export function buildMansionWest({gltfScene, sharedAssets, townsfolkAssets = nul
     addArticulatedBeast({
       sharedAssets, materials, stage, scenery: root, path,
       bodyType: 'donkey', horse: false,
-      x0: -120.2, z0: 1.80, x1: -125.2, z1: 1.75, speed: 0.35, phase: 0.8, scale: 0.92,
+      x0: -120.2, z0: 1.29, x1: -125.2, z1: 1.22, speed: 0.35, phase: 0.8, scale: 0.92,
     }),
   ].filter(Boolean);
 
@@ -374,14 +380,14 @@ export function buildMansionWest({gltfScene, sharedAssets, townsfolkAssets = nul
 
     // 4. Dual sedans gentle in-place carrier sway + articulated bearers & lead horse
     const sedanActive = foldOpenness(sedansGroup);
-    const baseY = vehiclesAssets ? 0.24 : 0;
+    const baseY = sedansGroup.name==='dual_sedans_refined' ? carryLift : 0;
     if (sedanFront) {
-      sedanFront.position.y = baseY + Math.abs(Math.sin(motionTime * 2.4)) * 0.016 * sedanActive;
-      sedanFront.rotation.z = Math.sin(motionTime * 2.4) * 0.020 * sedanActive;
+      sedanFront.position.y = baseY + Math.abs(Math.sin(motionTime * 2.4)) * .004 * sedanActive;
+      sedanFront.rotation.z = Math.sin(motionTime * 2.4) * .005 * sedanActive;
     }
     if (sedanRear) {
-      sedanRear.position.y = baseY + Math.abs(Math.sin(motionTime * 2.4 + 0.9)) * 0.016 * sedanActive;
-      sedanRear.rotation.z = Math.sin(motionTime * 2.4 + 0.9) * 0.020 * sedanActive;
+      sedanRear.position.y = baseY + Math.abs(Math.sin(motionTime * 2.4 + 0.9)) * .004 * sedanActive;
+      sedanRear.rotation.z = Math.sin(motionTime * 2.4 + 0.9) * .005 * sedanActive;
     }
     for (const p of sedanEntourage) p.update(dt, motionTime);
     if (westBridgeWalker) westBridgeWalker.update(dt, motionTime);

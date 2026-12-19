@@ -31,6 +31,7 @@ export function createViews({ follow }) {
   }
   return {
     get index() { return index; },
+    get changing() { return t < 1; },
     get name() { return VIEWS[index].name; },
     next() { go(index + 1); return VIEWS[index].name; },
     set(i, snap = false) { go(i); if (snap) { t = 0.9999; } },

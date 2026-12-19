@@ -1,3 +1,6 @@
+import {scrollCamera} from '../src/scroll-camera.js';
+import {createFollowCamera} from '../src/paper/camera/follow.js';
+import {CONFIG} from '../src/paper/core/config.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -10,7 +13,7 @@ import {traveller} from '../src/scenes/01-countryside/traveller.js';
 import {createWharfPath,SEAM_X,WHARF_LEFT,road as wharfRoad} from '../src/scenes/02-wharf/terrain.js';
 import {
   BRIDGE_SEAM_X,BRIDGE_LEFT,BRIDGE_CENTER,BRIDGE_PEAK_Y,
-  bridgeToWorld,bridgeDeckY,dryLand,createBridgePath,
+  bridgeToWorld,worldToBridge,bridgeDeckY,dryLand,createBridgePath,
 } from '../src/scenes/03-rainbow-bridge/terrain.js';
 import {buildRainbowBridgeBase,createBridgePoints} from '../src/scenes/03-rainbow-bridge/index.js';
 import {buildEastNorth} from '../src/scenes/03-rainbow-bridge/east_north.js';
@@ -125,5 +128,64 @@ test('虹桥上下四处读画在 index.html 中均有对应文本且含合法 o
     assert.ok(html.includes(`id="${p.id}-text"`),`缺少虹桥读画节点 ${p.id}-text`);
     assert.ok(Array.isArray(p.objects) && p.objects.length>0,`${p.id} 缺少 objects`);
     assert.ok(Array.isArray(p.anchors) && p.anchors.length>0,`${p.id} 缺少 anchors`);
+  }
+});
+
+test('虹桥两岸木廊与大船分置拱后、拱前，船篙和桅杆随波摇摆时不穿梁、不搁岸',()=>{
+  const world=new Scene();
+  const stage=paperStage(world);
+  const path=createBridgePath();
+  const base=buildRainbowBridgeBase({gltfScene:bridgeGltf.scene,materials,stage,scenery:world});
+  const drama=buildBridgeDrama({gltfScene:dramaGltf.scene,materials,stage,scenery:world,path});
+  stage.setOverview(true);
+  const {x,z}=base.corrGroup.position;
+  assert.ok(worldToBridge(x,z).v<0);
+  assert.ok(!path.isWalkable(x,z));
+  const arch=base.bridgeGroup.getObjectByName('rainbow_bridge_arch');
+  arch.geometry.computeBoundingBox();
+  const beamEdge=arch.geometry.boundingBox.max.x;
+  const hull=drama.crisisBarge.getObjectByName('crisis_barge_body');
+  const points=hull.geometry.attributes.position;
+  const p=new Vector3();
+  for(let t=0;t<8;t+=.375){
+    drama.update(1/60,t);
+    hull.updateWorldMatrix(true,false);
+    let gap=Infinity,land=-Infinity,keel=Infinity;
+    for(let i=0;i<points.count;i++){
+      p.fromBufferAttribute(points,i).applyMatrix4(hull.matrixWorld);
+      gap=Math.min(gap,worldToBridge(p.x,p.z).v-beamEdge);
+      land=Math.max(land,dryLand(p.x,p.z));
+      if(Math.abs(points.getX(i))<=1.11)keel=Math.min(keel,p.y);
+    }
+    assert.ok(gap>.05, `船与梁端间隙 ${gap}，t=${t}`);
+    assert.ok(land<0, `船体越岸 ${land}，t=${t}`);
+    assert.ok(keel<0, `船底离水 ${keel}，t=${t}`);
+  }
+});
+
+test('虹桥五个跟随机位放大后，镜头保持在桥面上方且帽顶和脚都入画',t=>{
+  const keys=globalThis.window=new EventTarget();
+  t.after(()=>{delete globalThis.window});
+  const press=code=>keys.dispatchEvent(Object.assign(new Event('keydown'),{code}));
+  for(const aspect of [1190/770,390/820,2]){
+    const follow=createFollowCamera({aspect});
+    const view=scrollCamera(new EventTarget(),follow,{},null,{matches:false},()=>0,{...eastPaper,left:-157.2});
+    const hero={position:new Vector3(),velocity:new Vector3()};
+    for(let i=0;i<4;i++)press('Equal');
+    for(let u=-6;u<=6;u+=.5){
+      const {x,z}=bridgeToWorld(u,0);
+      hero.position.set(x,bridgeDeckY(u),z);
+      follow.snap(hero);
+      for(let k=0;k<5;k++){
+        press('KeyV');
+        for(let i=0;i<12;i++)view.update(.1,hero);
+        assert(follow.camera.position.y>hero.position.y+1,[aspect,u,k]);
+        for(const h of [0,CONFIG.TRAVELLER_HEIGHT]){
+          const p=new Vector3(x,hero.position.y+h,z).project(follow.camera);
+          assert(Math.abs(p.x)<1&&Math.abs(p.y)<1&&Math.abs(p.z)<1,[aspect,u,k,p.toArray()]);
+        }
+      }
+    }
+    view.dispose();
   }
 });

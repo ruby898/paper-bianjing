@@ -42,7 +42,7 @@ function sampleCurve(pts,x){
   const a=pts[i-1],b=pts[i];
   const t=(x-a[0])/(b[0]-a[0]);
   const w=.55*t+.45*ramp(t);
-  return a[1]+(b[1]-a[1])*w+.04*Math.sin(x*2.1);
+  return a[1]+(b[1]-a[1])*w+.04*Math.sin(Math.PI*t)*Math.sin(x*2.1);
 }
 
 export function northBank(x){
@@ -92,13 +92,7 @@ export function waterClearance(x,z){
   return Math.min(probe,northEdge(x,z),southEdge(x,z));
 }
 
-const pack=2*CONFIG.player.radius;
-export const bounds={
-  left:WHARF_LEFT+pack,
-  right:SEAM_X,
-  top:wharfPaper.top+CONFIG.TRAVELLER_HEIGHT*.7,
-  bottom:wharfPaper.bottom,
-};
+export const bounds = {left:wharfPaper.left, right:wharfPaper.right, top:wharfPaper.top, bottom:wharfPaper.bottom};
 
 export function createWharfPath(){
   const obstacles=[];

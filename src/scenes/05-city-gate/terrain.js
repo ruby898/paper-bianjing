@@ -75,17 +75,30 @@ export function moatWestBank(z) { return sampleCurve(moatWestPts, z); }
 // ---- Flat Timber Moat Bridge Contract (护城河平桥) ---------------------------------------------
 export const MOAT_BRIDGE_CENTER = {x: -139.55, z: 1.65};
 export const MOAT_BRIDGE_HALF_LEN = 2.65; // x in [-142.20, -136.90]
-export const MOAT_BRIDGE_HALF_W = 1.25;   // structural width 2.5u
+export const MOAT_BRIDGE_HALF_W = 1.48;   // structural width 2.96u
 export const MOAT_BRIDGE_WALK_W = 1.02;   // walkable clearance inside railings
 export const MOAT_BRIDGE_Y = 0.36;        // gentle elevated flat timber deck
 
+// Match the top edges of the Blender planks on both approaches.
+const rampSegments = 8;
+const rampRun = .65;
+const flatHalf = MOAT_BRIDGE_HALF_LEN - rampRun;
+const deckSections = [{left: -flatHalf, right: flatHalf, y: MOAT_BRIDGE_Y, slope: 0}];
+for (let i = 0; i < rampSegments; i++) {
+  const a = flatHalf + rampRun * i / rampSegments;
+  const b = flatHalf + rampRun * (i + 1) / rampSegments;
+  const ya = MOAT_BRIDGE_Y - (MOAT_BRIDGE_Y - .012) * ramp(i / rampSegments);
+  const yb = MOAT_BRIDGE_Y - (MOAT_BRIDGE_Y - .012) * ramp((i + 1) / rampSegments);
+  const slope = (yb - ya) / (b - a);
+  deckSections.push({left: a, right: b, y: ya, slope}, {left: -b, right: -a, y: yb, slope: -slope});
+}
+
 export function moatBridgeDeckY(x) {
-  const dx = Math.abs(x - MOAT_BRIDGE_CENTER.x);
-  if (dx >= MOAT_BRIDGE_HALF_LEN) return 0.012;
-  const flatHalf = MOAT_BRIDGE_HALF_LEN - 0.65;
-  if (dx <= flatHalf) return MOAT_BRIDGE_Y;
-  const t = (MOAT_BRIDGE_HALF_LEN - dx) / 0.65;
-  return 0.012 + (MOAT_BRIDGE_Y - 0.012) * ramp(t);
+  const dx = x - MOAT_BRIDGE_CENTER.x;
+  for (const section of deckSections) {
+    if (dx >= section.left && dx <= section.right) return section.y + section.slope * (dx - section.left);
+  }
+  return .012;
 }
 
 export function onMoatBridge(x, z, margin = 0) {
@@ -151,13 +164,7 @@ export function waterClearance(x, z) {
   return Math.min(probe, d);
 }
 
-const pack = 2 * CONFIG.player.radius;
-export const bounds = {
-  left: GATE_LEFT + pack,
-  right: GATE_SEAM_X,
-  top: gatePaper.top + CONFIG.TRAVELLER_HEIGHT * 0.7,
-  bottom: gatePaper.bottom,
-};
+export const bounds = {left:gatePaper.left, right:gatePaper.right, top:gatePaper.top, bottom:gatePaper.bottom};
 
 export function createCityGatePath() {
   const obstacles = [];
@@ -218,11 +225,20 @@ export function createCityGatePath() {
 
   function pickElevatedRay({origin: o, direction: d}) {
     if (!(d.y < 0) || !(o.y > 0)) return null;
-    const t = (MOAT_BRIDGE_Y - o.y) / d.y;
-    if (t < 0) return null;
-    const px = o.x + t * d.x, pz = o.z + t * d.z;
-    if (onMoatBridge(px, pz, 0.05) && isWalkable(px, pz)) return {x: px, z: pz};
-    return null;
+    // The first hit can be on a sloping plank. A single horizontal plane
+    // displaces oblique taps towards the bridge centre at either landing.
+    let nearest = Infinity;
+    for (const {left, right, y, slope} of deckSections) {
+      const rate = d.y - slope * d.x;
+      if (rate >= 0) continue;
+      const t = (y + slope * (o.x - MOAT_BRIDGE_CENTER.x - left) - o.y) / rate;
+      if (t < 0 || t >= nearest) continue;
+      const x = o.x + t * d.x, z = o.z + t * d.z;
+      const dx = x - MOAT_BRIDGE_CENTER.x;
+      if (dx < left - 1e-8 || dx > right + 1e-8 || !onMoatBridge(x, z, .05)) continue;
+      nearest = t;
+    }
+    return Number.isFinite(nearest) ? pick(o.x + nearest * d.x, o.z + nearest * d.z) : null;
   }
 
   function pickRay(ray) {

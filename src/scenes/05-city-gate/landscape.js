@@ -62,7 +62,7 @@ function drawMoatWater(ctx, rand) {
   ctx.save();
   for (const [depth, ink] of [
     [-0.18, '#949464'], [-0.13, '#c4ae7b'], [-0.07, '#93754f'], [-0.035, '#ecd5ab'],
-    [0, '#92c1ac'], [0.12, '#75ada0'], [0.32, '#64a19a'], [0.58, '#599995'],
+    [0, '#aebfa9'], [0.12, '#93b2a4'], [0.32, '#7ca59e'], [0.58, '#699b98'],
   ]) {
     moatPath(depth);
     ctx.fillStyle = ink;

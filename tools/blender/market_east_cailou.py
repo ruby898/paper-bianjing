@@ -12,7 +12,7 @@ Assets exported to public/scenes/04-riverside-market/east_cailou.glb:
   - loaded_cart        : High-spoked-wheel arched cargo cart piled with baskets/bundles + 2 bending loaders
   - tethered_horse     : Saddled horse/mule resting head-down outside wooden hitching fence + tail pivot
   - street_waiter      : Foreground waiter briskly carrying two ceramic bowls toward cailou
-  - adult_child        : Foreground robed adult gesturing alongside small child
+  - adult_child        : Foreground robed adult holding a child’s hand
   - straw_hat_peddler  : Foreground wide-straw-hat peddler holding pole hung with long wares + basket
   - wine_pavilion      : 04-02 A-grade 二层五开间酒楼 (steep grey-tile roof with ridge beasts, exposed triangular
                          gable timber truss, front & east lower eaves, 5-bay true-openwork lattice doors & wrap-around
@@ -37,7 +37,10 @@ from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/blender'))
-from card_lib import Card, export_glb, group, verify_glb  # noqa: E402
+from paper_beast import beast
+from paper_citizen import draw_body, sleeve
+from gesture_card import GestureCard as Card
+from card_lib import export_glb, group, verify_glb  # noqa: E402
 
 OUT = ROOT / 'public/scenes/04-riverside-market/east_cailou.glb'
 
@@ -224,53 +227,39 @@ def add_mini_person(c, cx, y0, cz, yaw=0.0, coat=robe_blue, trousers='463d38',
         torso_h = 0.24
     else:
         stride = 0.065 if arms in ('stride_bowls', 'stride_fan') else (0.04 if lean_fwd > 0.04 else 0.018)
-        limb((-stride, 0.01, -0.042), (0.0, 0.23, -0.042), 0.025, trousers)
-        limb((stride, 0.01, 0.042), (0.0, 0.23, 0.042), 0.025, trousers)
-        box(-stride + 0.015, 0.0, -0.042, 0.072, 0.026, 0.042, ink, ink)
-        box(stride + 0.015, 0.0, 0.042, 0.072, 0.026, 0.042, ink, ink)
         torso_y0 = 0.22
         torso_h = 0.25
 
     sh_x = lean_fwd
     sh_y = torso_y0 + torso_h
-    # Lower robe / tunic
-    box(lean_fwd * 0.25, torso_y0, 0.0, 0.11, torso_h * 0.46, 0.145, coat, coat, wood_dark)
-    # Upper chest
-    box(lean_fwd * 0.75, torso_y0 + torso_h * 0.42, 0.0, 0.105, torso_h * 0.60, 0.155, coat, coat, coat)
-    # Head
-    hx = sh_x + 0.022 + lean_fwd * 0.14
-    hy = sh_y + 0.055
-    box(hx, hy - 0.045, 0.0, 0.086, 0.092, 0.086, skin, skin, skin)
-    if hat == 'straw':
-        # Wide bamboo straw hat (宽檐斗笠)
-        top_p = xform(hx, hy + 0.12, 0.0)
-        segs = 10
-        r_hat = 0.185
-        for i in range(segs):
-            a0 = 2 * pi * i / segs
-            a1 = 2 * pi * (i + 1) / segs
-            p0 = xform(hx + r_hat * cos(a0), hy + 0.025, r_hat * sin(a0))
-            p1 = xform(hx + r_hat * cos(a1), hy + 0.025, r_hat * sin(a1))
-            c.panel([p0, p1, top_p], thatch_light if i % 2 == 0 else thatch)
-    elif hat == 'cap':
-        box(hx - 0.006, hy + 0.032, 0.0, 0.102, 0.068, 0.098, ink, ink)
-    else:
-        # Song topknot / scarf cap
-        box(hx - 0.008, hy + 0.032, 0.0, 0.094, 0.044, 0.092, hair, hair)
-        box(hx - 0.024, hy + 0.066, 0.0, 0.044, 0.038, 0.044, hair, hair)
+    # The crowd library faces +Z. Map to this chapter's +X convention.
+    draw_body(c, lambda x,y,z: xform(z,y,-x), coat, trousers,
+              shoulder=sh_y, lean=lean_fwd, seated=seated,
+              head_card=c.joint('glance', xform(sh_x+.016, sh_y+.006, 0), yaw),
+              stride=0 if seated else stride, child=scale<.72, turn=-.45 if scale<.72 else (.25 if arms=='stride_bowls' else 0),
+              hat='cap' if arms == 'stride_bowls' else hat, apron=arms=='stride_bowls')
 
     # Arms
     if arms == 'stride_bowls':
         # Both arms forward holding two ceramic bowls
-        limb((sh_x, sh_y - 0.04, -0.075), (sh_x + 0.15, sh_y - 0.09, -0.062), 0.021, coat)
-        limb((sh_x, sh_y - 0.04, 0.075), (sh_x + 0.15, sh_y - 0.09, 0.062), 0.021, coat)
-        # Two ceramic bowls in hands
-        box(sh_x + 0.18, sh_y - 0.10, -0.062, 0.065, 0.036, 0.065, cream, 'd5ccb2', 'b5aa8e')
-        box(sh_x + 0.18, sh_y - 0.10, 0.062, 0.065, 0.036, 0.065, cream, 'd5ccb2', 'b5aa8e')
+        for side in [-.062,.062]:
+            elbow = (sh_x+.072, sh_y-.108, side*1.35)
+            limb((sh_x, sh_y-.038, side*1.19), elbow, .024, coat)
+            limb(elbow, (sh_x+.145, sh_y-.089, side), .023, coat)
+            limb((sh_x+.125, sh_y-.094, side*1.1), (sh_x+.141, sh_y-.09, side), .024, '5e756f')
+            box(sh_x+.164, sh_y-.099, side, .048,.022,.035,skin,skin)
+            rings=[]
+            for h,r in [(-.08,.018),(-.05,.045),(-.046,.045),(-.046,.038),(-.056,.034)]:
+                ring=[xform(sh_x+.177+r*cos(i*pi/5),sh_y+h,side+r*sin(i*pi/5)) for i in range(10)]
+                if rings:
+                    for i in range(10):
+                        c.panel([rings[-1][i-1],rings[-1][i],ring[i],ring[i-1]],(cream,'52868c',cream,'c7cabc')[len(rings)-1])
+                rings.append(ring)
+            c.panel(rings[-1],'a26236')
     elif arms == 'stride_fan':
         # Right arm swinging with round fan, left arm swinging back
-        limb((sh_x, sh_y - 0.04, 0.078), (sh_x + 0.13, sh_y - 0.10, 0.095), 0.021, coat)
-        limb((sh_x, sh_y - 0.04, -0.078), (sh_x - 0.09, sh_y - 0.14, -0.082), 0.021, coat)
+        sleeve(c, xform, (sh_x, sh_y - 0.04, 0.078), (sh_x + 0.13, sh_y - 0.10, 0.095), coat, skin)
+        sleeve(c, xform, (sh_x, sh_y - 0.04, -0.078), (sh_x - 0.09, sh_y - 0.14, -0.082), coat, skin)
         # Round fan (团扇)
         fan_c = xform(sh_x + 0.18, sh_y - 0.05, 0.11)
         fsegs = 8
@@ -280,26 +269,36 @@ def add_mini_person(c, cx, y0, cz, yaw=0.0, coat=robe_blue, trousers='463d38',
             p0 = xform(sh_x + 0.18 + 0.065 * cos(a0), sh_y - 0.05 + 0.065 * sin(a0), 0.11)
             p1 = xform(sh_x + 0.18 + 0.065 * cos(a1), sh_y - 0.05 + 0.065 * sin(a1), 0.11)
             c.panel([fan_c, p0, p1], cream if i % 2 == 0 else plaster)
+    elif arms in ('guide_child','take_hand'):
+        # Both palms meet at (-.079,.248,.127) in the pair's coordinates.
+        side = 1 if arms=='guide_child' else -1
+        wrist = (-.070,.265,.119) if side==1 else (.083,.416,-.12)
+        sleeve(c, xform, (0,.43,side*.078), wrist, coat, skin)
+        sleeve(c, xform, (0,.43,-side*.078), (.041,.285,-side*.092), coat, skin)
     elif arms == 'gesture':
         # One arm raised gesturing forward-right, other relaxed
-        limb((sh_x, sh_y - 0.04, 0.078), (sh_x + 0.14, sh_y - 0.01, 0.095), 0.022, coat)
-        limb((sh_x, sh_y - 0.04, -0.078), (sh_x + 0.02, sh_y - 0.18, -0.082), 0.022, coat)
+        pivot = (sh_x, sh_y - 0.04, 0.078)
+        sleeve(c.joint('offer', xform(*pivot), yaw), xform, pivot,
+               (sh_x + 0.14, sh_y - 0.01, 0.095), coat, skin)
+        sleeve(c, xform, (sh_x, sh_y - 0.04, -0.078), (sh_x + 0.02, sh_y - 0.18, -0.082), coat, skin)
     elif arms == 'load':
         # Both arms reaching down-forward to tie/lift cargo bundle
-        limb((sh_x, sh_y - 0.04, -0.075), (sh_x + 0.15, sh_y - 0.17, -0.045), 0.022, coat)
-        limb((sh_x, sh_y - 0.04, 0.075), (sh_x + 0.15, sh_y - 0.17, 0.045), 0.022, coat)
+        sleeve(c, xform, (sh_x, sh_y - 0.04, -0.075), (sh_x + 0.15, sh_y - 0.17, -0.045), coat, skin)
+        sleeve(c, xform, (sh_x, sh_y - 0.04, 0.075), (sh_x + 0.15, sh_y - 0.17, 0.045), coat, skin)
     elif arms == 'cup':
         # Holding wine cup / flagon up in front
-        limb((sh_x, sh_y - 0.04, 0.072), (sh_x + 0.12, sh_y - 0.05, 0.045), 0.021, coat)
-        limb((sh_x, sh_y - 0.04, -0.072), (sh_x + 0.09, sh_y - 0.10, -0.045), 0.021, coat)
+        sleeve(c, xform, (sh_x, sh_y - 0.04, -0.072), (sh_x + 0.09, sh_y - 0.10, -0.045), coat, skin)
+        pivot = (sh_x, sh_y - 0.04, 0.072)
+        c = c.joint('sip', xform(*pivot), yaw)
+        sleeve(c, xform, pivot, (sh_x + 0.12, sh_y - 0.05, 0.045), coat, skin)
         box(sh_x + 0.14, sh_y - 0.06, 0.045, 0.038, 0.048, 0.038, cream, 'c7bda3')
     elif arms == 'peddler':
         # Left arm raised holding ware-rack pole, right arm down holding basket
-        limb((sh_x, sh_y - 0.04, -0.078), (sh_x + 0.14, sh_y + 0.03, -0.085), 0.022, coat)
-        limb((sh_x, sh_y - 0.04, 0.078), (sh_x + 0.04, sh_y - 0.18, 0.095), 0.022, coat)
+        sleeve(c, xform, (sh_x, sh_y - 0.04, -0.078), (sh_x + 0.14, sh_y + 0.03, -0.085), coat, skin)
+        sleeve(c, xform, (sh_x, sh_y - 0.04, 0.078), (sh_x + 0.04, sh_y - 0.18, 0.095), coat, skin)
     else:
         for sz in (-0.078, 0.078):
-            limb((sh_x, sh_y - 0.04, sz), (sh_x + 0.04, sh_y - 0.18, sz), 0.021, coat)
+            sleeve(c, xform, (sh_x, sh_y - 0.04, sz), (sh_x + 0.04, sh_y - 0.18, sz), coat, skin)
 
 
 def make_foldable(ob, parent, delay=0.12, flat_height=0.04):
@@ -780,18 +779,8 @@ def build_tethered_horse():
     root = group('tethered_horse')
     c = Card()
 
-    # Barrel body (facing -X, resting head-down)
-    add_box_3d(c, 0.0, 0.42, 0.0, 0.62, 0.26, 0.22, horse_coat, horse_coat, horse_dark)
-    # Rump & chest rounding
-    add_box_3d(c, 0.28, 0.40, 0.0, 0.14, 0.24, 0.20, horse_coat, horse_dark)
-    add_box_3d(c, -0.28, 0.43, 0.0, 0.14, 0.24, 0.20, horse_coat, horse_dark)
-    # Saddle blanket & wooden Song saddle (鞍鞯)
-    add_box_3d(c, -0.02, 0.58, 0.0, 0.28, 0.12, 0.25, red_trim, red_trim, red_dark)
-    add_box_3d(c, -0.02, 0.68, 0.0, 0.18, 0.06, 0.18, wood_dark, wood)
-    # 4 legs planted calmly
-    for lx, lz in ((-0.22, -0.075), (-0.22, 0.075), (0.24, -0.075), (0.24, 0.075)):
-        add_pole_3d(c, (lx, 0.44, lz), (lx, 0.02, lz), 0.024, horse_dark, horse_coat)
-        add_box_3d(c, lx, 0.0, lz, 0.052, 0.032, 0.048, ink, ink)
+    beast(c,0,0,0,pi,horse_coat,horse_dark,1.07,'horse',saddle=True,
+          skip_head=True,skip_tail=True)
     # Lowered neck & resting head (低头休憩)
     add_pole_3d(c, (-0.28, 0.54, 0.0), (-0.48, 0.34, 0.0), 0.052, horse_coat, horse_dark)
     # Mane strip along lowered neck
@@ -813,7 +802,7 @@ def build_tethered_horse():
     add_pole_3d(tc, (0.0, 0.0, 0.0), (0.10, -0.26, 0.0), 0.022, horse_mane, horse_mane)
     tail_ob = tc.export('tethered_horse_tail')
     tail_ob.parent = body_ob
-    tail_ob.location = (0.34, 0.0, 0.56)
+    tail_ob.location = (.309, 0, .558)
 
     return root
 
@@ -830,13 +819,13 @@ def build_foreground_figures():
     wob = wc.export('street_waiter_body')
     make_foldable(wob, w_root, delay=0.06, flat_height=0.035)
 
-    # 7b. adult_child (穿长袍抬手示意的大人 + 身旁垂髫孩童)
+    # 7b. adult_child (长袍大人牵着垂髫孩童)
     ac_root = group('adult_child')
     ac = Card()
-    add_mini_person(ac, 0.0, 0.0, 0.0, yaw=0.25, coat=robe_brown, trousers='423832',
-                    arms='gesture', scale=1.02)
-    add_mini_person(ac, -0.22, 0.0, 0.08, yaw=0.15, coat=robe_ochre, trousers='4a4038',
-                    scale=0.58)
+    add_mini_person(ac, 0.0, 0.0, 0.0, yaw=0, coat=robe_brown, trousers='423832',
+                    arms='guide_child', scale=1)
+    add_mini_person(ac, -.14, 0, .205, yaw=0, coat=robe_ochre, trousers='4a4038',
+                    arms='take_hand', scale=.60)
     acob = ac.export('adult_child_body')
     make_foldable(acob, ac_root, delay=0.07, flat_height=0.035)
 

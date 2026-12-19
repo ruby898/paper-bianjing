@@ -11,4 +11,10 @@ export const shots = {
   '02-02': {page:'wharf-barge',dir:'02-wharf',feet:[-53,-1],width:1450,height:810,x:-53.2,z:-.8,pitch:29,distance:36,fov:13.5,unfold:true},
   '02-03': {page:'wharf-tracker',dir:'02-wharf',feet:[-64,-2],width:1250,height:620,x:-64.5,z:-1.6,pitch:28,distance:35,fov:12.2,unfold:true},
   '02-04': {page:'wharf-scull',dir:'02-wharf',feet:[-69,-2],width:1275,height:660,x:-69.5,z:3.2,pitch:28,distance:34,fov:13.0,unfold:true},
+  '06-01': {page:'street-1',dir:'06-city-street',feet:[-160.1,.56],width:1050,height:1800,x:-160.1,z:-1.44,pitch:35,distance:45,fov:12.7,unfold:true},
+  '06-02': {page:'street-2',dir:'06-city-street',feet:[-165.72,.56],width:950,height:1800,x:-165.78,z:-.74,yaw:-4,pitch:41,distance:45,fov:13.46,unfold:true},
+  '06-03': {page:'street-3',dir:'06-city-street',feet:[-169.87,.56],width:1000,height:1800,x:-169.69,z:-.44,yaw:4,pitch:39,distance:45,fov:13.55,unfold:true},
+  '06-04': {page:'street-4',dir:'06-city-street',feet:[-174.31,.56],width:850,height:1800,x:-174.31,z:0.0,pitch:38,distance:45,fov:14.35,unfold:true},
+  '06-05': {page:'street-5',dir:'06-city-street',feet:[-178.04,.56],width:750,height:1800,x:-178.04,z:-1.19,pitch:24,distance:45,fov:12.15,unfold:true},
+  '06-06': {page:'street-6',dir:'06-city-street',feet:[-180.7,.56],width:540,height:1800,x:-180.7,z:-0.89,pitch:33,distance:45,fov:12.2,unfold:true},
 };

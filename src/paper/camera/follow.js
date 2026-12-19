@@ -39,7 +39,7 @@ export function createFollowCamera({ aspect = 16 / 9, world } = {}) {
   // offsets are added to the active pose (so they compose with the V views) and are critically damped: no jerk.
   // Off for steep poses (map) and while the atlas page is open.
   const AS = C.assist || { enabled: false };
-  const AS_HEIGHTS = [0.35, 0.65, 0.95]; // fractions of TRAVELLER_HEIGHT: thigh, chest, hat
+  const AS_HEIGHTS = [0.08, 0.25, 0.65, 0.95]; // fractions of TRAVELLER_HEIGHT: ankle, knee, chest, hat
   let aYaw = 0; let aPitch = 0; let aYawV = 0; let aPitchV = 0; // eased offsets (degrees) and their rates
   let gYaw = 0; let gPitch = 0; // goals
   let occT = 0; let clearT = 0; let checkT = 0; let heldT = 0;
@@ -51,9 +51,10 @@ export function createFollowCamera({ aspect = 16 / 9, world } = {}) {
     idleTime = 0;
     occT = clearT = checkT = 0;
   }
+  let frameEye = null;
   let gate = null; // optional () => boolean: true = assist paused (atlas page open)
   const _cam = new THREE.Vector3();
-  /** Rays (of 3) from the figure to where the lens would stand with these offsets that a large piece blocks. */
+  /** Rays (of 4) from the figure to where the lens would stand with these offsets that a large piece blocks. */
   function assistBlocked(traveller, yawOff, pitchOff) {
     const w = world;
     if (!w || !w.sightBlocked) return 0;
@@ -61,6 +62,7 @@ export function createFollowCamera({ aspect = 16 / 9, world } = {}) {
     const pitch = Math.min(80, pose.pitchDeg + pitchOff) * DEG;
     const h = Math.cos(pitch) * pose.distance;
     _cam.set(target.x + Math.sin(yaw) * h, target.y + Math.sin(pitch) * pose.distance, target.z + Math.cos(yaw) * h);
+    if (frameEye) frameEye(_cam, target, traveller.position, pose.fov);
     let n = 0;
     for (let i = 0; i < AS_HEIGHTS.length; i++) {
       const ox = traveller.position.x; const oy = traveller.position.y + CONFIG.TRAVELLER_HEIGHT * AS_HEIGHTS[i]; const oz = traveller.position.z;
@@ -104,7 +106,7 @@ export function createFollowCamera({ aspect = 16 / 9, world } = {}) {
         const step = force ? 0 : (AS.interval ?? 0.1);
         checkT = AS.interval ?? 0.1;
         const baseN = assistBlocked(traveller, 0, 0);
-        const hidden = baseN >= 2; // two of thigh / chest / hat covered
+        const hidden = baseN >= 2; // two of ankle / knee / chest / hat covered
         if (hidden) { occT += step; clearT = 0; } else { clearT += step; occT = 0; }
         if (gYaw === 0 && gPitch === 0) {
           if (hidden && (force || occT >= (AS.delay ?? 0.4))) assistPick(traveller, baseN);
@@ -272,6 +274,8 @@ export function createFollowCamera({ aspect = 16 / 9, world } = {}) {
     /** Distance from the camera to focusPoint (world units) - for depth-of-field. */
     get focusDistance() { return camera.position.distanceTo(focusPoint); },
     get pose() { return pose; },
+    /** Apply the same page-edge pan to each candidate as to the displayed eye. */
+    setAssistFrame(fn) { frameEye = fn; },
     /** Pause sight assist when fn() returns true, such as while the atlas page is open. */
     setAssistGate(fn) { gate = fn || null; },
     reconsider,
@@ -330,7 +334,11 @@ export function createFollowCamera({ aspect = 16 / 9, world } = {}) {
     },
     /** Override any of {distance,pitchDeg,yawDeg,fov,lookAhead,smoothTime,screenUp,screenRight,targetHeight,driftAmp}; null restores the defaults. */
     setPose(overrides) {
-      pose = { ...C, ...(overrides || {}) };
+      // Keep testing as a V glide reveals new roofs. The idle timer should
+      // start once the lens settles, even if the traveller stood still.
+      const next = { ...C, ...(overrides || {}) };
+      if (Math.abs(next.distance - pose.distance) > .01 || Math.abs(next.yawDeg - pose.yawDeg) > .1) idleTime = 0;
+      pose = next;
     },
     setAspect(a) {
       if (camera.aspect !== a) reconsider();

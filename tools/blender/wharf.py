@@ -18,6 +18,7 @@ from mathutils import Quaternion
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from parts import group, hinges
+from paper_citizen import draw_body, sleeve, trouser_leg
 
 OUT = Path(__file__).resolve().parents[2] / 'public/scenes/02-wharf/paper.glb'
 if not bpy.app.background:
@@ -692,35 +693,9 @@ def build_barge(name, length=3.45, width=1.02, has_mast=False, has_oar=False):
 # ---- 9. Slotted-Card Figures (按 actors.py 标准制作的人物纸偶：躯干+衣袖+双面头+双腿) ---------
 def make_slotted_figure(name, coat_col, lean=.0, carry_sack=False, carry_pole=False, sitting=False, standing=False, rope_hook=False):
     root = group(name)
-    # 1. Slotted Torso + Head (profile card + perpendicular front card, double-sided ink)
     body = Card()
-    y0 = .18 if sitting else .22
-    # Side profile torso
-    body.profile([(-.072, y0), (.072, y0), (.065 - lean, .46), (-.065 - lean, .46)], coat_col, .018)
-    for s in (-1, 1):
-        print_line(body, (-.066 - lean * .4, y0 + .10), (.066 - lean * .4, y0 + .10), .022, bark, .013 * s)
-    # Crosswise front/back torso panel tilted to match forward lean cleanly.
-    first = len(body.vertices)
-    body.profile([(-.070, y0), (.070, y0), (.062, .455), (-.062, .455)], coat_col, .016)
-    body.turn(first, pi / 2, 0)
-    for i in range(first, len(body.vertices)):
-        x, y, z = body.vertices[i]
-        t = max(0, min(1, (z - y0) / (.46 - y0)))
-        body.vertices[i] = (x - lean * t, y, z)
-    # Head profile + crosswise face card + dyed-through dark hair edges (no white cross on top!).
-    hx = -lean * 1.15
-    body.profile(oval(hx, .535, .054, .062), skin, .018)
-    body.profile([(-.055 + hx, .548), (.055 + hx, .548), (.058 + hx, .602), (-.048 + hx, .604)],
-                 hair, .022, edge_color=hair_edge)
-    for s in (-1, 1):
-        body.add(oval(hx - .026, .542, .009, .011, 0, 8), '2d2522', .014 * s)
-    first = len(body.vertices)
-    body.profile(oval(0, .535, .050, .058), skin, .016)
-    body.profile([(-.052, .550), (.052, .550), (.054, .602), (-.054, .602)],
-                 hair, .020, edge_color=hair_edge)
-    for ex in (-.022, .022):
-        body.add(oval(ex, .540, .008, .010, 0, 8), '2d2522', .013)
-    body.turn(first, pi / 2, hx)
+    draw_body(body,lambda x,y,z:(-z,y,x),coat_col,'483e39',
+              lean=lean,half=True,shoulder=.46,hat='straw' if carry_pole else 'cap')
 
     if carry_sack:
         # Slim tied hemp grain sack resting snugly on the back below the head.
@@ -731,26 +706,24 @@ def make_slotted_figure(name, coat_col, lean=.0, carry_sack=False, carry_pole=Fa
             body.panel([(sx - sw, sy, s * sd), (sx + sw, sy, s * sd), (sx + sw, sy + sh, s * sd), (sx - sw, sy + sh, s * sd)], sack_col)
             body.panel([(sx + s * sw, sy, -sd), (sx + s * sw, sy, sd), (sx + s * sw, sy + sh, sd), (sx + s * sw, sy + sh, -sd)], sack_dark)
     if carry_pole:
+        first=len(body.vertices)
         body.profile(stroke([(-.46, .44), (0, .48), (.46, .44)], .022), bamboo, .016)
         for bx in (-.40, .40):
             body.profile([(-.07 + bx, .18), (.07 + bx, .18), (.09 + bx, .30), (-.09 + bx, .30)], sack_col, .024)
             print_line(body, (bx, .30), (bx, .44), .012, bark, .016)
+        for i in range(first,len(body.vertices)):
+            x,y,h=body.vertices[i]
+            body.vertices[i]=(x,y-.082,h)
     bob = body.export(f'{name}_body')
     bob.parent = root
 
     # 2. Two Separate Sleeves / Arms (raises up to steady sack, forward to pull rope, or hangs naturally)
     for side, sy in (('l', .082), ('r', -.082)):
         arm = Card()
-        if carry_sack:
-            # Arms reach back and slightly down to steady the grain sack on the back.
-            arm.profile([(-.028, .015), (.028, .015), (.088, -.085), (.038, -.115)], coat_col, .016)
-            arm.profile(oval(.072, -.098, .022, .022), skin, .016)
-        elif rope_hook:
-            arm.profile([(-.03, .02), (.03, .02), (-.11, -.08), (-.14, -.03)], coat_col, .016)
-            arm.profile(oval(-.13, -.06, .024, .024), skin, .016)
-        else:
-            arm.profile([(-.035, .02), (.035, .02), (.042, -.16), (-.048, -.15)], coat_col, .016)
-            arm.profile(oval(-.01, -.17, .024, .026), skin, .016)
+        wrist=(.079,-.064,0) if carry_sack else (-.118,-.049,0) if rope_hook else (-.021,-.142,0)
+        if carry_pole and side=='r':
+            wrist=(-.132,.032,0)
+        sleeve(arm,lambda x,y,z:(x,y,z),(0,0,0),wrist,coat_col)
         aob = arm.export(f'{name}_arm_{side}')
         aob.parent = root
         aob.location = (-lean * .8, sy, .42)
@@ -763,20 +736,14 @@ def make_slotted_figure(name, coat_col, lean=.0, carry_sack=False, carry_pole=Fa
         stool.profile(rect(.05, 0, .03, .15), wood, .020)
         sob = stool.export(f'{name}_stool')
         sob.parent = root
+    if sitting or not standing:
+        hip=.183 if sitting else .23
         for side, sy in (('l', .036), ('r', -.036)):
             leg = Card()
-            leg.profile([(-.02, .18), (.03, .18), (-.08, .12), (-.10, 0), (-.05, 0), (-.04, .11)], '443a35', .016)
+            trouser_leg(leg,hip,sitting)
             lob = leg.export(f'{name}_leg_{side}')
             lob.parent = root
-            lob.location = (0, sy, 0)
-    elif not standing:
-        for side, sy in (('l', .034), ('r', -.034)):
-            leg = Card()
-            leg.profile([(-.032, -.22), (.032, -.22), (.036, 0), (-.036, 0)], '483e39', .016)
-            leg.profile([(-.058, -.235), (.034, -.235), (.034, -.19), (-.048, -.19)], ink, .018)
-            lob = leg.export(f'{name}_leg_{side}')
-            lob.parent = root
-            lob.location = (0, sy, .23)
+            lob.location = (0,sy,hip)
 
     if rope_hook:
         hook = bpy.data.objects.new(f'{name}_rope_hook', None)
@@ -815,31 +782,15 @@ def build_props_and_trees():
 
     # Boatman deeply leaning forward over the +y_depth gunwale holding the tilted bucket & pouring water!
     bx = .48
-    # Legs planted on open foredeck (y_depth = 0.08, z = 0.10..0.28)
-    for sx in (-.036, .036):
-        c.panel([(bx + sx - .022, .10, .06), (bx + sx + .022, .10, .06),
-                 (bx + sx + .022, .28, .05), (bx + sx - .022, .28, .05)], '483e39')
-        c.panel([(bx + sx - .022, .10, .11), (bx + sx + .022, .10, .11),
-                 (bx + sx + .022, .28, .10), (bx + sx - .022, .28, .10)], '483e39')
-    # Deeply bent torso leaning toward +y_depth (from y=0.05, z=0.28 to shoulders y=0.26, z=0.36)
-    c.panel([(bx - .068, .28, .04), (bx + .068, .28, .04), (bx + .064, .37, .26), (bx - .064, .37, .26)], '4f6e6f')
-    c.panel([(bx - .068, .22, .06), (bx + .068, .22, .06), (bx + .064, .30, .26), (bx - .064, .30, .26)], '3c5556')
-    for s in (-1, 1):
-        c.panel([(bx + s * .066, .22, .05), (bx + s * .066, .28, .04),
-                 (bx + s * .064, .37, .26), (bx + s * .064, .30, .26)], '4f6e6f')
-    # Bent head looking down at the bucket (raised slightly for clear silhouette from isometric view)
-    c.panel([(bx - .044, .33, .27), (bx + .044, .33, .27), (bx + .044, .41, .33), (bx - .044, .41, .33)], skin)
-    c.panel([(bx - .046, .39, .25), (bx + .046, .39, .25), (bx + .046, .44, .33), (bx - .046, .44, .33)], hair)
-    for s in (-1, 1):
-        c.panel([(bx + s * .044, .33, .26), (bx + s * .044, .40, .25),
-                 (bx + s * .044, .41, .33), (bx + s * .044, .34, .34)], skin)
-    # Two arms reaching forward & down from shoulders (y=0.25, z=0.34) directly onto the bucket sides (y=0.39, z=0.23)
-    for s in (-1, 1):
-        ax0, ax1 = bx + s * .064, bx + s * .058
-        c.panel([(ax0 - .020, .35, .24), (ax0 + .020, .35, .24),
-                 (ax1 + .018, .24, .39), (ax1 - .018, .24, .39)], '4f6e6f')
-        c.panel([(ax1 - .018, .21, .37), (ax1 + .018, .21, .37),
-                 (ax1 + .018, .25, .41), (ax1 - .018, .25, .41)], skin)
+    # Lean from the hips. Keep the soles planted and align the hands
+    # with opposite sides of the bucket instead of the gunwale.
+    def leaning(x,y,z):
+        a=max(0,y-.205)
+        return (bx+x*.88,.10+.88*(y-a*.58-z*.80),.077+.88*(min(y,.205)*.04+a*.86+z*.52))
+    draw_body(c,leaning,'4f6e6f','483e39',stride=.012)
+    for side in (-1,1):
+        sleeve(c,lambda x,y,z:(x,y,z),leaning(side*.073,.432,0),
+               (bx+side*.057,.249,.375),'4f6e6f')
 
     # Round 8-sided tapered wooden water bucket tilted sharply downward (tilt = 2.05 rad) held cleanly by both hands!
     by, bz = .35, .25

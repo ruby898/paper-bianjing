@@ -1,8 +1,8 @@
+import {addStock, placeStock} from '../../paper/actors/stock.js';
 import * as T from 'three';
 import {plant, foldOpenness} from '../01-countryside/stage.js';
 import {dryLand} from './terrain.js';
 import {addArticulatedWalker} from './motion.js';
-import {plantCutPaperTree} from '../../paper/actors/trees.js';
 
 function cloneAsset(source, name, materials) {
   const src = source.getObjectByName(name);
@@ -17,7 +17,7 @@ function cloneAsset(source, name, materials) {
   return obj;
 }
 
-export function buildRiverbendTeahouse({gltfScene, sharedAssets, townsfolkAssets = null, treeAssets = null, materials, stage, scenery, path}) {
+export function buildRiverbendTeahouse({gltfScene, stock = null, sharedAssets, townsfolkAssets = null, materials, stage, scenery, path}) {
   const root = new T.Group();
   root.name = 'market-riverbend-teahouse';
   scenery.add(root);
@@ -69,8 +69,10 @@ export function buildRiverbendTeahouse({gltfScene, sharedAssets, townsfolkAssets
   // 04-03: Bian Riverbend & Moored Fleet (6 distinct boats + NW bank cottages & 2 bank walkers)
   // ===============================================================================================
   const boats = [];
-  function addBoat(assetName, x, z, yaw, phase, amp = 0.018, bobAmp = 0.012) {
-    const rig = cloneAsset(gltfScene, assetName, materials);
+  function addBoat(assetName, x, z, yaw, phase, amp = 0.018, bobAmp = 0.012, prototype = null) {
+    const rig = prototype && stock ? new T.Group() : cloneAsset(gltfScene, assetName, materials);
+    if (prototype) addStock(stock,prototype,rig,materials);
+
     const obj = foldActor(fleetGroup, rig, 'boat', 0.025);
     obj.position.set(x, 0.03, z);
     obj.rotation.y = yaw;
@@ -99,8 +101,9 @@ export function buildRiverbendTeahouse({gltfScene, sharedAssets, townsfolkAssets
   addBoat('skiff_6_north', -103.4, -6.20, -0.52, 4.0, 0.022, 0.013);
 
   // 7. North-bank long moored barge & upper-river approaching barge east of the bend (04-00-overview.png top-right)
-  addBoat('barge_1_mast', -95.4, -2.55, -0.14, 1.9, 0.016, 0.010);
-  addBoat('barge_2_small', -98.7, -3.75, -0.26, 3.3, 0.019, 0.012);
+  // Repeated distant boats share the same bobbing rig as the hero vessels.
+  addBoat('barge_1_mast', -95.4, -2.55, -0.14, 1.9, 0.016, 0.010, 'towed_lighter');
+  addBoat('barge_2_small', -98.7, -3.75, -0.26, 3.3, 0.019, 0.012, 'rush_skiff');
 
   // NW bank waterside cottages & 2 bank pedestrians near gangplank landing
   placeBuilding(fleetGroup, 'nw_cottage_a', 'house', -109.0, -4.75, -0.58, 0.82, 0.56);
@@ -127,18 +130,26 @@ export function buildRiverbendTeahouse({gltfScene, sharedAssets, townsfolkAssets
   // Main road corridor |z - road(x)| <= 1.15 stays 100% walkable & unobstructed!
   // ===============================================================================================
   // A-grade riverside teahouse (north of road, facing south toward street)
-  placeBuilding(teahouseGroup, 'riverside_teahouse', 'inn', -108.2, -1.20, -0.18, 1.72, 1.05);
+  const house = placeBuilding(teahouseGroup, 'riverside_teahouse', 'inn', -108.2, -1.20, -0.18, 1.72, 1.05);
+  const tea = house.getObjectByName('riverside_teahouse_body');
+  // The vacant west tables sit 1 cm lower than the indoor tables.
+  const indoor = .12 + .282, outdoor = .12 + .272;
+  addStock(stock,'pitcher_stove',tea,materials,{x:-1.55,y:outdoor,z:-.035,scale:.86});
+  addStock(stock,'bamboo_tray',tea,materials,{x:-1.52,y:outdoor,z:.62,scale:.87});
+  addStock(stock,'tea_cup',tea,materials,{x:-1.52,y:outdoor+.033,z:.62,scale:.84});
+  addStock(stock,'wide_dish',tea,materials,{x:-.58,y:indoor,z:.02});
+  addStock(stock,'tea_cup',tea,materials,{x:.53,y:indoor,z:.06});
+  addStock(stock,'wine_ewer',tea,materials,{x:.71,y:indoor,z:-.04,scale:.76});
+  addStock(stock,'round_stool',tea,materials,{x:.04,y:.12,z:.70,scale:.92});
+  addStock(stock,'pail_staves',tea,materials,{x:1.19,y:.12,z:.02,scale:.9});
 
   // East annex: reed-mat shelter with seated vendor, big dark umbrella, boat-pointing man & 2 passersby
   placeBuilding(teahouseGroup, 'teahouse_east_annex', 'inn', -105.5, -0.45, -0.26, 0.92, 0.85);
 
   // Iconic gnarled corner tree with dark trunk knot anchoring 04-04 / 04-05 boundary
-  if (treeAssets && treeAssets.getObjectByName('song_old_pine')) {
-    plantCutPaperTree(stage, treeAssets, materials, 'song_old_pine', -111.05, -1.25, 1.24, 0.05);
-  } else {
-    placeFoldable(teahouseGroup, 'hollow_ancient_tree', 'tree', -111.05, -1.25, 0.05);
-  }
+  placeFoldable(teahouseGroup, 'hollow_ancient_tree', 'old_willow', -111.05, -1.25, 0.05);
   path.addCircle(-111.05, -1.25, 0.42);
+  placeStock(stock,'grazing_pony',{stage,materials,path,x:-110.62,z:-.38,yaw:.36,scale:1.03,kind:'townsfolk',box:[.40,.14]});
 
   // Carrying-pole porter along south edge of teahouse main street (posed in place; articulated walkers stroll past)
   const streetPorterRig = cloneAsset(gltfScene, 'market_street_porter', materials);
@@ -152,7 +163,11 @@ export function buildRiverbendTeahouse({gltfScene, sharedAssets, townsfolkAssets
     [-107.2, 3.60, 0.15],
     [-105.9, 3.90, -0.22],
   ]) {
-    placeFoldable(teahouseGroup, 'south_eave_umbrella', 'bale', ux, uz, uyaw);
+    if (stock) {
+      const parasol = placeStock(stock,'market_parasol',{stage,materials,x:ux,z:uz,yaw:uyaw,scale:1.11});
+      parasol.getObjectByName('market_parasol').material = materials.paper({vary:false,color:0x625862});
+      placeStock(stock,'rest_seat',{stage,materials,x:ux,z:uz-.14,yaw:uyaw,scale:.79});
+    } else placeFoldable(teahouseGroup, 'south_eave_umbrella', 'bale', ux, uz, uyaw);
     path.addCircle(ux, uz, 0.38);
   }
 
@@ -164,7 +179,9 @@ export function buildRiverbendTeahouse({gltfScene, sharedAssets, townsfolkAssets
   placeBuilding(teahouseGroup, 'south_roof_sw_gable', 'house', -110.7, 6.95,  0.06, 1.05, 0.96);
 
   // ---- North-West & South Margin Extensions (疏朗庭院树与远景村舍，不压边不叠屋) --------------
-  placeBuilding(fleetGroup, 'nw_cottage_a', 'house', -110.7, -8.15, -0.25, 0.82, 0.56);
+  if (stock) {
+    placeStock(stock,'yard_cottage',{stage,materials,path,x:-110.7,z:-8.15,yaw:-.25,kind:'house',box:[.82,.56]});
+  } else placeBuilding(fleetGroup, 'nw_cottage_a', 'house', -110.7, -8.15, -0.25, 0.82, 0.56);
   for (const [kind, x, z, size, ang] of [
     ['willow',     -109.0, -8.05, 0.86,  0.20],
     ['bank_tree',  -106.5,  7.95, 0.88, -0.25],
@@ -177,9 +194,9 @@ export function buildRiverbendTeahouse({gltfScene, sharedAssets, townsfolkAssets
   // Lively Fold-Gated Animations (gliding sculling barge + articulated walking street townsfolk)
   // ===============================================================================================
   const walkers = [
-    ['scholar_white', -104.6, 3.60, -108.4, 2.60, 0.44, 0.2, 0.96],
+    ['scribe_scroll', -104.6, 3.60, -106.78, 3.02, 0.44, 0.2, 0.96],
     ['porter_pole',   -106.0, 1.30, -110.2, 0.30, 0.40, 1.7, 0.96],
-    ['woman_ochre',   -108.6, 2.55, -111.4, 1.95, 0.46, 3.0, 0.96],
+    ['flower_seller',   -108.6, 2.55, -111.4, 1.95, 0.46, 3.0, 0.96],
   ].map(([role, x0, z0, x1, z1, speed, phase, scale]) =>
     addArticulatedWalker({sharedAssets, townsfolkAssets, materials, stage, scenery: teahouseGroup, path, role, x0, z0, x1, z1, speed, phase, scale}),
   ).filter(Boolean);

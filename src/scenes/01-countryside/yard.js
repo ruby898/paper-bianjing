@@ -1,3 +1,4 @@
+import {placeStock} from '../../paper/actors/stock.js';
 import {mulberry32} from '../../paper/core/rng.js';
 
 // Each row is a separate paper fold. Yaw points the door towards the yard.
@@ -29,11 +30,19 @@ export function placeCut(stage,assets,materials,name,[x,z,yaw=0,size=1]){
   return cut;
 }
 
-export function placeYard(stage,assets,materials){
+export function placeYard(stage,assets,materials,stock){
   const place=(name,site)=>placeCut(stage,assets,materials,name,site);
-  const homes=cottages.map(site=>place('thatch_house',site));
-  const screens=hurdles.map(site=>place('wattle',site));
-  const stone=place('stone_roller',[...roller,.64]);
+  const homes=cottages.map(([x,z,yaw,scale],i)=>stock && (i===0 || i===3)
+    ?placeStock(stock,'yard_cottage',{stage,materials,x,z,yaw,scale,kind:'thatch_house'})
+    :place('thatch_house',[x,z,yaw,scale]));
+  const screens=hurdles.map(([x,z,yaw,len])=>{
+    if(!stock)return place('wattle',[x,z,yaw,len]);
+    const fence=placeStock(stock,'wattle',{stage,materials,x,z,yaw,kind:'wattle'});
+    fence.scale.x=len/.83;
+    return fence;
+  });
+  const stone=placeStock(stock,'stone_drum',{stage,materials,x:roller[0]-.08,z:roller[1]-.11,yaw:.64,kind:'stone_roller',scale:1.16})
+    ||place('stone_roller',[...roller,.64]);
   return {homes,screens,stone};
 }
 

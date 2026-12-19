@@ -1,0 +1,597 @@
+{
+  "shared/bianjing_table.glb": {
+    "script": "bianjing_collection",
+    "items": {
+      "wine_table": {
+        "name": "酒肆方桌双凳",
+        "point": "02-01",
+        "category": "生活器具"
+      },
+      "rest_seat": {
+        "name": "歇脚凳与柳编篓",
+        "point": "02-01",
+        "category": "生活器具"
+      },
+      "jar_stand": {
+        "name": "酒瓮摊",
+        "point": "02-01",
+        "category": "商业摊位"
+      },
+      "lot_stand": {
+        "name": "悬幡卦摊",
+        "point": "02-01",
+        "category": "商业摊位"
+      },
+      "dock_tie": {
+        "name": "系舟桩",
+        "point": "02-02",
+        "category": "道路设施"
+      },
+      "freight_barrow": {
+        "name": "辐轮载包推车",
+        "point": "02-01",
+        "category": "车辆"
+      }
+    }
+  },
+  "shared/bianjing_home.glb": {
+    "script": "bianjing_collection",
+    "items": {
+      "tea_cup": {
+        "name": "青瓷小盏",
+        "point": "04-04",
+        "category": "生活器具"
+      },
+      "wine_ewer": {
+        "name": "带盖执壶",
+        "point": "03-06",
+        "category": "生活器具"
+      },
+      "wine_vat": {
+        "name": "阔口酒缸",
+        "point": "02-01",
+        "category": "生活器具"
+      },
+      "plum_vase": {
+        "name": "小口长颈瓶",
+        "point": "06-01",
+        "category": "生活器具"
+      },
+      "wide_dish": {
+        "name": "折沿浅盘",
+        "point": "04-04",
+        "category": "生活器具"
+      },
+      "oil_jar": {
+        "name": "双耳陶罐",
+        "point": "02-02",
+        "category": "生活器具"
+      },
+      "sealed_wine": {
+        "name": "封泥酒坛",
+        "point": "04-01",
+        "category": "生活器具"
+      },
+      "round_stool": {
+        "name": "鼓形圆凳",
+        "point": "04-04",
+        "category": "生活器具"
+      },
+      "back_chair": {
+        "name": "搭脑木椅",
+        "point": "04-07",
+        "category": "生活器具"
+      },
+      "altar": {
+        "name": "翘头长案",
+        "point": "05-06",
+        "category": "生活器具"
+      },
+      "arm_screen": {
+        "name": "折屏",
+        "point": "04-07",
+        "category": "生活器具"
+      },
+      "woven_basket": {
+        "name": "提梁竹篮",
+        "point": "03-05",
+        "category": "生活器具"
+      },
+      "grain_bin": {
+        "name": "藤编粮囤",
+        "point": "02-02",
+        "category": "生活器具"
+      },
+      "pail_staves": {
+        "name": "箍木提桶",
+        "point": "01-06",
+        "category": "生活器具"
+      },
+      "travel_chest": {
+        "name": "包角木箱",
+        "point": "05-06",
+        "category": "生活器具"
+      },
+      "bedroll": {
+        "name": "束绳行卷",
+        "point": "01-01",
+        "category": "生活器具"
+      },
+      "grain_sack": {
+        "name": "束口粮包",
+        "point": "02-01",
+        "category": "生活器具"
+      },
+      "wrapped_cargo": {
+        "name": "布包货捆",
+        "point": "05-05",
+        "category": "生活器具"
+      },
+      "pitcher_stove": {
+        "name": "提梁炉壶",
+        "point": "04-04",
+        "category": "生活器具"
+      },
+      "bamboo_tray": {
+        "name": "竹编食盘",
+        "point": "03-06",
+        "category": "生活器具"
+      },
+      "eating_set": {
+        "name": "碗箸",
+        "point": "03-06",
+        "category": "生活器具"
+      },
+      "carrying_box": {
+        "name": "提梁食盒",
+        "point": "04-05",
+        "category": "生活器具"
+      },
+      "paper_fan": {
+        "name": "团扇",
+        "point": "04-08",
+        "category": "生活器具"
+      },
+      "walking_staff": {
+        "name": "弯柄手杖",
+        "point": "03-05",
+        "category": "生活器具"
+      },
+      "pack_frame": {
+        "name": "背架与行囊",
+        "point": "01-07",
+        "category": "生活器具"
+      },
+      "drawers": {
+        "name": "药柜",
+        "point": "06-05",
+        "category": "生活器具"
+      }
+    }
+  },
+  "shared/bianjing_fields.glb": {
+    "script": "bianjing_collection",
+    "items": {
+      "draw_well": {
+        "name": "井栏与绞盘",
+        "point": "01-06",
+        "category": "农具与工具"
+      },
+      "panniers": {
+        "name": "扁担双篓",
+        "point": "01-06",
+        "category": "农具与工具"
+      },
+      "millstone": {
+        "name": "石磨与转柄",
+        "point": "01-04",
+        "category": "农具与工具"
+      },
+      "stone_drum": {
+        "name": "木架石碾",
+        "point": "01-04",
+        "category": "农具与工具"
+      },
+      "rake": {
+        "name": "长齿耙",
+        "point": "01-06",
+        "category": "农具与工具"
+      },
+      "hoe": {
+        "name": "曲柄锄",
+        "point": "01-06",
+        "category": "农具与工具"
+      },
+      "sickle": {
+        "name": "弯刃镰",
+        "point": "01-06",
+        "category": "农具与工具"
+      },
+      "plough": {
+        "name": "木犁",
+        "point": "01-06",
+        "category": "农具与工具"
+      },
+      "ladder": {
+        "name": "绑扎竹梯",
+        "point": "02-02",
+        "category": "农具与工具"
+      },
+      "maul": {
+        "name": "车匠木槌",
+        "point": "04-05",
+        "category": "农具与工具"
+      },
+      "wheel_stand": {
+        "name": "辐轮装配架",
+        "point": "04-05",
+        "category": "农具与工具"
+      },
+      "saw_bench": {
+        "name": "木工刨台",
+        "point": "04-05",
+        "category": "农具与工具"
+      }
+    }
+  },
+  "shared/bianjing_market.glb": {
+    "script": "bianjing_collection",
+    "items": {
+      "oil_paper": {
+        "name": "油纸撑伞",
+        "point": "03-04",
+        "category": "商业摊位"
+      },
+      "market_parasol": {
+        "name": "双层檐摊伞",
+        "point": "03-05",
+        "category": "商业摊位"
+      },
+      "shade_mat": {
+        "name": "竹席篷",
+        "point": "05-01",
+        "category": "商业摊位"
+      },
+      "round_lantern": {
+        "name": "纱灯",
+        "point": "04-01",
+        "category": "商业摊位"
+      },
+      "lamps": {
+        "name": "对悬灯架",
+        "point": "06-01",
+        "category": "商业摊位"
+      },
+      "store_banner": {
+        "name": "挑竿布幌",
+        "point": "04-01",
+        "category": "商业摊位"
+      },
+      "bamboo_shade": {
+        "name": "半卷竹帘",
+        "point": "02-01",
+        "category": "商业摊位"
+      },
+      "street_counter": {
+        "name": "铺面柜台",
+        "point": "02-01",
+        "category": "商业摊位"
+      },
+      "pottery_shelf": {
+        "name": "陶器架",
+        "point": "04-05",
+        "category": "商业摊位"
+      },
+      "buns": {
+        "name": "饼食摊",
+        "point": "03-04",
+        "category": "商业摊位"
+      },
+      "peddler": {
+        "name": "货郎担",
+        "point": "03-05",
+        "category": "商业摊位"
+      },
+      "cutlery": {
+        "name": "刀具摊",
+        "point": "03-05",
+        "category": "商业摊位"
+      },
+      "steelyard": {
+        "name": "带盘杆秤",
+        "point": "05-06",
+        "category": "商业摊位"
+      },
+      "slips": {
+        "name": "竹签筒",
+        "point": "04-07",
+        "category": "商业摊位"
+      },
+      "mortar": {
+        "name": "捣药杵臼",
+        "point": "06-05",
+        "category": "商业摊位"
+      }
+    }
+  },
+  "shared/bianjing_road.glb": {
+    "script": "bianjing_collection",
+    "items": {
+      "piles": {
+        "name": "桩木护岸",
+        "point": "02-02",
+        "category": "道路设施"
+      },
+      "gangway": {
+        "name": "登船踏板",
+        "point": "02-01",
+        "category": "道路设施"
+      },
+      "wattle": {
+        "name": "交织竹篱",
+        "point": "01-04",
+        "category": "道路设施"
+      },
+      "earthen_wall": {
+        "name": "覆瓦夯土墙",
+        "point": "01-07",
+        "category": "道路设施"
+      },
+      "post_rail": {
+        "name": "临水木栏",
+        "point": "02-03",
+        "category": "道路设施"
+      },
+      "stone_steps": {
+        "name": "水榭石阶",
+        "point": "02-03",
+        "category": "道路设施"
+      },
+      "hitch": {
+        "name": "拴马桩",
+        "point": "04-01",
+        "category": "道路设施"
+      },
+      "foot_planks": {
+        "name": "沟上木板桥",
+        "point": "04-07",
+        "category": "道路设施"
+      }
+    }
+  },
+  "shared/bianjing_boats.glb": {
+    "script": "bianjing_collection",
+    "items": {
+      "crossing_skiff": {
+        "name": "溪头敞舟",
+        "point": "01-02",
+        "category": "船只与船具"
+      },
+      "rush_skiff": {
+        "name": "竹篷划子",
+        "point": "02-01",
+        "category": "船只与船具"
+      },
+      "sculling_ferry": {
+        "name": "尾橹渡船",
+        "point": "02-04",
+        "category": "船只与船具"
+      },
+      "mat_barge": {
+        "name": "连篷货船",
+        "point": "03-02",
+        "category": "船只与船具"
+      },
+      "cargo_punt": {
+        "name": "载包驳船",
+        "point": "02-02",
+        "category": "船只与船具"
+      },
+      "towed_lighter": {
+        "name": "纤行桅船",
+        "point": "02-03",
+        "category": "船只与船具"
+      },
+      "river_pole": {
+        "name": "带铁箍船篙",
+        "point": "03-02",
+        "category": "船只与船具"
+      },
+      "stern_oar": {
+        "name": "长柄尾橹",
+        "point": "02-04",
+        "category": "船只与船具"
+      },
+      "rope_coil": {
+        "name": "盘缆",
+        "point": "02-02",
+        "category": "船只与船具"
+      },
+      "wooden_capstan": {
+        "name": "船首绞缆辘轳",
+        "point": "03-02",
+        "category": "船只与船具"
+      }
+    }
+  },
+  "shared/bianjing_transport.glb": {
+    "script": "bianjing_collection",
+    "items": {
+      "slatted_wagon": {
+        "name": "敞栏牛车",
+        "point": "04-06",
+        "category": "车辆"
+      },
+      "covered_wagon": {
+        "name": "篷车",
+        "point": "05-06",
+        "category": "车辆"
+      },
+      "curtained_litter": {
+        "name": "垂帘肩舆",
+        "point": "01-08",
+        "category": "车辆"
+      },
+      "open_litter": {
+        "name": "竹坐轿",
+        "point": "03-04",
+        "category": "车辆"
+      }
+    }
+  },
+  "shared/bianjing_animals.glb": {
+    "script": "bianjing_collection",
+    "items": {
+      "standing_ox": {
+        "name": "田头黄牛",
+        "point": "01-06",
+        "category": "动物"
+      },
+      "resting_calf": {
+        "name": "卧犊",
+        "point": "01-06",
+        "category": "动物"
+      },
+      "load_donkey": {
+        "name": "驮炭长耳驴",
+        "point": "01-01",
+        "category": "动物"
+      },
+      "draft_mule": {
+        "name": "套轭骡",
+        "point": "02-02",
+        "category": "动物"
+      },
+      "bridled_horse": {
+        "name": "桥头鞍马",
+        "point": "03-04",
+        "category": "动物"
+      },
+      "grazing_pony": {
+        "name": "低头歇马",
+        "point": "04-04",
+        "category": "动物"
+      },
+      "caravan_camel": {
+        "name": "双峰驼",
+        "point": "05-05",
+        "category": "动物"
+      },
+      "alley_hog": {
+        "name": "巷口肥猪",
+        "point": "04-08",
+        "category": "动物"
+      },
+      "courtyard_bird": {
+        "name": "巢边小雀",
+        "point": "01-04",
+        "category": "动物"
+      },
+      "river_swallow": {
+        "name": "掠水燕",
+        "point": "02-04",
+        "category": "动物"
+      }
+    }
+  },
+  "shared/bianjing_flora.glb": {
+    "script": "bianjing_collection",
+    "items": {
+      "market_greens": {
+        "name": "田畦青菜",
+        "point": "01-06",
+        "category": "植物"
+      },
+      "leaf_onion": {
+        "name": "畦边青葱",
+        "point": "01-06",
+        "category": "植物"
+      },
+      "reed_tips": {
+        "name": "水岸芦苇",
+        "point": "01-02",
+        "category": "植物"
+      },
+      "river_rush": {
+        "name": "河滩莎草",
+        "point": "02-03",
+        "category": "植物"
+      },
+      "willow_switch": {
+        "name": "新发柳条",
+        "point": "05-02",
+        "category": "植物"
+      },
+      "yard_bamboo": {
+        "name": "院角修竹",
+        "point": "04-07",
+        "category": "植物"
+      },
+      "nesting_elm": {
+        "name": "鹊巢枯榆",
+        "point": "01-04",
+        "category": "植物"
+      },
+      "blossom_branch": {
+        "name": "春花枝",
+        "point": "01-08",
+        "category": "植物"
+      },
+      "old_stump": {
+        "name": "河岸老树根",
+        "point": "02-01",
+        "category": "植物"
+      },
+      "straw_rick": {
+        "name": "场院草垛",
+        "point": "01-04",
+        "category": "植物"
+      }
+    }
+  },
+  "shared/bianjing_buildings.glb": {
+    "script": "bianjing_collection",
+    "items": {
+      "tea_bay": {
+        "name": "敞廊茶棚",
+        "point": "02-01",
+        "category": "建筑店铺"
+      },
+      "mat_warehouse": {
+        "name": "板门货栈",
+        "point": "02-02",
+        "category": "建筑店铺"
+      },
+      "yard_cottage": {
+        "name": "场院茅舍",
+        "point": "01-04",
+        "category": "建筑店铺"
+      },
+      "garden_gate": {
+        "name": "覆瓦院门",
+        "point": "04-07",
+        "category": "建筑店铺"
+      },
+      "inspection_bay": {
+        "name": "验货廊房",
+        "point": "05-06",
+        "category": "建筑店铺"
+      },
+      "water_porch": {
+        "name": "临河木廊",
+        "point": "02-03",
+        "category": "建筑店铺"
+      },
+      "silk_front": {
+        "name": "匹帛铺面",
+        "point": "06-02",
+        "category": "建筑店铺"
+      },
+      "wine_arch": {
+        "name": "酒肆欢门",
+        "point": "04-01",
+        "category": "建筑店铺"
+      }
+    }
+  }
+}

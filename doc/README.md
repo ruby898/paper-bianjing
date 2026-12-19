@@ -1,6 +1,6 @@
 # 纸上汴京 · 项目文档
 
-[全卷修改计划](13-全卷修改计划.md) · [资产展示馆](../tools/gallery/index.html) · [原画对照室](../tools/review/compare.html)（工具通过本地 Vite 服务打开）
+[全卷修改计划](13-全卷修改计划.md) · [五章空间复核](14-五章空间复核.md) · [资产展示馆](../tools/gallery/index.html) · [原画对照室](../tools/review/compare.html)（工具通过本地 Vite 服务打开）
 
 [卷首原画与实图](scenes/01-countryside/01-01-caravan/review.md)　[水湾宽幅对照](scenes/01-countryside/01-01-caravan/inlet.md)　[歇脚店原画与实图](scenes/01-countryside/01-03-inn/review.md)　[村舍场院原画与实图](scenes/01-countryside/01-04-yard/review.md)　[柳林与岔路四处对照](scenes/01-countryside/01-05-08-west/review.md)　[当前进度](10-项目进度.md)　[运行项目](../README.md)
 
@@ -22,4 +22,4 @@
 
 第五章 [城门内外（设计文档）](scenes/05-city-gate/README.md) · [护城河东岸与牛车](scenes/05-city-gate/05-01-moat-east-cart/design.md) · [护城河北岸人家](scenes/05-city-gate/05-02-moat-north-houses/design.md) · [护城河平桥与人群](scenes/05-city-gate/05-03-moat-bridge-crowd/design.md) · [汴京城门楼](scenes/05-city-gate/05-04-city-gate-tower/design.md) · [城门内侧与驼队](scenes/05-city-gate/05-05-gate-arch-camels/design.md) · [城内税务官署](scenes/05-city-gate/05-06-tax-office-inner-gate/design.md)
 
-第六章 [城内百业（设计文档）](scenes/06-city-street/README.md) · [孙羊正店彩楼欢门](scenes/06-city-street/06-01-sunyang-zhengdian/design.md) · [久住王员外家与匹帛铺](scenes/06-city-street/06-02-wang-inn-silk-shop/design.md) · [十字街口与刘家香药铺](scenes/06-city-street/06-03-crossroads-incense-shop/design.md) · [街心方井台与解字当铺](scenes/06-city-street/06-04-public-well-umbrellas/design.md) · [赵太丞家医铺](scenes/06-city-street/06-05-zhao-taicheng-clinic/design.md) · [城西宅门与全卷收束](scenes/06-city-street/06-06-scroll-finale-west-alley/design.md)
+第六章 [城内百业](scenes/06-city-street/README.md) · [六处原画与实图](scenes/06-city-street/review.md) · [孙羊正店彩楼欢门](scenes/06-city-street/06-01-sunyang-zhengdian/design.md) · [久住王员外家与匹帛铺](scenes/06-city-street/06-02-wang-inn-silk-shop/design.md) · [十字街口与刘家香药铺](scenes/06-city-street/06-03-crossroads-incense-shop/design.md) · [街心方井台与解字当铺](scenes/06-city-street/06-04-public-well-umbrellas/design.md) · [赵太丞家医铺](scenes/06-city-street/06-05-zhao-taicheng-clinic/design.md) · [城西宅门与全卷收束](scenes/06-city-street/06-06-scroll-finale-west-alley/design.md)

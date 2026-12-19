@@ -5,7 +5,7 @@ import {spawnTownsfolk} from '../../paper/actors/townsfolk.js';
 
 /**
  * Spawn an articulated walking Song citizen (real moving legs & swinging sleeves).
- * Prefers the 24-character Blender cut-paper library (`townsfolkAssets`), falling back
+ * Prefers the shared Blender cut-paper library (`townsfolkAssets`), falling back
  * gracefully to `sharedAssets` caravan walkers (with whips/staffs removed) when absent.
  */
 export function addArticulatedWalker({
@@ -44,7 +44,7 @@ export function addArticulatedWalker({
   }
   if (!actor) return null;
 
-  actor.root.position.set(x0, 0.012, z0);
+  actor.root.position.set(x0, path?.heightAt?.(x0, z0) ?? 0.012, z0);
   scenery.add(actor.root);
   stage.add(actor.root, 'townsfolk', false);
   if (path && radius > 0) {
@@ -62,7 +62,7 @@ export function addArticulatedWalker({
     const dir = Math.sin(angle) >= 0 ? 1 : -1;
     const x = T.MathUtils.lerp(rec.x0, rec.x1, cycle);
     const z = T.MathUtils.lerp(rec.z0, rec.z1, cycle);
-    actor.root.position.set(x, 0.012, z);
+    actor.root.position.set(x, path?.heightAt?.(x, z) ?? 0.012, z);
     actor.root.rotation.y = Math.atan2((rec.x1 - rec.x0) * dir, (rec.z1 - rec.z0) * dir);
     const stridePace = active * Math.min(1, Math.abs(Math.sin(angle)) * 2.4 + 0.15);
     actor.pose(rec.walkTime * 6.4 + rec.phase, stridePace, motionTime);
@@ -77,7 +77,7 @@ export function addArticulatedWalker({
 }
 
 /**
- * Spawn a standing/gesturing Song citizen from the 24-character cut-paper library
+ * Spawn a standing/gesturing Song citizen from the shared cut-paper library
  * with subtle idle breathing/fanning/sway (zero sliding).
  */
 export function addPosedTownsfolk({
@@ -96,7 +96,7 @@ export function addPosedTownsfolk({
 }) {
   if (!townsfolkAssets || !townsfolkAssets.getObjectByName(role)) return null;
   const actor = spawnTownsfolk(townsfolkAssets, materials, role, {scale});
-  actor.root.position.set(x, 0.012, z);
+  actor.root.position.set(x, path?.heightAt?.(x, z) ?? 0.012, z);
   actor.root.rotation.y = yaw;
   scenery.add(actor.root);
   stage.add(actor.root, 'townsfolk', false);
@@ -138,7 +138,7 @@ export function addArticulatedBeast({
   for (const child of [...actor.root.children]) leaf.add(child);
   actor.root.add(leaf);
   actor.root.scale.setScalar(scale);
-  actor.root.position.set(x0, 0.012, z0);
+  actor.root.position.set(x0, path?.heightAt?.(x0, z0) ?? 0.012, z0);
   scenery.add(actor.root);
   stage.add(actor.root, horse ? 'horse' : 'donkey', false);
   if (path && radius > 0) {
@@ -156,7 +156,7 @@ export function addArticulatedBeast({
     const dir = Math.sin(angle) >= 0 ? 1 : -1;
     const x = T.MathUtils.lerp(rec.x0, rec.x1, cycle);
     const z = T.MathUtils.lerp(rec.z0, rec.z1, cycle);
-    actor.root.position.set(x, 0.012, z);
+    actor.root.position.set(x, path?.heightAt?.(x, z) ?? 0.012, z);
     actor.root.rotation.y = Math.atan2((rec.x1 - rec.x0) * dir, (rec.z1 - rec.z0) * dir);
     const stridePace = active * Math.min(1, Math.abs(Math.sin(angle)) * 2.4 + 0.15);
     actor.pose(rec.walkTime * 5.8 + rec.phase, stridePace, motionTime);

@@ -4,7 +4,7 @@ import {REFLECT} from '../../paper/render/water.js';
 import {
   MARKET_SEAM_X,MARKET_LEFT,RIVER_EXIT_X,marketPaper,
   northBank,southBank,road,
-  T_JUNCTION_X,DITCH_Z,DITCH_EAST_X,DITCH_WEST_X,DITCH_BRIDGE_X,DITCH_BRIDGE_WEST_X,
+  T_JUNCTION_X,ditchCenter,ditchHalfWidth,DITCH_EAST_X,DITCH_WEST_X,DITCH_BRIDGE_X,DITCH_BRIDGE_WEST_X,
 } from './terrain.js';
 
 const sheet={
@@ -30,7 +30,7 @@ function drawRiverBend(ctx,rand){
   ctx.save();
   for(const [depth,ink] of [
     [-.18,'#949464'],[-.14,'#c4ae7b'],[-.08,'#93754f'],[-.045,'#ecd5ab'],
-    [0,'#92c1ac'],[.12,'#75ada0'],[.32,'#64a19a'],[.58,'#599995'],
+    [0,'#aebfa9'],[.12,'#93b2a4'],[.32,'#7ca59e'],[.58,'#699b98'],
   ]){
     riverPath(depth);
     ctx.fillStyle=ink;
@@ -59,24 +59,19 @@ function drawDrainageDitch(ctx){
   // Organic, irregular hand-painted Song drainage ditch (不规则自然曲折浅水沟与木护坡)
   ctx.save();
   const x0=DITCH_WEST_X, x1=DITCH_EAST_X;
-  const centerZ=x=>DITCH_Z+.13*Math.sin((x-x0)*1.15)+.06*Math.cos((x-x0)*2.7);
-  const halfW=x=>.20+.07*Math.sin((x-x0)*1.9+.6)+.03*Math.cos((x-x0)*4.1);
-
   function ditchPoly(pad){
     ctx.beginPath();
-    const steps=40;
+    const steps=120;
     for(let i=0;i<=steps;i++){
       const t=i/steps;
       const x=x0+(x1-x0)*t;
-      const taper=Math.min(1,t/.08,(1-t)/.08);
-      const z=centerZ(x)-(halfW(x)+pad)*(.35+.65*taper);
+      const z=ditchCenter(x)-Math.max(0,ditchHalfWidth(x)+pad);
       i?ctx.lineTo(x,z):ctx.moveTo(x,z);
     }
     for(let i=steps;i>=0;i--){
       const t=i/steps;
       const x=x0+(x1-x0)*t;
-      const taper=Math.min(1,t/.08,(1-t)/.08);
-      const z=centerZ(x)+(halfW(x)+pad)*(.35+.65*taper);
+      const z=ditchCenter(x)+Math.max(0,ditchHalfWidth(x)+pad);
       ctx.lineTo(x,z);
     }
     ctx.closePath();
@@ -98,7 +93,7 @@ function drawDrainageDitch(ctx){
   ctx.strokeStyle='#dcefd677';
   ctx.lineWidth=.016;
   for(let x=x0+.35;x<x1-.35;x+=.55){
-    const cz=centerZ(x)+.04*Math.sin(x*5.1);
+    const cz=ditchCenter(x)+.04*Math.sin(x*5.1);
     ctx.beginPath();
     ctx.moveTo(x,cz);
     ctx.quadraticCurveTo(x+.18,cz+.03,x+.36,cz-.01);
@@ -110,7 +105,7 @@ function drawDrainageDitch(ctx){
   ctx.fillStyle='#5c452c';
   for(let x=x0+.3;x<=x1-.3;x+=.62+.12*Math.sin(x*3.3)){
     if(Math.abs(x-DITCH_BRIDGE_X)<.78 || Math.abs(x-DITCH_BRIDGE_WEST_X)<.78)continue;
-    const cz=centerZ(x), hw=halfW(x);
+    const cz=ditchCenter(x), hw=ditchHalfWidth(x);
     ctx.fillRect(x-.025,cz-hw-.07,.05,.08);
     ctx.fillRect(x+.04,cz+hw-.01,.05,.08);
   }
@@ -201,6 +196,21 @@ function marketPageMap(openLeft=false){
   }
   ctx.restore();
 
+  // Broken wheel tracks keep the two cart lanes legible across the market square.
+  const wear=mulberry32(407);
+  for(const side of [-1,1]){
+    for(let u=MARKET_LEFT+.25;u<-108;u+=.7+wear()*1.4){
+      const length=.4+wear()*1.65;
+      ctx.beginPath();
+      for(let v=0;v<length;v+=.1){
+        const x=u+v;
+        ctx.lineTo(x,road(x)+side*.36+.12*Math.sin(x*1.2)+wear()*.025);
+      }
+      ctx.lineWidth=.025+wear()*.035;
+      ctx.strokeStyle='#90643429';
+      ctx.stroke();
+    }
+  }
   // Draw Bian River bend (exits north by x = -110.6) & Mansion drainage ditch
   drawRiverBend(ctx,rand);
   drawDrainageDitch(ctx);

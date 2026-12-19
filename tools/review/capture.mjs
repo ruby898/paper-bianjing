@@ -21,7 +21,9 @@ const reviewView = `
     const {x,z,distance,fov}=shot;
     const pitch=shot.pitch*Math.PI/180;
     camera.fov=fov;
-    camera.position.set(x,distance*Math.sin(pitch),z+distance*Math.cos(pitch));
+    const yaw=(shot.yaw??0)*Math.PI/180;
+    const radial=distance*Math.cos(pitch);
+    camera.position.set(x+radial*Math.sin(yaw),distance*Math.sin(pitch),z+radial*Math.cos(yaw));
     camera.lookAt(x,0,z);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -35,13 +37,18 @@ const server = await createServer({
     name:'local-review',
     transform(code,id) {
       if (!id.endsWith('/src/main.js')) return;
-      for(const key of ['post.enabled=!view.overview;','let margin=0;',"matchMedia('(prefers-reduced-motion: reduce)')"])
+      for(const key of ['post.enabled=!view.overview;','let motionTime=0;',"matchMedia('(prefers-reduced-motion: reduce)')"])
         if(!code.includes(key))throw Error('取景接口已变更 '+key);
       return code.replace('post.enabled=!view.overview;',reviewView)
         .replace('lost || document.hidden','lost')
+        .replace('scroll.ensureLoaded(player.position.x,true);','')
         .replace("matchMedia('(prefers-reduced-motion: reduce)')",'{matches:false}')
-        .replace('let margin=0;', `const feet=(${JSON.stringify(shots)})[document.body.dataset.shot]?.feet;
-          if(feet)player.teleport(...feet);let margin=0;`);
+        .replace('let motionTime=0;', `const feet=(${JSON.stringify(shots)})[document.body.dataset.shot]?.feet;
+          const chapter=Number(document.body.dataset.shot.slice(0,2));
+          while(scroll.segmentCount<chapter){
+            if(!await scroll.ensureLoaded(0,true))throw Error('取景章节加载失败');
+          }
+          if(feet)player.teleport(...feet);let motionTime=0;`);
     },
     configureServer(vite) {
       vite.middlewares.use(async (req, res, next) => {
@@ -50,7 +57,7 @@ const server = await createServer({
           res.setHeader('Content-Type', 'text/html;charset=utf-8');
           return res.end(page.replace('<body ', '<body data-shot="'+id+'" data-width="'+shots[id].width+'" data-height="'+shots[id].height+'" '));
         }
-        const match = /^\/save-frame\/(01-0[1-8]|02-0[1-4])$/.exec(req.url);
+        const match = /^\/save-frame\/(01-0[1-8]|02-0[1-4]|06-0[1-6])$/.exec(req.url);
         if (!match) return next();
         const folder = shots[match[1]].dir || '01-countryside';
         const output = 'doc/scenes/'+folder+'/implementation/'+match[1]+'.png';

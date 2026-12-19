@@ -1,10 +1,11 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {
-  BRIDGE_SEAM_X,BRIDGE_LEFT,BRIDGE_CENTER,BRIDGE_YAW,
+  BRIDGE_SEAM_X,BRIDGE_LEFT,BRIDGE_CENTER,BRIDGE_YAW,NORTH_CORRIDOR,
   bridgeToWorld,createBridgePath,
 } from './terrain.js';
 import {bridgeLandscape} from './landscape.js';
+import {loadStock} from '../../paper/actors/stock.js';
 import {buildEastNorth} from './east_north.js';
 import {buildBridgeDrama} from './drama.js';
 import {buildWestSouth} from './west_south.js';
@@ -38,12 +39,12 @@ export function buildRainbowBridgeBase({gltfScene,materials,stage,scenery}){
   root.add(bridgeGroup);
   stage.add(bridgeGroup,'rainbow_bridge',false);
 
-  // North-bank stone revetment & waterside timber corridor on the west shoulder of the cove, east of the north abutment.
+  // North-bank stone revetment & waterside timber corridor visible under the arch.
   const corrRig=cloneAsset(gltfScene,'north_corridor',materials);
   const corrGroup=new T.Group();
   corrGroup.name='north_corridor';
-  corrGroup.position.set(-77.05,0,-3.55);
-  corrGroup.rotation.y=-.08;
+  corrGroup.position.set(NORTH_CORRIDOR.x,0,NORTH_CORRIDOR.z);
+  corrGroup.rotation.y=NORTH_CORRIDOR.yaw;
   corrGroup.add(corrRig);
   root.add(corrGroup);
   stage.add(corrGroup,'house',false);
@@ -63,7 +64,7 @@ export function createBridgePoints({base,drama,westSouth}){
     },
     {
       id:'bridge-dispute',
-      objects:[drama.sedan.obj,drama.official.obj],
+      objects:[drama.sedan,drama.official],
       anchors:[anchor(dispute.x,dispute.z)],
     },
     {
@@ -79,20 +80,23 @@ export function createBridgePoints({base,drama,westSouth}){
   ];
 }
 
-export async function mountRainbowBridge({scene,scenery,materials,stage,sharedAssets,townsfolkAssets=null,gltfs=null,openLeft=false}){
+export const bridgePacks=['table','home','market','boats','transport','flora','road'];
+
+export async function mountRainbowBridge({scene,scenery,materials,stage,sharedAssets,townsfolkAssets=null,gltfs=null,stock=null,openLeft=false}){
   const loader=new GLTFLoader();
-  const [bridgeGltf,eastNorthGltf,dramaGltf,westSouthGltf]=gltfs || await Promise.all([
+  const [bridgeGltf,eastNorthGltf,dramaGltf,westSouthGltf,library]=gltfs ? [...gltfs,stock] : await Promise.all([
     loader.loadAsync('./scenes/03-rainbow-bridge/bridge.glb'),
     loader.loadAsync('./scenes/03-rainbow-bridge/east_north.glb'),
     loader.loadAsync('./scenes/03-rainbow-bridge/drama.glb'),
     loader.loadAsync('./scenes/03-rainbow-bridge/west_south.glb'),
+    loadStock(bridgePacks),
   ]);
   const {river}=bridgeLandscape(scene,materials,{openLeft});
   const path=createBridgePath();
   const base=buildRainbowBridgeBase({gltfScene:bridgeGltf.scene,materials,stage,scenery});
-  const eastNorth=buildEastNorth({gltfScene:eastNorthGltf.scene,sharedAssets,materials,stage,scenery,path});
-  const drama=buildBridgeDrama({gltfScene:dramaGltf.scene,sharedAssets,materials,stage,scenery,path});
-  const westSouth=buildWestSouth({gltfScene:westSouthGltf.scene,sharedAssets,townsfolkAssets,dramaAssets:dramaGltf.scene,materials,stage,scenery,path});
+  const eastNorth=buildEastNorth({stock:library,gltfScene:eastNorthGltf.scene,sharedAssets,townsfolkAssets,materials,stage,scenery,path});
+  const drama=buildBridgeDrama({stock:library,gltfScene:dramaGltf.scene,sharedAssets,materials,stage,scenery,path});
+  const westSouth=buildWestSouth({stock:library,gltfScene:westSouthGltf.scene,sharedAssets,townsfolkAssets,dramaAssets:dramaGltf.scene,materials,stage,scenery,path});
   const points=createBridgePoints({base,drama,westSouth});
   return {
     left:BRIDGE_LEFT,

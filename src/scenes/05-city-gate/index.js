@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {loadStock} from '../../paper/actors/stock.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {GATE_SEAM_X, GATE_LEFT, createCityGatePath} from './terrain.js';
 import {cityGateLandscape} from './landscape.js';
@@ -36,6 +37,8 @@ export function createCityGatePoints({moatEast, gateTower, innerCamels}) {
   ];
 }
 
+export const GATE_STOCK = ['flora', 'home', 'market', 'animals', 'transport', 'buildings', 'road'];
+
 export async function mountCityGate({
   scene,
   scenery,
@@ -46,20 +49,23 @@ export async function mountCityGate({
   vehiclesAssets = null,
   treeAssets = null,
   gltfs = null,
+  stock = null,
   openLeft = false,
 }) {
   const loader = new GLTFLoader();
-  const [moatEastGltf, gateTowerGltf, innerCamelsGltf] =
+  const [moatEastGltf, gateTowerGltf, innerCamelsGltf, loadedStock] =
     gltfs ||
     (await Promise.all([
       loader.loadAsync('./scenes/05-city-gate/moat_east.glb'),
       loader.loadAsync('./scenes/05-city-gate/city_gate.glb'),
       loader.loadAsync('./scenes/05-city-gate/inner_camels.glb'),
+      stock ?? loadStock(GATE_STOCK),
     ]));
   const {river} = cityGateLandscape(scene, materials, {openLeft});
   const path = createCityGatePath();
   const moatEast = buildMoatEast({
     gltfScene: moatEastGltf.scene,
+    stock: loadedStock ?? stock,
     sharedAssets,
     treeAssets,
     townsfolkAssets,
@@ -82,6 +88,7 @@ export async function mountCityGate({
   });
   const innerCamels = buildInnerCamels({
     gltfScene: innerCamelsGltf.scene,
+    stock: loadedStock ?? stock,
     sharedAssets,
     treeAssets,
     pineAssets: moatEastGltf.scene,

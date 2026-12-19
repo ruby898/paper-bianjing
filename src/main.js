@@ -9,9 +9,12 @@ import { createPost } from './paper/render/post.js';
 import { createFollowCamera } from './paper/camera/follow.js';
 import { createControls } from './paper/player/controls.js';
 import { createPaperAudio } from './paper/audio/paper.js';
-import { scrollCamera,revealMargin } from './scroll-camera.js';
+import { scrollCamera } from './scroll-camera.js';
 import { createScrollWorld } from './scroll-world.js';
+import { scrollFrame } from './scroll-layout.js';
 import { showInscription } from './inscription.js';
+import {loadStock} from './paper/actors/stock.js';
+import {plantCountry} from './scenes/01-countryside/furnish.js';
 import { villagers } from './scenes/01-countryside/villagers.js';
 import { crossroads } from './scenes/01-countryside/crossroads.js';
 import { sceneNotes } from './scenes/01-countryside/reading.js';
@@ -21,7 +24,7 @@ import { placeInn,porchDip } from './scenes/01-countryside/inn.js';
 import { arrange } from './scenes/01-countryside/planting.js';
 import { traveller } from './scenes/01-countryside/traveller.js';
 import { landscape } from './scenes/01-countryside/landscape.js';
-import { paperStage,plant } from './scenes/01-countryside/stage.js';
+import { paperStage } from './scenes/01-countryside/stage.js';
 import {paper} from './scenes/01-countryside/terrain.js';
 import { path,bridgeDip } from './scenes/01-countryside/route.js';
 
@@ -43,22 +46,23 @@ async function start(){
   const lights=createLights({scene,quality});
   const post=createPost({renderer,scene,camera,quality});
   const loader=new GLTFLoader();
-  const [gltf,avatar,townsfolkGltf,vehiclesGltf,treesGltf]=await Promise.all([
+  const [gltf,avatar,townsfolkGltf,vehiclesGltf,treesGltf,countryStock]=await Promise.all([
     loader.loadAsync('./scenes/01-countryside/paper.glb?v=willow-light'),
     loader.loadAsync('./scholar.glb'),
     loader.loadAsync('./shared/townsfolk.glb'),
     loader.loadAsync('./shared/vehicles.glb'),
     loader.loadAsync('./shared/trees.glb'),
+    loadStock(['animals','home','fields','boats','transport','road','flora','buildings']),
     materials.ready,
   ]);
-  const creek=landscape(scene,materials,stage,{openLeft:true});
-  arrange((...args)=>plant(stage,gltf.scene,materials,...args));
-  const village=villagers(gltf.scene,materials,scenery.getObjectByName('well-rim'));
+  const creek=landscape(scene,materials,stage,{openLeft:true,stock:countryStock});
+  arrange((...args)=>plantCountry(countryStock,stage,gltf.scene,materials,...args));
+  const village=villagers(gltf.scene,materials,scenery.getObjectByName('well-rim'),countryStock);
   scenery.add(village.root);
   const inn=placeInn(stage,gltf.scene,materials,village.host);
-  const yard=placeYard(stage,gltf.scene,materials);
-  const west=crossroads(stage,gltf.scene,materials,scenery,village);
-  const procession=caravan(gltf.scene,materials,stage);
+  const yard=placeYard(stage,gltf.scene,materials,countryStock);
+  const west=crossroads(stage,gltf.scene,materials,scenery,village,countryStock);
+  const procession=caravan(gltf.scene,materials,stage,countryStock);
   let note=null;
   const scroll=createScrollWorld({
     seamX:paper.left,
@@ -85,7 +89,13 @@ async function start(){
       },
       async()=>{
         const {mountCityGate}=await import('./scenes/05-city-gate/index.js');
-        const seg=await mountCityGate({scene,scenery,materials,stage,sharedAssets:gltf.scene,townsfolkAssets:townsfolkGltf.scene,vehiclesAssets:vehiclesGltf.scene,treeAssets:treesGltf.scene});
+        const seg=await mountCityGate({scene,scenery,materials,stage,sharedAssets:gltf.scene,townsfolkAssets:townsfolkGltf.scene,vehiclesAssets:vehiclesGltf.scene,treeAssets:treesGltf.scene,openLeft:true});
+        note?.addPoints(seg.points);
+        return seg;
+      },
+      async()=>{
+        const {mountCityStreet}=await import('./scenes/06-city-street/index.js');
+        const seg=await mountCityStreet({scene,scenery,materials,stage,sharedAssets:gltf.scene,townsfolkAssets:townsfolkGltf.scene,vehiclesAssets:vehiclesGltf.scene,treeAssets:treesGltf.scene});
         note?.addPoints(seg.points);
         return seg;
       },
@@ -123,20 +133,18 @@ async function start(){
     stage.setOverview(false);
     follow.snap(player);
     view.update(0,player);
-    stage.update(0,state.time,player,procession.root.children,reduced.matches,margin);
+    stage.update(0,state.time,player,procession.root.children,reduced.matches,view.margin,view.inFrame);
   }
-  view=scrollCamera(canvas,follow,controls,audio,reduced,bridgeDip,scroll.paper,porchDip,jumpFromOverview);
+  view=scrollCamera(canvas,follow,controls,audio,reduced,bridgeDip,scrollFrame,porchDip,jumpFromOverview);
   procession.root.name='life_animals';
   scene.add(procession.root);
   note=sceneNotes({canvas,panel:document.querySelector('#scene-note'),scene,camera,player,procession,inn,yard,points:west.points,view,controls});
-  let margin=0;
   let motionTime=0;
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w || !h)return;
     setSize(w,h);
     follow.setAspect(w/h);
-    margin=revealMargin(w/h);
     post.setSize(w,h);
     if(note.open)view.update(0,player);
   }
@@ -150,14 +158,30 @@ async function start(){
     view.dispose();
     note.dispose();
     audio.dispose();
-    mountReview({scroll,stage,camera,lights,post,player,materials,hint});
+    mountReview({scroll,stage,camera,lights,post,player,materials,hint,scene,renderer,village,
+      advance(dt,time,focus){
+        village.update(time);
+        west.update(dt,time,focus);
+        procession.update(dt,false);
+        creek.time.value=time;
+      },
+    });
     return;
   }
+  // Keep the unpainted stretch of the scroll on the same mount while a
+  // request is pending. It has no navigation, shadows or picking surface.
+  const blank=new T.Mesh(new T.PlaneGeometry(1,120).translate(-.5,0,0),
+    materials.paper({color:'#dddcc0',fibre:'world',vary:false}));
+  blank.rotation.x=-Math.PI/2;
+  blank.raycast=()=>{};
+  scene.add(blank);
+
   const hud=document.querySelector('#overview-hud');
   const tagCountryside=hud?.querySelector('[data-chapter="countryside"]');
   const tagWharf=hud?.querySelector('[data-chapter="wharf"]');
   const tagBridge=hud?.querySelector('[data-chapter="rainbow-bridge"]');
   const tagMarket=hud?.querySelector('[data-chapter="riverside-market"]');
+  const tagStreet=hud?.querySelector('[data-chapter="city-street"]');
   const tagGate=hud?.querySelector('[data-chapter="city-gate"]');
   const hudPt=new T.Vector3();
   function syncOverviewHud(){
@@ -171,7 +195,7 @@ async function start(){
     const placeTag=(el,x,show)=>{
       if(!el)return;
       if(!show){el.hidden=true;return;}
-      hudPt.set(x,.02,scroll.paper.top-.45).project(camera);
+      hudPt.set(x,.02,scrollFrame.top-.45).project(camera);
       const sx=(hudPt.x*.5+.5)*w;
       const sy=(-.5*hudPt.y+.5)*h;
       const visible=hudPt.z>=-1 && hudPt.z<=1 && sx>=-60 && sx<=w+60 && sy>=-20 && sy<=h+20;
@@ -185,12 +209,12 @@ async function start(){
     placeTag(tagWharf,(-70.4+paper.left)/2,scroll.segmentCount>=2);
     placeTag(tagBridge,(-92.2-70.4)/2,scroll.segmentCount>=3);
     placeTag(tagMarket,(-132.2-92.2)/2,scroll.segmentCount>=4);
-    placeTag(tagGate,(scroll.paper.left-132.2)/2,scroll.segmentCount>=5);
+    placeTag(tagGate,(-157.2-132.2)/2,scroll.segmentCount>=5);
+    placeTag(tagStreet,(scrollFrame.left-157.2)/2,scroll.segmentCount>=6);
   }
   function update(dt){
     if(note.open)return;
     const p=player.position;
-    scroll.ensureLoaded(p.x,view.overview);
     stage.setOverview(view.overview);
     if(!view.overview){
       state.time+=dt;
@@ -207,11 +231,14 @@ async function start(){
       }
       procession.update(dt,player.speed>.05);
       creek.time.value=motionTime;
-      const activeMargin=revealMargin(camera.aspect,view.zoom);
-      stage.update(dt,state.time,player,procession.root.children,reduced.matches,activeMargin);
       materials.update(dt);
     }
     view.update(dt,player);
+    stage.update(dt,state.time,player,procession.root.children,reduced.matches,view.margin,view.inFrame);
+    if(dt>0)scroll.ensureLoaded(p.x,view.overview,view.westEdge);
+    blank.visible=scroll.paper.left>scrollFrame.left;
+    blank.position.x=scroll.paper.left;
+    blank.scale.x=scroll.paper.left-scrollFrame.left+8;
     lights.update(dt,player,camera);
     syncOverviewHud();
   }
@@ -223,6 +250,8 @@ async function start(){
   update(0);
   render(0);
   hint.hidden=true;
+  // Start the wharf after the first paint, without blocking the opening.
+  scroll.ensureLoaded(player.position.x,true);
   showInscription(document.querySelector('#inscription'),reduced.matches);
   const loop=createLoop({update,render});
   let lost=false;

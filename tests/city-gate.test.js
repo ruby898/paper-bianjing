@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {Scene, MeshStandardMaterial, Ray, Raycaster, Vector3} from 'three';
+import {Box3, Scene, MeshStandardMaterial, Ray, Raycaster, Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {paperStage} from '../src/scenes/01-countryside/stage.js';
 import {paper as eastPaper} from '../src/scenes/01-countryside/terrain.js';
@@ -30,7 +30,7 @@ import {
 import {buildMoatEast} from '../src/scenes/05-city-gate/moat_east.js';
 import {buildGateTower} from '../src/scenes/05-city-gate/gate_tower.js';
 import {buildInnerCamels} from '../src/scenes/05-city-gate/inner_camels.js';
-import {createCityGatePoints} from '../src/scenes/05-city-gate/index.js';
+import {GATE_STOCK, createCityGatePoints} from '../src/scenes/05-city-gate/index.js';
 import {TREE_NAMES, plantCutPaperTree} from '../src/paper/actors/trees.js';
 import {createScrollWorld} from '../src/scroll-world.js';
 
@@ -53,6 +53,11 @@ const [sharedGltf, townsfolkGltf, vehiclesGltf, treesGltf, scholar, moatEastGltf
     loadGlb('../public/scenes/05-city-gate/city_gate.glb'),
     loadGlb('../public/scenes/05-city-gate/inner_camels.glb'),
   ]);
+
+const stock = new Scene();
+for (const gltf of await Promise.all(GATE_STOCK.map(name => loadGlb('../public/shared/bianjing_' + name + '.glb')))) {
+  stock.add(gltf.scene);
+}
 
 const materials = {paper: () => new MeshStandardMaterial()};
 
@@ -176,7 +181,7 @@ test('小书生可从第四章西界连续漫游，走过护城河平木桥并�
       async () => {
         const path = createCityGatePath();
         buildMoatEast({
-          gltfScene: moatEastGltf.scene,
+          gltfScene: moatEastGltf.scene, stock, treeAssets: treesGltf.scene,
           sharedAssets: sharedGltf.scene,
           townsfolkAssets: townsfolkGltf.scene,
           vehiclesAssets: vehiclesGltf.scene,
@@ -195,7 +200,7 @@ test('小书生可从第四章西界连续漫游，走过护城河平木桥并�
           path,
         });
         buildInnerCamels({
-          gltfScene: innerCamelsGltf.scene,
+          gltfScene: innerCamelsGltf.scene, stock, treeAssets: treesGltf.scene,
           sharedAssets: sharedGltf.scene,
           townsfolkAssets: townsfolkGltf.scene,
           vehiclesAssets: vehiclesGltf.scene,
@@ -293,4 +298,140 @@ test('宋代立体书纸艺草木公共库 trees.glb 含全部 6 种插片植物
     });
     assert.ok(slots >= 2, `${name} 应含至少 2 片交叉剪纸插片 (实测 ${slots})`);
   }
+});
+
+test('平桥两端每块坡板的实测网格高度、行走高程与斜向点选落点一致', () => {
+  const path = createCityGatePath();
+  const deck = moatEastGltf.scene.getObjectByName('moat_bridge_mesh');
+  deck.updateWorldMatrix(true, false);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 8; i++) {
+      const dx = side * (2 + .65 * (i + .5) / 8);
+      const x = MOAT_BRIDGE_CENTER.x + dx, z = MOAT_BRIDGE_CENTER.z;
+      const ray = new Raycaster(new Vector3(dx, 1, 0), new Vector3(0, -1, 0));
+      const surface = ray.intersectObject(deck, false)[0]?.point;
+      assert.ok(surface && Math.abs(surface.y - path.heightAt(x, z)) < 1e-5, `坡板 ${dx} 脚底离地`);
+      const origin = new Vector3(x + side * 1.2, 3, z + 2);
+      const direction = new Vector3(x, surface.y, z).sub(origin).normalize();
+      const hit = path.pickElevatedRay(new Ray(origin, direction));
+      assert.ok(hit && Math.hypot(hit.x-x, hit.z-z) < 1e-5, `坡板 ${dx} 点选偏离`);
+    }
+  }
+});
+
+test('独轮车两侧推把对准手掌，车轮落在平桥上，牵引横带压在驴鞍上', () => {
+  const world = new Scene();
+  const stage = paperStage(world);
+  const path = createCityGatePath();
+  const {bridgeGroup, update} = buildMoatEast({
+    gltfScene: moatEastGltf.scene, sharedAssets: sharedGltf.scene, townsfolkAssets: townsfolkGltf.scene,
+    materials, stage, scenery: world, path,
+  });
+  stage.setOverview(true);
+  const cart = bridgeGroup.getObjectByName('song_wheelbarrow_mesh');
+  const donkey = bridgeGroup.getObjectByName('donkey');
+  cart.geometry.computeBoundingBox();
+  for (const time of [0, 1.7, 4.3, 9.2]) {
+    update(1/60, time);
+    bridgeGroup.updateWorldMatrix(true, true);
+    const wheel = cart.localToWorld(new Vector3(0, cart.geometry.boundingBox.min.y, 0));
+    assert.ok(Math.abs(wheel.y - path.heightAt(wheel.x, wheel.z)) < .002);
+    assert.equal(path.isWalkable(wheel.x, wheel.z), false, '书生不能从车轮中间穿过');
+    for (const side of ['l', 'r']) {
+      const sleeve = bridgeGroup.getObjectByName('laborer_short_sleeve_' + side);
+      const palm = sleeve.localToWorld(new Vector3(0, -.166, .026));
+      const grip = cart.localToWorld(new Vector3(-1.11, .442, side === 'l' ? -.107 : .107));
+      assert.ok(palm.distanceTo(grip) < .016, `t=${time} ${side} 手距车把 ${palm.distanceTo(grip)}`);
+    }
+    const strap = cart.localToWorld(new Vector3(1.29, .473, 0));
+    const saddle = donkey.localToWorld(new Vector3(0, .472, .13));
+    assert.ok(strap.distanceTo(saddle) < .01);
+  }
+});
+
+test('第五章共享原型在实景使用原几何，摊案道具随折页收起，柳梢留在岸边', async () => {
+  const world = new Scene();
+  const stage = paperStage(world);
+  const path = createCityGatePath();
+  const assets = {
+    stock, sharedAssets: sharedGltf.scene, townsfolkAssets: townsfolkGltf.scene,
+    vehiclesAssets: vehiclesGltf.scene, treeAssets: treesGltf.scene, materials, stage, scenery: world, path,
+  };
+  const moat = buildMoatEast({...assets, gltfScene: moatEastGltf.scene});
+  const inner = buildInnerCamels({...assets, gltfScene: innerCamelsGltf.scene});
+  stage.setOverview(true);
+  world.updateMatrixWorld(true);
+  const seen = new Set();
+  world.traverse(node => {
+    const id = node.userData.prototypeId;
+    if (!id) return;
+    seen.add(id);
+    assert.equal(node.geometry, stock.getObjectByName(id).geometry);
+    let parent = node.parent;
+    while (parent && !parent.userData.hinge) parent = parent.parent;
+    assert.ok(parent, id + ' 必须随所属折页收起');
+    const {x, z} = node.getWorldPosition(new Vector3());
+    if (id === 'willow_switch') assert.ok(dryLand(x, z) > 0 && dryLand(x, z) < .6);
+    if (id === 'covered_wagon' || id === 'inspection_bay') assert.equal(path.isWalkable(x, z), false);
+  });
+  const registry = JSON.parse(await readFile(new URL('../tools/gallery/collection.json', import.meta.url)));
+  for (const {items} of Object.values(registry)) {
+    for (const [id, item] of Object.entries(items)) {
+      if (item.point.startsWith('05-')) assert.ok(seen.has(id), id + ' 应在第五章使用');
+    }
+  }
+  assert.ok(moat.bridgeGroup.getObjectByName('woven_basket'));
+  assert.ok(inner.camelsGroup.getObjectByName('caravan_camel'));
+  assert.ok(inner.taxOfficeGroup.getObjectByName('drawers'));
+  assert.ok(inner.taxOfficeGroup.getObjectByName('load_donkey'));
+  assert.ok(inner.taxOfficeGroup.getObjectByName('saddle_body')?.getObjectByName('wrapped_cargo'));
+  assert.equal(world.getObjectByName('mortar').parent, world.getObjectByName('street_counter').parent);
+});
+
+test('食摊木勺有凹面，厨子抬手和落手时勺柄都高于案面', () => {
+  const world = new Scene();
+  const stage = paperStage(world);
+  const moat = buildMoatEast({
+    gltfScene: moatEastGltf.scene, stock, sharedAssets: sharedGltf.scene,
+    townsfolkAssets: townsfolkGltf.scene, vehiclesAssets: vehiclesGltf.scene,
+    treeAssets: treesGltf.scene, materials, stage, scenery: world, path: createCityGatePath(),
+  });
+  stage.setOverview(true);
+  world.updateMatrixWorld(true);
+  const sleeve = world.getObjectByName('cook_ladle_sleeve_r');
+  const counter = new Box3().setFromObject(world.getObjectByName('street_counter'), true);
+  for (const id of ['mortar', 'bamboo_tray', 'oil_jar']) {
+    const base = new Box3().setFromObject(world.getObjectByName(id), true).min.y;
+    assert.ok(Math.abs(base - counter.max.y) < .002, id + ' 应落在案面上');
+  }
+  // Sample the actual triangles along the scoop normal in shoulder space.
+  const along = new Vector3(-.81, .54, .24).normalize();
+  const across = new Vector3(.48, .45, .75).cross(along).normalize();
+  const normal = along.clone().cross(across);
+  const grip = new Vector3(0, -.076, .123);
+  const {index, attributes: {position}} = sleeve.geometry;
+  const vertex = i => new Vector3().fromBufferAttribute(position, index ? index.getX(i) : i);
+  function sample(offset) {
+    const origin = grip.clone().addScaledVector(along, .156)
+      .addScaledVector(across, offset).addScaledVector(normal, .05);
+    const ray = new Ray(origin, normal.clone().negate());
+    let depth = Infinity;
+    for (let i = 0; i < (index?.count ?? position.count); i += 3) {
+      const hit = ray.intersectTriangle(vertex(i), vertex(i+1), vertex(i+2), false, new Vector3());
+      if (hit) depth = Math.min(depth, hit.distanceTo(origin));
+    }
+    assert.ok(Number.isFinite(depth), '勺面不应有孔洞');
+    return depth;
+  }
+  const centre = sample(0);
+  for (const rim of [-.030, .030]) assert.ok(centre - sample(rim) > .012, '勺心应低于两侧勺沿');
+  const heights = [];
+  for (let frame = 0; frame <= 32; frame++) {
+    moat.update(1/8, frame/8);
+    const hand = sleeve.localToWorld(grip.clone());
+    heights.push(hand.y);
+    const butt = sleeve.localToWorld(grip.clone().addScaledVector(along, -.029));
+    assert.ok(butt.y > counter.max.y, '勺柄末端不应没入柜台');
+  }
+  assert.ok(Math.max(...heights) - Math.min(...heights) > .01, '厨子应有抬手动作');
 });

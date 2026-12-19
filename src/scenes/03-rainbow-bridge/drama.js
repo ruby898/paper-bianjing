@@ -1,7 +1,8 @@
 import * as T from 'three';
+import {addStock} from '../../paper/actors/stock.js';
 import {foldOpenness} from '../01-countryside/stage.js';
 import {
-  BRIDGE_YAW,
+  BRIDGE_YAW,NORTH_CORRIDOR,CRISIS_BARGE_CENTER,
   bridgeToWorld,
   bridgeDeckY,
 } from './terrain.js';
@@ -28,7 +29,7 @@ function deckSlopeAt(u){
  * Build Chapter 03 Rainbow Bridge core drama (03-02 Arch & Crisis Barge + 03-04 Bridge Dispute & Market).
  * Strictly honors terrain.js coordinate contract, arch clearance envelope, and >= 0.55u continuous walkway.
  */
-export function buildBridgeDrama({gltfScene,sharedAssets,materials,stage,scenery,path}){
+export function buildBridgeDrama({stock=null,gltfScene,sharedAssets,materials,stage,scenery,path}){
   const root=new T.Group();
   root.name='rainbow-bridge-drama';
   scenery.add(root);
@@ -68,23 +69,23 @@ export function buildBridgeDrama({gltfScene,sharedAssets,materials,stage,scenery
   }
 
   // ---- 1. 03-02 Core Crisis Barge (大漕船斜逼桥孔，船头距桥拱东沿留足净空，半倒桅杆绝不穿拱) ----
-  // Placed at bridgeToWorld(0.18, 3.42) => bow tip v ≈ +1.67 > +1.59 (outermost bridge beam end-cap),
-  // mast leans aft (+V, -U) with peak y <= 1.64, strictly clear of the arch at all wave phases.
-  const bargePos=bridgeToWorld(.18,3.42);
+  // Local -X points at the arch, bow left and stern right as seen from the river.
+  const bargePos=CRISIS_BARGE_CENTER;
   const bargeRig=cloneAsset(gltfScene,'crisis_barge',materials);
   const crisisBarge=foldActor(bargeRig,'rainbow_bridge',.025,.05);
   crisisBarge.name='crisis_barge';
   const bargeBaseY=.03;
-  const bargeYaw=BRIDGE_YAW-.24; // NE -> SW diagonal approach matching 03-02 original scroll
+  const bargeYaw=.74;
   crisisBarge.position.set(bargePos.x,bargeBaseY,bargePos.z);
   crisisBarge.rotation.y=bargeYaw;
 
   // ---- 2. 03-02 North-Bank Corridor Watchers (桥下北岸临水木廊内 2 名探身接应人物) --------------
   const corrWatchRig=cloneAsset(gltfScene,'corridor_watcher',materials);
   const corrWatchers=foldActor(corrWatchRig,'house',.025,.10);
-  // Matches relocated north_corridor (-77.05, 0, -3.55, yaw=-0.08) with stone base height 0.36
-  corrWatchers.position.set(-77.2,.36,-3.28);
-  corrWatchers.rotation.y=-.08;
+  corrWatchers.rotation.y=NORTH_CORRIDOR.yaw;
+  corrWatchers.position.set(NORTH_CORRIDOR.x,NORTH_CORRIDOR.baseHeight,NORTH_CORRIDOR.z);
+  corrWatchers.translateZ(.22);
+  corrWatchers.translateX(-.22);
 
   // ---- 3. Dense Shoulder-to-Shoulder Bridge Crowds Fused with Bridge (原画密密麻麻桥上人群) ------
   // Zero extra blocking circles on rail-hugging crowds so the scholar glides smoothly down the center!
@@ -129,7 +130,7 @@ export function buildBridgeDrama({gltfScene,sharedAssets,materials,stage,scenery
   }
 
   // Spiral rescue rope cascading from the east crest railing toward the approaching barge bow
-  const ropeU=-.15, ropeV=1.36;
+  const ropeU=-.15, ropeV=1.39;
   const ropePos=bridgeToWorld(ropeU,ropeV);
   const ropeRig=cloneAsset(gltfScene,'rescue_rope',materials);
   const rescueRope=foldActor(ropeRig,'rainbow_bridge',.02,.18);
@@ -151,6 +152,14 @@ export function buildBridgeDrama({gltfScene,sharedAssets,materials,stage,scenery
   ];
   for(const [asset,u,v,localYaw,delay,phase] of stallSpecs){
     const rec=placeOnBridge(asset,u,v,{localYaw,matchSlope:true,delay,collideR:.20});
+    // The original vendor stands at +X. Keep new wares on the three trays
+    // along the inward edge, below the canopy and inside the existing footprint.
+    if(asset==='bridge_mat_stall'){
+      const goods=v>0?['plum_vase','tea_cup','oil_jar']:['woven_basket','slips','eating_set'];
+      goods.forEach((id,i)=>addStock(stock,id,rec.rig,materials,{x:-.08,y:.38,z:(i-1)*.22,scale:.69}));
+    }else{
+      addStock(stock,'carrying_box',rec.rig,materials,{x:-.12,z:.105,y:.37,scale:.63});
+    }
     stalls.push({...rec,phase});
   }
 
@@ -225,6 +234,11 @@ export function buildBridgeDrama({gltfScene,sharedAssets,materials,stage,scenery
   // Slender pointed open wooden skiff moored strictly on water beside the south-east bridge foot
   const skiffPos=bridgeToWorld(2.45,2.65);
   const skiffRig=cloneAsset(gltfScene,'bridge_foot_skiff',materials);
+  if(stock){
+    skiffRig.getObjectByName('bridge_foot_skiff_body').removeFromParent();
+    addStock(stock,'crossing_skiff',skiffRig,materials,{scale:.94});
+    addStock(stock,'rope_coil',skiffRig,materials,{x:.38,y:.019,scale:.66});
+  }
   const footSkiff=foldActor(skiffRig,'rainbow_bridge',.02,.12);
   footSkiff.name='bridge_foot_skiff';
   const skiffBaseY=.028;
