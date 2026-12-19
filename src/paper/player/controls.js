@@ -69,8 +69,7 @@ function buildMarkerGeometry(radius) {
   return g;
 }
 
-export function createControls({ domElement, camera, traveller, path, inspect, locked }) {
-  const isLocked = () => !!(locked && locked());
+export function createControls({ domElement, camera, traveller, path, inspect }) {
   const C = CONFIG.player;
   const down = new Set();
   const out = { x: 0, z: 0 };
@@ -324,7 +323,6 @@ export function createControls({ domElement, camera, traveller, path, inspect, l
   let ctrlAlone = false;
   const applySpeed = () => { state.speedMul = running ? (CONFIG.player.runMul ?? 1.8) : strolling ? (CONFIG.player.slowMul ?? 0.6) : 1; };
   const onModDown = (e) => {
-    if (isLocked()) return;
     if (e.key === 'Shift' && !e.repeat) { running = true; applySpeed(); }
     if (e.key === 'Control') { if (!e.repeat) ctrlAlone = true; } else ctrlAlone = false;
   };
@@ -335,7 +333,6 @@ export function createControls({ domElement, camera, traveller, path, inspect, l
   window.addEventListener('keydown', onModDown);
   window.addEventListener('keyup', onModUp);
   const onKeyDown = (e) => {
-    if (isLocked()) return;
     if (!KEYS[e.code] || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.repeat && !down.has(e.code)) return;
     e.preventDefault();
@@ -362,7 +359,6 @@ export function createControls({ domElement, camera, traveller, path, inspect, l
   };
   const onVisibility = () => { if (document.hidden) onBlur(); };
   const onPointerDown = (e) => {
-    if (isLocked()) return;
     if (e.button !== 0 || down.size) return;
     if (activePointer !== null && e.pointerId !== activePointer) return; // second finger: ignore
     firstInput();

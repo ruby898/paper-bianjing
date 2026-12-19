@@ -131,22 +131,11 @@ export function createScrollWorld({seamX,paper,basePath,loadNext,loaders}){
     for(const fn of updaters)fn(dt,motionTime,playerPos);
   }
 
-  // Load every remaining chapter. Used by the opening prologue so the whole
-  // scroll can unfold in one motion instead of trickling in behind the traveller.
-  async function loadAll(){
-    while(nextIdx<queue.length){
-      const seg=await ensureLoaded(0,true);
-      if(!seg && nextIdx<queue.length)break;
-    }
-    return segments.length;
-  }
-
   return {
     paper:scrollPaper,
     path,
     attachSegment,
     ensureLoaded,
-    loadAll,
     update,
     get loaded(){return loaded},
     get segmentCount(){return segments.length},

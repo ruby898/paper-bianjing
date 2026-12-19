@@ -157,7 +157,7 @@ function revealWindow(camera,paper){
 }
 
 // Keep overview pan and zoom separate from the five follow-camera poses.
-export function scrollCamera(canvas,follow,controls,audio,reduced,pitchDip,paper,localDip=()=>0,onOverviewPick=null,locked=null){
+export function scrollCamera(canvas,follow,controls,audio,reduced,pitchDip,paper,localDip=()=>0,onOverviewPick=null){
   const {camera}=follow;
   const keepInside=pageFrame(camera,paper);
   const reveal=revealWindow(camera,paper);
@@ -169,7 +169,6 @@ export function scrollCamera(canvas,follow,controls,audio,reduced,pitchDip,paper
   let overview=false, drag=null, dragStart=null, dragged=false, zoom=1, target=1, mapZoom=1, pose=null;
   const events=new AbortController();
   const {signal}=events;
-  const isLocked=()=>!!(locked && locked());
   function releaseDrag(e){
     if(!drag || (e?.pointerId!=null && e.pointerId!==drag.pointerId))return;
     const id=drag.pointerId;
@@ -192,7 +191,7 @@ export function scrollCamera(canvas,follow,controls,audio,reduced,pitchDip,paper
     }
   }
   canvas.addEventListener('wheel',event=>{
-    if(event.metaKey||isLocked())return;
+    if(event.metaKey)return;
     event.preventDefault();
     if(overview){
       if(event.ctrlKey){
@@ -212,7 +211,6 @@ export function scrollCamera(canvas,follow,controls,audio,reduced,pitchDip,paper
   },{passive:false,signal});
   window.addEventListener('keydown',event=>{
     if(event.metaKey||event.ctrlKey||event.altKey)return;
-    if(isLocked())return;
     if(event.code==='Tab')event.preventDefault();
     if(event.repeat && !['Equal','Minus'].includes(event.code))return;
     switch(event.code){
@@ -234,7 +232,7 @@ export function scrollCamera(canvas,follow,controls,audio,reduced,pitchDip,paper
     }
   },{signal});
   canvas.addEventListener('pointerdown',event=>{
-    if(!overview||isLocked())return;
+    if(!overview)return;
     event.stopImmediatePropagation();
     if(drag || event.button!==0)return;
     canvas.setPointerCapture?.(event.pointerId);

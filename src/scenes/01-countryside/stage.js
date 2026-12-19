@@ -154,42 +154,10 @@ export function paperStage(scene){
       applyLayers(group,kind,fold,enabled,scaleY);
     }
   }
-  // Opening prologue: hold every piece flat while the scroll unrolls, then
-  // raise pieces in order of their world x (east first, west last) as the
-  // camera's reveal edge sweeps across the sheet. Passing null hands control
-  // back to the normal distance/reveal stage.
-  //   fn(x) -> truthy once the piece at world x should stand upright.
-  let introReveal=null;
-  function setReveal(fn){
-    introReveal=fn||null;
-    sightDirty=true;
-    if(!fn){
-      for(const {group,kind,fold,scaleY} of pieces){
-        applyLayers(group,kind,fold,false,scaleY);
-      }
-    }
-  }
-  function introUpdate(dt,time){
-    if(!introReveal)return false;
-    for(const {group,kind,fold,plant,gestures,scaleY} of pieces){
-      const ref=group.userData.foldAnchor||group;
-      const up=!!introReveal(ref.position.x);
-      fold.setTarget(up?1:0,0);
-      fold.update(dt);
-      if(plant)fold.applyWind(time,.7,0,Math.cos(group.rotation.y),Math.sin(group.rotation.y));
-      applyLayers(group,kind,fold,false,scaleY);
-      if(gestures)gestures(time,foldOpenness(group));
-    }
-    return true;
-  }
-  // Pieces start flat when the intro takes over (they were never target 1).
-  function seedFlat(){
-    for(const {fold} of pieces)fold.snap(0);
-  }
   function previewGestures(time){
     for(const {gestures} of pieces)if(gestures)gestures(time);
   }
-  return {add,update,previewGestures,sightBlocked,setOverview,setReveal,seedFlat,introUpdate,forEachPiece:fn=>pieces.forEach(fn)};
+  return {add,update,previewGestures,sightBlocked,setOverview,forEachPiece:fn=>pieces.forEach(fn)};
 }
 
 export function plant(stage,assets,materials,name,x,z,size,angle){

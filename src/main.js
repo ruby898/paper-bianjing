@@ -27,7 +27,6 @@ import { landscape } from './scenes/01-countryside/landscape.js';
 import { paperStage } from './scenes/01-countryside/stage.js';
 import {paper} from './scenes/01-countryside/terrain.js';
 import { path,bridgeDip } from './scenes/01-countryside/route.js';
-import { createIntro } from './intro.js';
 
 const canvas=document.querySelector('#world');
 const hint=document.querySelector('#status');
@@ -104,9 +103,7 @@ async function start(){
   });
   const player=traveller(avatar,materials,scene,scroll.path);
   const audio=createPaperAudio();
-  // While the opening prologue owns the camera, gameplay input is locked out.
-  const introGate={locked:true};
-  const controls=createControls({domElement:canvas,camera,traveller:player,path:scroll.path,inspect:event=>note.inspect(event),locked:()=>introGate.locked});
+  const controls=createControls({domElement:canvas,camera,traveller:player,path:scroll.path,inspect:event=>note.inspect(event)});
   const mapRay=new T.Raycaster(), mapNdc=new T.Vector2();
   let view=null;
   function jumpFromOverview(event){
@@ -138,7 +135,7 @@ async function start(){
     view.update(0,player);
     stage.update(0,state.time,player,procession.root.children,reduced.matches,view.margin,view.inFrame);
   }
-  view=scrollCamera(canvas,follow,controls,audio,reduced,bridgeDip,scrollFrame,porchDip,jumpFromOverview,()=>introGate.locked);
+  view=scrollCamera(canvas,follow,controls,audio,reduced,bridgeDip,scrollFrame,porchDip,jumpFromOverview);
   procession.root.name='life_animals';
   scene.add(procession.root);
   note=sceneNotes({canvas,panel:document.querySelector('#scene-note'),scene,camera,player,procession,inn,yard,points:west.points,view,controls});
@@ -215,51 +212,9 @@ async function start(){
     placeTag(tagGate,(-157.2-132.2)/2,scroll.segmentCount>=5);
     placeTag(tagStreet,(scrollFrame.left-157.2)/2,scroll.segmentCount>=6);
   }
-  let intro=null;
-  let introReveal=false;
   function update(dt){
     if(note.open)return;
     const p=player.position;
-    // ---- opening prologue ----
-    if(intro){
-      const owns=intro.update(dt,state.time);
-      if(intro.stage==='opening' && !introReveal){
-        // the click landed: the scroll opens over every piece, raised east to west
-        introReveal=true;
-        stage.seedFlat();
-        stage.setReveal(x=>intro.pieceUpright(x));
-      }
-      if(owns){
-        intro.applyCamera();
-        stage.introUpdate(dt,state.time);
-        // loose actors (not fold pieces) only show once the reveal edge reaches them
-        const openAt=x=>!!intro.pieceUpright(x);
-        player.group.visible=openAt(player.position.x);
-        village.root.visible=openAt(village.root.position.x);
-        // keep the living scene ticking under the prologue; the traveller stays put
-        village.update(state.time);
-        west.update(dt,state.time,player.position);
-        procession.update(dt,false);
-        creek.time.value=state.time;
-        lights.update(dt,player,camera);
-        syncOverviewHud();
-        return;
-      }
-      if(intro.stage==='hidden'){
-        // mist has cleared: hand the camera back to the normal follow camera at the scholar
-        introGate.locked=false;
-        player.group.visible=true;
-        village.root.visible=true;
-        showInscription(document.querySelector('#inscription'),reduced.matches);
-        intro=null;
-        stage.setReveal(null);
-        follow.snap(player);
-        view.update(0,player);
-        stage.update(0,state.time,player,procession.root.children,reduced.matches,view.margin,view.inFrame);
-        return;
-      }
-      if(intro.stage==='loading' || intro.stage==='ready')return;
-    }
     stage.setOverview(view.overview);
     if(!view.overview){
       state.time+=dt;
@@ -288,29 +243,16 @@ async function start(){
     syncOverviewHud();
   }
   function render(dt){
-    // The prologue's wide framings match the Tab overview: no tilt-shift, no far fade.
-    const introWide=intro && ['unrolling','rising','overview','mist'].includes(intro.stage);
-    const introOwned=intro && ['opening','unrolling','rising','overview','mist'].includes(intro.stage);
     post.enabled=!view.overview;
-    if(introWide)post.enabled=false;
-    post.fade=introOwned ? 0 : 1;
     post.setFocus(view.focus);
     post.render(dt);
   }
-  // The 3D sheet sits behind the title page; frame it from the very first
-  // paint so the opening shot is already live when the page loads.
-  // The fixed-camera review shots (`tools/review/capture.mjs` sets data-shot)
-  // pose the camera themselves, so the prologue is skipped there.
-  const reviewShot=!!document.body.dataset.shot;
-  if(!reviewShot)intro=createIntro({stage,view,follow,player,scroll,scrollFrame,reduced,scene,materials});
-  if(!intro)introGate.locked=false;
-  intro?.applyCamera();
   update(0);
   render(0);
   hint.hidden=true;
-  // Preload the whole scroll straight away so the prologue can unroll it in
-  // one motion without waiting on network while the mist is up.
-  if(!reviewShot)scroll.loadAll().then(()=>{ intro?.setReady(); });
+  // Start the wharf after the first paint, without blocking the opening.
+  scroll.ensureLoaded(player.position.x,true);
+  showInscription(document.querySelector('#inscription'),reduced.matches);
   const loop=createLoop({update,render});
   let lost=false;
   function syncPlayback(){
@@ -337,7 +279,6 @@ async function start(){
   window.addEventListener('pagehide',event=>{
     if(event.persisted)return;
     loop.stop();
-    intro?.dispose();
     controls.dispose();
     view.dispose();
     note.dispose();
