@@ -21,7 +21,8 @@ export const CONFIG = {
     key:{...lights.key,color:'#fff1db'},
     fill:{...lights.fill,color:'#d9e5e0'},
     hemi:{...lights.hemi,sky:'#f5faf6',ground:'#c8bca4',intensity:.56},
-    fade:{...lights.fade,color:'#c0c6af',colorRight:'#c2ccc4',amount:.36},
+    // 远处统一淡入同一种纸色，右侧不再单独加一层青白雾
+    fade:{...lights.fade,color:'#c0c6af',amount:.36},
     paper:{...lights.paper,fibreCloud:.054,crumple:.62},
   },
   post:{...post,tint:[1,.99,1],greenDesat:.3,split:.009,contrast:1.04},
