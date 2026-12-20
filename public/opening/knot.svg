@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 680">
+  <defs>
+    <linearGradient id="red">
+      <stop stop-color="#631a0d"/><stop offset=".33" stop-color="#d4532e"/><stop offset=".74" stop-color="#882214"/><stop offset="1" stop-color="#531308"/>
+    </linearGradient>
+    <g id="tassel">
+      <path d="M-6 4Q-9 21-11 75L-7 73L-5 80L-1 75L4 77L7 73L11 76Q7 23 6 4Z" fill="url(#red)"/>
+      <path stroke="#ed8750" opacity=".6" d="M-3 10l-3 61M0 10v62M4 10l3 58"/>
+      <circle r="7" fill="#a93118"/><path stroke="#e4ab4e" stroke-width="4" d="M-7 8H7M-6-6H6"/>
+      <circle cy="-14" r="6" fill="#c38b42"/><circle cy="-16" cx="-2" r="2" fill="#fff1b4"/>
+    </g>
+  </defs>
+  <path fill="url(#red)" d="M15 322Q70 329 145 322V343Q75 350 15 343Z"/>
+  <path stroke="#efb15e" stroke-width="1.4" d="M15 325Q70 332 145 325M15 340Q70 347 145 340" fill="none"/>
+  <g fill="none" stroke-linecap="round">
+    <path stroke="#8d2312" stroke-width="6" d="M128 334Q187 291 185 317Q182 333 128 334Q77 295 80 322Q85 338 128 334Q166 385 174 458M126 335Q110 369 116 419"/>
+    <path stroke="#dc6232" stroke-width="2" d="M128 332Q187 289 185 315Q182 331 128 332Q77 293 80 320Q85 336 128 332Q166 383 174 456M126 333Q110 367 116 417"/>
+    <path stroke="url(#red)" stroke-width="8" d="M129 313l18 21-18 21-18-21Z"/>
+    <path stroke="#e8a959" stroke-width="2" d="M129 313l18 21-18 21-18-21Z"/>
+  </g>
+  <circle cx="129" cy="334" r="7" fill="#dab275"/>
+  <use href="#tassel" transform="translate(117 436) rotate(-4)"/>
+  <use href="#tassel" transform="translate(177 475) rotate(-8)"/>
+</svg>

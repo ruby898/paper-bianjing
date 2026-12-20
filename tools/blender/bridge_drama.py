@@ -33,8 +33,9 @@ import bpy
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/blender'))
+from mathutils import Vector
 from paper_beast import beast
-from paper_beast import beast
+from gesture_card import GestureCard
 from paper_citizen import draw_body
 from card_lib import Card, export_glb, group, verify_glb  # noqa: E402
 
@@ -174,6 +175,7 @@ def add_figure(
     scale=1.0,
     half_body=False,
     sash=None,
+    brace=False,
 ):
     """Build a crisp folded-paper Song figure standing at (ox, oy, oz), facing local +Z.
 
@@ -189,7 +191,9 @@ def add_figure(
 
     sh_y = 0.30 if half_body else 0.46
     sh_z = lean * 0.24
-    draw_body(c, pt, coat, trouser, hat=hat, lean=sh_z, half=half_body, sash=sash)
+    moving = isinstance(c,GestureCard)
+    head=c.joint('watch',pt(0,sh_y,sh_z),yaw) if moving else None
+    draw_body(c, pt, coat, trouser, hat=hat, lean=sh_z, half=half_body, sash=sash,head_card=head)
 
     # Arms (returns world hand positions so poles/ropes can attach cleanly)
     hands = {}
@@ -215,15 +219,21 @@ def add_figure(
             p_hd = pt(sx * 0.55, sh_y - 0.07, sh_z + 0.14)
         else:  # 'down'
             p_hd = pt(sx * 1.05, sh_y - 0.18, sh_z + 0.02)
+        if brace:
+            hands[side] = (p_sh,p_hd)
+            continue
         # Bent elbow and flared cuff keep the hands on their poles when the torso leans.
         elbow = tuple((a + b) / 2 for a, b in zip(p_sh, p_hd))
         drop = .012 if pose in ('down', 'both_up') else .042
         elbow = (elbow[0] + sx*.20*cy*s, elbow[1] - drop*s, elbow[2] - sx*.20*sy*s)
         cuff = tuple(.22*a + .78*b for a, b in zip(elbow, p_hd))
-        add_rod(c, p_sh, elbow, .031*s, coat)
-        add_rod(c, elbow, cuff, .034*s, coat)
-        add_rod(c, cuff, p_hd, .029*s, robe_cream)
-        add_rod(c, p_hd, (p_hd[0], p_hd[1] - 0.018 * s, p_hd[2]), 0.020 * s, skin)
+        limb=c
+        if moving and pose in ('point_fwd','point_up','both_up','pull_back'):
+            limb=c.joint('haul' if pose=='pull_back' else 'signal',p_sh,yaw)
+        add_rod(limb, p_sh, elbow, .031*s, coat)
+        add_rod(limb, elbow, cuff, .034*s, coat)
+        add_rod(limb, cuff, p_hd, .029*s, robe_cream)
+        add_rod(limb, p_hd, (p_hd[0], p_hd[1] - 0.018 * s, p_hd[2]), 0.020 * s, skin)
         hands[side] = p_hd
     return hands
 
@@ -235,7 +245,7 @@ def build_crisis_barge():
     Mast tilts ~47 deg toward stern (+X), peak strictly y <= 1.65 (never clips bridge arch!).
     """
     root = group('crisis_barge')
-    c = Card()
+    c = GestureCard()
 
     half_l = 1.80
     half_w = 0.53
@@ -387,28 +397,58 @@ def build_crisis_barge():
     add_figure(c, -1.52, 0.24, 0.15, yaw=-pi / 2 + 0.12, coat=robe_ochre, hat='cap', lean=0.40,
                arm_l='point_up', arm_r='point_fwd', scale=0.92)
     h_p1 = add_figure(c, -1.32, 0.24, -0.22, yaw=-pi / 2 - 0.35, coat=robe_indigo, hat='bun', lean=0.35,
-                      arm_l='pole_low', arm_r='pole_low', scale=0.92)
+                      arm_l='pole_low', arm_r='pole_low', scale=0.92, brace=True)
     h_p2 = add_figure(c, -1.26, 0.24, 0.24, yaw=-pi / 2 + 0.35, coat=robe_sage, hat='bun', lean=0.35,
-                      arm_l='pole_low', arm_r='pole_low', scale=0.92)
-    # Extend each pole through the gripping hand into the river.
-    def pole(hand, tip, extra=.40):
-        butt = tuple(h + (h-t)*extra for h,t in zip(hand, tip))
-        add_rod(c, butt, tip, .011, bamboo, bamboo_dark)
+                      arm_l='pole_low', arm_r='pole_low', scale=0.92, brace=True)
+    # Two distinct grips on each bamboo. Keep the rear hand behind the
+    # forward grip, on the same shaft, through the entire poling stroke.
+    def grasp(target, hands, side, palm, coat):
+        shoulder=Vector(hands[side][0])
+        # Bend away from the ribcage, in a plane normal to the reach.
+        reach=palm-shoulder
+        out=Vector((0,-1,.85 if side=='l' else -.85))
+        normal=(out-out.project(reach)).normalized()
+        radius=max(.048**2,.117**2-reach.length_squared/4)**.5
+        elbow=shoulder.lerp(palm,.5)+normal*radius
+        c.gripping_arm(target,tuple(shoulder),tuple(elbow),tuple(palm),coat,add_rod)
 
-    pole(h_p1['r'], (-1.75, -.09, -.58))
-    pole(h_p2['l'], (-1.70, -.09, .56))
+    def pole(hands, front, tip, coat, clearance, extra=.26):
+        other = 'l' if front=='r' else 'r'
+        # Bring the working line outboard of the face and shoulder.
+        grip=Vector(hands[front][1]).lerp(Vector(hands[other][1]),.34)+Vector(clearance)
+        axis=(Vector(tip)-grip).normalized()
+        shaft=c.joint('push_pole',tuple(grip))
+        add_rod(shaft,grip+(grip-Vector(tip))*extra,tip,.011,bamboo,bamboo_dark)
+        for side,span in [(front,.029),(other,-.062)]:
+            grasp(shaft,hands,side,grip+axis*span,coat)
+
+    pole(h_p1,'r',(-1.75,-.09,-.58),robe_indigo,(-.018,.016,-.073))
+    pole(h_p2,'l',(-1.70,-.09,.56),robe_sage,(-.018,.016,.073))
 
     # Group 2: Forward canopy top (4 crewmen: 1 lunging/pointing, 2 bracing long poles upward/catching rope, 1 pulling mast line)
     add_figure(c, -1.00, 0.72, -0.05, yaw=-pi / 2, coat=robe_cream, hat='bun', lean=0.42,
                arm_l='point_fwd', arm_r='point_up', scale=0.90)
     h_top1 = add_figure(c, -0.74, 0.73, 0.08, yaw=-pi / 2 + 0.10, coat=robe_slate, hat='cap', lean=0.18,
-                        arm_l='pole_high', arm_r='pole_high', scale=0.90)
-    add_figure(c, -0.54, 0.73, -0.08, yaw=-pi / 2 - 0.10, coat=robe_ochre, hat='bun', lean=0.15,
-               arm_l='both_up', arm_r='both_up', scale=0.90)
+                        arm_l='pole_high', arm_r='pole_high', scale=0.90, brace=True)
+    catcher = add_figure(c, -0.54, 0.73, -0.08, yaw=-pi / 2 - 0.10, coat=robe_ochre,
+                         hat='bun', lean=0.15, scale=.90, brace=True)
+    # The loose end belongs to the deck hand. The other section spans the
+    # moving boat and the fixed bridge rail, meeting this knot exactly.
+    knot=(-.677,1.319,-.114)
+    tail=c.joint('catch_rope',knot)
+    add_rod(tail,knot,(-.677,1.193,-.114),.011,rope_col,rope_dark)
+    add_rod(tail,(-.677,1.193,-.114),(-.645,1.148,-.094),.01,rope_col,rope_dark)
+    for j in range(3):
+        y=knot[1]-.009*j
+        add_rod(tail,(-.677,y,-.114),(-.677,y+.009,-.114),.016,rope_col,rope_dark)
+    for side,sign in [('l',1),('r',-1)]:
+        elbow=(-.686,1.174,-.093+.099*sign)
+        palm=(-.677,1.252-.027*sign,-.114)
+        c.gripping_arm(tail,catcher[side][0],elbow,palm,robe_ochre,add_rod)
     add_figure(c, -0.38, 0.72, 0.06, yaw=pi / 2, coat=robe_brown, hat='bun', lean=0.22,
                arm_l='pull_back', arm_r='pull_back', scale=0.90)
     # Long bamboo pole held aloft by canopy-top crewman (tip y = 1.62 <= 1.68, x = -1.42 well inside bow envelope!)
-    pole(h_top1['r'], (-1.42, 1.62, 0.14), .68)
+    pole(h_top1,'l',(-1.42,1.62,.195),robe_slate,(0,0,.085),.49)
 
     # Group 3: Mid-cabin window & side walkways (3 crewmen: 1 warm-rust half-body peering from cabin window, 2 on gunwale)
     add_figure(c, 0.36, 0.46, 0.43, yaw=0.0, coat=robe_rust, hat='bun', lean=0.25,
@@ -421,16 +461,21 @@ def build_crisis_barge():
     # Group 4: Stern high deck & starboard side-poler (5 crewmen: 4 hauling mast ropes around windlass, 1 poling sideways)
     add_figure(c, 1.04, 0.98, -0.18, yaw=-pi / 2 + 0.15, coat=robe_ochre, hat='bun', lean=0.35,
                arm_l='point_fwd', arm_r='pull_back', scale=0.90)
-    add_figure(c, 1.18, 0.98, 0.18, yaw=-pi / 2 - 0.25, coat=robe_indigo, hat='cap', lean=0.28,
+    add_figure(c, 1.06, 0.98, 0.18, yaw=-pi / 2 - 0.25, coat=robe_indigo, hat='cap', lean=0.28,
                arm_l='pull_back', arm_r='pull_back', scale=0.90)
-    add_figure(c, 1.42, 0.98, -0.14, yaw=-pi / 2 + 0.10, coat=robe_cream, hat='bun', lean=0.30,
-               arm_l='pull_back', arm_r='pull_back', scale=0.90)
-    add_figure(c, 1.50, 0.98, 0.18, yaw=-pi / 2 - 0.15, coat=robe_sage, hat='bun', lean=0.30,
-               arm_l='pull_back', arm_r='pull_back', scale=0.90)
+    # A shared crossbar pivots on the drum, keeping both pairs of hands in phase.
+    winch=c.joint('winch',(1.26,1.09,0))
+    for z in (-.22,.22):
+        add_rod(winch,(1.26,1.09,z),(1.30,1.248,z),.017,wood_dark)
+    add_rod(winch,(1.30,1.248,-.29),(1.30,1.248,.29),.015,wood,timber_light)
+    for z,coat in [(-.164,robe_cream),(.164,robe_sage)]:
+        crew=add_figure(c,1.51,.98,z,yaw=-pi/2,coat=coat,hat='bun',lean=.30,scale=.90,brace=True)
+        for side,dz in [('l',.096),('r',-.096)]:
+            grasp(winch,crew,side,Vector((1.30,1.248,z+dz)),coat)
     # Starboard side-poler bracing a long horizontal pole outward into the water
     h_side = add_figure(c, 1.24, 0.34, 0.47, yaw=0.0, coat=robe_brown, hat='bun', lean=0.45,
-                        arm_l='pole_low', arm_r='pole_low', scale=0.90)
-    pole(h_side['l'], (1.38, -.09, 1.38))
+                        arm_l='pole_low', arm_r='pole_low', scale=0.90, brace=True)
+    pole(h_side,'l',(1.38,-.09,1.38),robe_brown,(.111,.005,-.004))
 
     ob = c.export('crisis_barge_body')
     ob.parent = root
@@ -471,7 +516,7 @@ def build_onlookers_and_rope():
         ]),
     ):
         root = group(gname)
-        c = Card()
+        c = GestureCard()
         for dx, dz, yaw, coat, hat, lean, al, ar, sc in specs:
             add_figure(c, dx, 0.0, dz, yaw=yaw, coat=coat, hat=hat, lean=lean,
                        arm_l=al, arm_r=ar, scale=sc, sash=wood_dark)
@@ -492,17 +537,15 @@ def build_onlookers_and_rope():
         pts.append((rx, ry, rz))
     for i in range(segs):
         add_rod(rc, pts[i], pts[i + 1], 0.011, rope_col, rope_dark)
-    # Natural wavy hanging tail end (no stiff circular ring)
-    p_end = pts[-1]
-    add_rod(rc, p_end, (p_end[0] + 0.04, p_end[1] - 0.12, p_end[2] - 0.02), 0.010, rope_col, rope_dark)
     rob = rc.export('rescue_rope_body')
+    rob['tip'] = list(pts[-1])
     rob.parent = rope_root
 
 
 # ---- 3. Corridor Watchers (03-02 桥下北岸木廊内 2 名探身接应人物) --------------------------------
 def build_corridor_watcher():
     root = group('corridor_watcher')
-    c = Card()
+    c = GestureCard()
     # Two figures leaning forward (+Z toward river) over the corridor railing
     add_figure(c, -0.22, 0.0, 0.0, yaw=0.12, coat=robe_cream, hat='bun', lean=0.48,
                arm_l='point_fwd', arm_r='lean_rail', scale=0.92)

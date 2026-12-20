@@ -1,3 +1,18 @@
+// Start only on arrival. The map and reading notes can obscure the hint
+// without restarting its clock when the reader returns.
+export function showWalkHint(label,reduced){
+  label.hidden=false;
+  const finish=()=>{label.hidden=true};
+  if(reduced || !label.animate){
+    setTimeout(finish,6000);
+    return;
+  }
+  label.animate([
+    {opacity:0},{opacity:1,offset:.08},
+    {opacity:1,offset:.88},{opacity:0}
+  ],7500).finished.then(finish,finish);
+}
+
 // Play once after the first frame. Travel, switching views and closing
 // a reading note never reset the lifetime of the opening lettering.
 export function showInscription(label,reduced){

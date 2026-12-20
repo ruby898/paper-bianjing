@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {MeshBasicMaterial,Scene,Group,Vector3} from 'three';
+import {MeshBasicMaterial,Scene,Group,Vector3,Matrix4,Triangle} from 'three';
 import {dressWharf} from '../src/paper/actors/collection.js';
 import {bindGestures} from '../src/paper/actors/gestures.js';
 import {paperStage} from '../src/scenes/01-countryside/stage.js';
@@ -264,5 +264,139 @@ test('组合纸偶保留独立头部，挑夫扶杆的手臂与扁担同步，�
       assert.equal(basket.parent,yoke);
       assert(Math.abs(basket.rotation.z+yoke.rotation.z)<1e-6);
     }
+  }
+});
+
+test('四马各自低头时缰绳仍接到马衔，城内挑筐的提绳随杆端移动',async()=>{
+  const street=await load('scenes/06-city-street/street.glb');
+  const cart=street.getObjectByName('four_horse_cart');
+  const carrier=street.getObjectByName('basket_hawker');
+  const drive=bindGestures(cart),carry=bindGestures(carrier);
+  const joints=(root,kind)=>{
+    const result=[];
+    root.traverse(node=>{if(node.userData.gesture===kind)result.push(node)});
+    return result;
+  };
+  const reins=joints(cart,'rein').map(node=>{
+    const neck=node.parent.children.find(c=>c.userData.gesture==='horse_neck');
+    const delta=new Vector3().fromArray(node.userData.offset);
+    const bit=delta.clone().add(node.position).sub(neck.position);
+    return {node,neck,delta,bit};
+  });
+  assert.equal(new Set(reins.map(r=>r.neck)).size,4);
+  assert.equal(joints(cart,'drive').length,1);
+  assert.equal(joints(cart,'push_cart').length,1);
+  const [yoke]=joints(carrier,'balance');
+  const baskets=joints(carrier,'hanging_basket').map(node=>({node,arm:node.position.clone().sub(yoke.position)}));
+  assert.equal(baskets.length,2);
+  const dipped=new Set();
+  for(let i=0;i<=100;i++){
+    drive(i/10);
+    carry(i/10);
+    for(const {node,neck,delta,bit} of reins){
+      const end=delta.clone().applyQuaternion(node.quaternion).multiplyScalar(node.scale.x).add(node.position);
+      const jaw=bit.clone().applyQuaternion(neck.quaternion).add(neck.position);
+      assert.ok(end.distanceTo(jaw)<1e-6);
+      if(neck.rotation.z<-.09)dipped.add(neck);
+    }
+    for(const {node,arm} of baskets){
+      const tip=arm.clone().applyQuaternion(yoke.quaternion).add(yoke.position);
+      assert.ok(tip.distanceTo(node.position)<1e-6);
+      assert.ok(Math.abs(node.rotation.z)<.03);
+    }
+  }
+  assert.equal(dipped.size,4);
+  drive(11,0);
+  carry(11,0);
+  for(const {node} of reins)assert.ok(Math.abs(node.scale.x-1)<1e-6);
+  for(const {node,arm} of baskets)assert.ok(arm.clone().add(yoke.position).distanceTo(node.position)<1e-6);
+});
+
+test('修车匠抬锤两次再歇手，锤柄与双袖共用固定肩轴',async()=>{
+  const shop=await load('scenes/04-riverside-market/wheelwright_carts.glb');
+  let arm;
+  shop.traverse(n=>{if(n.userData.gesture==='strike')arm=n});
+  const pose=bindGestures(shop);
+  const base=arm.position.clone();
+  for(const [time,angle] of [[.67,.46],[1.32,0],[1.79,.46*.72],[2.9,0]]){
+    pose(time);
+    assert.ok(Math.abs(arm.rotation.z-angle)<1e-6);
+    assert.ok(arm.position.equals(base));
+  }
+  pose(.67,0);
+  assert.equal(arm.rotation.z,0);
+});
+
+test('汲水、挑筐、双手撑篙和接绳时，肘部相接且手掌不离握点',async()=>{
+  const city=await load('scenes/06-city-street/street.glb');
+  const bridge=await load('scenes/03-rainbow-bridge/drama.glb');
+  for(const [rig,expected] of [
+    [city.getObjectByName('four_mouth_well'),{well_line:2}],
+    [city.getObjectByName('basket_hawker'),{balance:1}],
+    [bridge.getObjectByName('crisis_barge'),{push_pole:8,catch_rope:2,winch:4}],
+  ]){
+    const animate=bindGestures(rig,41);
+    const constraints=[],counts={},supports=new Map();
+    rig.traverse(upper=>{
+      if(upper.userData.gesture!=='upper_arm')return;
+      const find=id=>upper.parent.children.find(n=>n.userData.slot===id);
+      const lower=find(upper.userData.forearm),anchor=find(upper.userData.anchor);
+      const type=anchor.userData.gesture;
+      counts[type]=(counts[type]||0)+1;
+      const offset=new Vector3().fromArray(upper.userData.grip);
+      const arm=lower.position.clone().sub(upper.position);
+      const palm=anchor.position.clone().add(offset).sub(lower.position);
+      if(supports.has(anchor))assert.ok(offset.distanceTo(supports.get(anchor))>.035);
+      supports.set(anchor,offset);
+      assert.ok(arm.length()>.09 && palm.length()>.09 && arm.length()<.18 && palm.length()<.18);
+      constraints.push(()=>{
+        const elbow=arm.clone().applyQuaternion(upper.quaternion).add(upper.position);
+        assert.ok(elbow.distanceTo(lower.position)<1e-6,upper.name);
+        const grip=offset.clone().applyQuaternion(anchor.quaternion).add(anchor.position);
+        const hand=palm.clone().applyQuaternion(lower.quaternion).add(lower.position);
+        assert.ok(hand.distanceTo(grip)<1e-6,lower.name);
+      });
+    });
+    assert.deepEqual(counts,expected);
+    assert.equal(supports.size,expected.push_pole?6:1);
+    for(let i=0;i<320;i++){
+      animate(i/30,i<300?1:(319-i)/19);
+      for(const check of constraints)check();
+    }
+  }
+});
+
+test('虹桥四根船篙的整个杆身与船工头部保持间隙',async()=>{
+  const bridge=await load('scenes/03-rainbow-bridge/drama.glb');
+  const crew=bridge.getObjectByName('crisis_barge_body');
+  const poles=crew.children.filter(n=>n.userData.gesture==='push_pole');
+  const heads=crew.children.filter(n=>n.userData.gesture==='watch');
+  assert.equal(poles.length,4);
+  assert.equal(heads.length,16);
+  // Transform the actual bamboo triangles into each head's local axes.
+  // Loose world-space boxes would falsely collide on diagonal strokes.
+  const triangle=new Triangle(),matrix=new Matrix4();
+  for(const head of heads)head.geometry.computeBoundingBox();
+  for(const seed of [0,124]){
+    const animate=bindGestures(crew,seed);
+    for(let frame=0;frame<150;frame++){
+      animate(frame/15);
+      crew.updateMatrixWorld(true);
+      for(const pole of poles){
+        const {attributes:{position},index}=pole.geometry;
+        for(const head of heads){
+          if(head.position.distanceTo(pole.position)>1.25)continue;
+          matrix.copy(head.matrixWorld).invert().multiply(pole.matrixWorld);
+          for(let i=0;i<(index?.count??position.count);i+=3){
+            triangle.setFromAttributeAndIndices(position,index?.getX(i)??i,index?.getX(i+1)??i+1,index?.getX(i+2)??i+2);
+            triangle.a.applyMatrix4(matrix);
+            triangle.b.applyMatrix4(matrix);
+            triangle.c.applyMatrix4(matrix);
+            assert.ok(!head.geometry.boundingBox.intersectsTriangle(triangle),pole.name+' 碰到 '+head.name);
+          }
+        }
+      }
+    }
+    animate(0,0);
   }
 });

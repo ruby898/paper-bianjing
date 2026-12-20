@@ -420,24 +420,51 @@ def well():
     block(c,0,.074,0,1.362,.066,1.155,tile,edge)
     for x in (-.285,.285):
         for z in (-.234,.234):
-            block(c,x,.14,z,.535,.424*.12,.44,'344441','455958')
+            block(c,x,.14,z,.535,.051,.44,'344441','455958')
     for s in (-1,0,1):
         block(c,s*.56,.14,0,.083,.1,1.02,umber,oak)
         block(c,0,.14,s*.473,1.216,.098,.071,wood,edge)
     # Pail, handle and rope share the centre of the north-east opening.
     pail=c.joint('draw_water',(.282,.213,-.238))
-    for dy,r,h,t in [(0,.091,.158,oak),(.025,.096,.016,slate),(.128,.102,.02,slate)]:
-        rod(pail,(.282,.213+dy,-.238),(.282,.213+dy+h,-.238),r,t,r+.006,10)
+    # Open staves, turned rim and two iron hoops. At rest the heel of
+    # the pail dips just below the paper water at y=.191.
+    def rim(radius,height):
+        return [(.282+radius*cos(j*pi/6),height,-.238+radius*sin(j*pi/6)) for j in range(12)]
+    foot=rim(.083,.177)
+    lip=rim(.102,.371)
+    inner=rim(.091,.371)
+    water=rim(.088,.344)
+    pail.panel(foot,umber)
+    for j in range(12):
+        pail.panel([foot[j-1],foot[j],lip[j],lip[j-1]],oak if j%2 else 'aa7649')
+        pail.panel([lip[j-1],lip[j],inner[j],inner[j-1]],edge)
+        pail.panel([inner[j-1],inner[j],water[j],water[j-1]],wood)
+    pail.panel(water[::-1],'567571')
+    for y,r in [(.214,.09),(.33,.101)]:
+        rod(pail,(.282,y,-.238),(.282,y+.015,-.238),r,slate,r+.002,12)
+    # Short broken arcs, confined to this one mouth of the well.
+    wake=c.joint('well_ripple',(.282,.191,-.238))
+    for start,count in [(0,6),(8,4),(15,8)]:
+        for j in range(start,start+count):
+            wake.panel([(.282+r*cos(a*pi/12),.191,-.238+r*sin(a*pi/12))
+                       for a,r in [(j,.178),(j,.184),(j+1,.184),(j+1,.178)]],'8ea89a')
     for s in (-1,1):
         rod(pail,(.282+s*.094,.36,-.238),(.282,.46,-.238),.009,wood)
     rope=c.joint('well_line',(.282,.62,-.238))
     rod(rope,(.282,.46,-.238),(.282,.62,-.238),.006,umber)
-    draw_body(c,lambda x,y,z:(.282+x,.144+y,z-.528),blue,umber,lean=.06,hat='cap')
+    # A turn of rope above the upper hand leaves room to take up slack.
+    for j in range(6):
+        a=j*pi/6
+        b=(j+1)*pi/6
+        rod(rope,(.282+.022*sin(a),.62+.063*sin(a),-.215-.023*cos(a)),
+            (.282+.022*sin(b),.62+.063*sin(b),-.215-.023*cos(b)),.005,umber)
+    rod(rope,(.282,.62,-.192),(.282,.568,-.192),.005,umber)
+    draw_body(c,lambda x,y,z:(.282+x,.144+y,z-.528),blue,umber,lean=.06,hat='cap',
+              head_card=c.joint('well_watch',(.282,.604,-.468)))
     for side in (-1,1):
-        elbow=(.282+side*.087,.524,-.365)
-        rod(c,(.282+side*.076,.574,-.475),elbow,.034,blue)
-        grip=(.282+side*.013,.605,-.256)
-        sleeve(c,lambda *p:p,elbow,grip,blue)
+        shoulder=(.282+side*.076,.574,-.475)
+        elbow=(.282+side*.098,.521,-.342)
+        c.gripping_arm(rope,shoulder,elbow,(.282,.602+side*.021,-.238),blue,rod)
     vessel(c,-.569,.141,-.475,.1,.204,wood,slate)
     c.finish()
 
@@ -517,11 +544,29 @@ def traffic():
     c.finish()
 
 
+def harness(c,x,z,coat,shade,grips,saddle=False):
+    # Keep the hooves planted. The moving neck carries the bridle, the
+    # reins pivot at the drivers' hands (or the last fixed guide on a cart).
+    beast(c,x,0,z,0,coat,shade,1,'horse',saddle=saddle,skip_head=True,skip_tail=True)
+    neck=c.joint('horse_neck',(x+.196,.496,z))
+    beast(neck,x,0,z,0,coat,shade,1,'horse',head_only=True)
+    tail=c.joint('horse_tail',(x-.279,.545,z))
+    for a,b,r,end in [((-.279,.545,0),(-.384,.397,0),.018,.013),
+                      ((-.384,.397,0),(-.428,.235,.026),.018,.029),
+                      ((-.428,.235,.026),(-.459,.153,.055),.029,.005)]:
+        rod(tail,(x+a[0],a[1],z+a[2]),(x+b[0],b[1],z+b[2]),r,'443029',end)
+    for side,start in grips:
+        tip=(x+.558,.697,z+side*.045)
+        line=c.joint('rein',start)
+        rod(line,start,tip,.005,umber)
+        line.offset=[b-a for a,b in zip(start,tip)]
+
+
 def rider(name,coat,robe,hat):
     c=Leaf(name)
-    beast(c,0,0,0,0,coat,'71402c',1,'horse',saddle=True)
+    harness(c,0,0,coat,'71402c',[(s,(.17,.775,s*.037)) for s in (-1,1)],True)
     draw_body(c,lambda x,y,z:(z-.032,y+.569,-x),robe,dark,half=True,hat=hat,lean=.02,bearded=hat=='straw',
-              head_card=c.joint('look',(-.012,.869,0)))
+              head_card=c.joint('ride',(-.012,.869,0)))
     for s in (-1,1):
         hip=(-.036,.658,s*.063)
         knee=(.106,.561,s*.138)
@@ -534,14 +579,14 @@ def rider(name,coat,robe,hat):
         elbow=(.032,.742,s*.082)
         rod(c,(-.022,.843,s*.073),elbow,.031,robe)
         sleeve(c,lambda *p:p,elbow,(.153,.77,s*.043),robe)
-        rod(c,(.17,.775,s*.037),(.514,.627,s*.049),.006,umber)
+
     c.finish()
 
 def driver(c,x,y,cloth,grips):
     # Sleeves end at the handles. Keep the hands attached as the head turns.
     pt=lambda u,v,w:(x+w,y+v,-u)
     draw_body(c,pt,cloth,slate,hat='cap',lean=.064,stride=.083,
-              head_card=c.joint('look',pt(0,.46,.064)))
+              head_card=c.joint('drive' if x>0 else 'push_cart',pt(0,.46,.064)))
     for side in (-1,1):
         grip=Vector(grips(side))
         elbow=Vector((x+.093,y+.331,side*.108))
@@ -550,7 +595,7 @@ def driver(c,x,y,cloth,grips):
 
 
 def freight():
-    # Axle under the load, high sideboards and a single central pole.
+    # Axle under the load, high sideboards and two shafts flanking the driver.
     c=Leaf('four_horse_cart')
     axle=-.593
     rod(c,(axle,.394,-.489),(axle,.394,.489),.035,umber)
@@ -565,20 +610,19 @@ def freight():
             block(c,x,.394,z+side*.017,.031,.418,.031,umber)
         rod(c,(-1.16,.786,z),(-.022,.786,z),.021,wood)
         rod(c,(-1.318,.377,side*.092),(-.042,.408,side*.19),.022,wood)
+        rod(c,(-.042,.408,side*.19),(.367,.405,side*.19),.022,wood,.019)
         for j in range(3):
             x=-.92+j*.28
             rod(c,(x,.473,side*.15),(x,.637,side*.15),.129,plaster,.106,8)
             rod(c,(x,.625,side*.15),(x,.681,side*.15),.054,oak,.035)
     # Four abreast. Each horse has a breast strap, two traces to the
     # crossbar and a rein running above its back to the driver's grip.
-    rod(c,(-.46,.39,0),(.367,.405,0),.032,wood,.024)
     rod(c,(.367,.405,-.704),(.367,.405,.704),.022,rust)
     horses=[]
     for z,coat,lead in [(-.531,'a87953',-.016),(-.177,'705247',.03),
                         (.177,'bc9165',.008),(.531,'906045',-.033)]:
-        horse=Card()
+        horse=GestureCard()
         x=.906+lead
-        beast(horse,x,0,z,0,coat,umber,1,'horse')
         horses.append(horse)
         for dz in (-.125,.125):
             rod(c,(x+.099,.571,z+dz),(x+.18,.354,z+dz),.014,rust)
@@ -590,8 +634,8 @@ def freight():
         side=-1 if z<0 else 1
         rein=(x-.342,.612,z+side*.13)
         rod(c,(.238,.439,side*.076),rein,.005,umber)
-        rod(c,rein,(x+.537,.701,z+side*.046),.005,umber)
-    driver(c,.032,0,ochre,lambda side:(.238,.439,side*.076))
+        harness(horse,x,z,coat,umber,[(side,rein)])
+    driver(c,.057,0,ochre,lambda side:(.238,.439,side*.076))
     driver(c,-1.484,0,blue,lambda side:(-1.283,.378,side*.095))
     add_person(c,-.59,.674,.042,yaw=.05,coat=sage,pose='supine',scale=.94)
     leaf=c.finish()
@@ -633,27 +677,34 @@ def street_performers():
     c.finish()
 
     c=Leaf('basket_hawker')
-    add_person(c,0,0,0,coat=tan,pose='carry',hat=None)
+    draw_body(c,lambda x,y,z:(z,y,-x),tan,slate,hat='cap',lean=.019,
+              head_card=c.joint('look',(.019,.46,0)))
     yoke=c.joint('balance',(0,.462,-.074))
+    # One hand steadies the beam just ahead of the shoulder. The other arm
+    # hangs on its own side rather than reaching through the chest.
+    rod(c,(.019,.427,.073),(.013,.332,.1),.03,tan)
+    sleeve(c,lambda *p:p,(.013,.332,.1),(.045,.244,.089),tan)
+    c.gripping_arm(yoke,(.019,.427,-.073),(.101,.353,-.108),(.165,.4523,-.074),tan,rod)
     for side in (-1,1):
         end=side*.409
         rod(yoke,(0,.462,-.074),(end,.438,-.074),.012,oak)
+        load=c.joint('hanging_basket',(end,.438,-.074))
         for j in range(3):
             a=j*tau/3
-            rod(yoke,(end,.438,-.074),(end+.123*cos(a),.254,-.074+.123*sin(a)),.004,umber)
+            rod(load,(end,.438,-.074),(end+.123*cos(a),.254,-.074+.123*sin(a)),.004,umber)
         for j in range(8):
             r=.091+.0046*j
             h=.094+.02*j
-            rod(yoke,(end,h,-.074),(end,h+.02,-.074),r,oak if j%2 else 'c29861',r+.005,12)
+            rod(load,(end,h,-.074),(end,h+.02,-.074),r,oak if j%2 else 'c29861',r+.005,12)
         for j in range(12):
             a=j*tau/12
-            rod(yoke,(end+.094*cos(a),.094,-.074+.094*sin(a)),
+            rod(load,(end+.094*cos(a),.094,-.074+.094*sin(a)),
                 (end+.13*cos(a),.254,-.074+.13*sin(a)),.003,umber)
-        rod(yoke,(end,.252,-.074),(end,.268,-.074),.134,wood,n=12)
+        rod(load,(end,.252,-.074),(end,.268,-.074),.134,wood,n=12)
         for j in range(7):
             a=j*tau/7
             x,z=end+.079*cos(a),-.074+.079*sin(a)
-            rod(yoke,(x,.266,z),(x,.312,z),.031,sage if side>0 else ochre,.018,6)
+            rod(load,(x,.266,z),(x,.312,z),.031,sage if side>0 else ochre,.018,6)
     c.finish()
 
     c=Leaf('trinket_vendor')
@@ -670,8 +721,9 @@ def street_performers():
                  (-.14+.242*cos(b),.78,.242*sin(b))],edge if j%3 else rust)
         x,z=-.14+.221*cos(a),.221*sin(a)
         h=.625+.04*(j%3)
-        rod(c,(x,.789,z),(x,h,z),.003,umber)
-        vessel(c,x,h-.064,z,.027,.064,[red,jade,ochre,paper][j%4])
+        fringe=c.joint('fringe',(x,.789,z),a)
+        rod(fringe,(x,.789,z),(x,h,z),.003,umber)
+        vessel(fringe,x,h-.064,z,.027,.064,[red,jade,ochre,paper][j%4])
     c.finish()
 
 

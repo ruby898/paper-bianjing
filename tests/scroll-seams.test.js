@@ -375,3 +375,78 @@ test('六章共用画边，四侧留一个脚距，键盘和点按都不能走�
     }
   }
 });
+
+test('负重骆驼等书生让路再跟进，碰撞随行，全景和抵达后停步',async()=>{
+  const {mounted,stage,segments}=await assemble();
+  const train=mounted.find(scene=>scene.camelsGroup);
+  const camel=train.camelsGroup.getObjectByName('bactrian_camel_plume');
+  const path=segments[3][1];
+  const start=camel.position.clone();
+  const reader=start.clone();
+  reader.x+=.87;
+  const step=n=>{for(let i=0;i<n;i++)train.update(1/30,i/30,reader)};
+  step(60);
+  assert.equal(camel.position.x,start.x);
+  reader.z=.74;
+  step(60);
+  assert.ok(camel.position.x>start.x);
+  const midway=camel.position.clone();
+  stage.setOverview(true);
+  step(60);
+  assert.ok(camel.position.equals(midway));
+  stage.setOverview(false);
+  for(let i=0;i<170;i++){
+    step(1);
+    const {x,z}=camel.position;
+    assert.ok(path.clearance(x,z)<0 && path.isWalkable(x,.74));
+    let contact=0;
+    for(const id of ['fl','fr','bl','br']){
+      const leg=camel.getObjectByName('bactrian_camel_plume_leg_'+id);
+      const foot=new Vector3(),v=leg.geometry.attributes.position;
+      let y=1;
+      for(let k=0;k<v.count;k++)y=Math.min(y,foot.fromBufferAttribute(v,k).applyQuaternion(leg.quaternion).y+leg.position.y);
+      assert.ok(y>-.0001 && y<.056);
+      if(y<.0001)contact++;
+    }
+    assert.ok(contact>=2);
+  }
+  const end=camel.position.clone();
+  assert.ok(Math.abs(end.distanceTo(start)-1.52)<1e-6);
+  assert.ok(path.isWalkable(start.x,start.z));
+  step(120);
+  assert.ok(camel.position.equals(end));
+});
+
+test('沿河与城内各轿的人与轿共用折轴，四顶行轿的前后横木始终压在肩垫内',async()=>{
+  const {stage,mounted,scenery}=await assemble();
+  const market=mounted.find(scene=>scene.sedansGroup),street=mounted.at(-1);
+  const chairs=scenery.getObjectsByProperty('name','street-sedan');
+  assert.equal(chairs.length,4);
+  assert.equal(market.sedansGroup.getObjectsByProperty('name','sedan_bearer').length,4);
+  assert.equal(street.root.getObjectsByProperty('name','sedan_bearer').length,4);
+  stage.setOverview(true);
+  for(let frame=0;frame<120;frame++){
+    const t=frame/12;
+    market.update(1/12,t);
+    street.update(1/12,t);
+    for(const holder of chairs){
+      const rig=holder.getObjectByName('black_sedan');
+      const porters=holder.getObjectsByProperty('name','sedan_bearer');
+      assert.equal(porters.length,2);
+      const [hinge]=holder.children;
+      assert.ok(hinge.userData.hinge);
+      // Test the contact in world coordinates including a partial fold.
+      hinge.rotation.x=Math.sin(t)*.75;
+      holder.updateWorldMatrix(true,true);
+      for(const porter of porters){
+        const barX=porter.position.x<0 ? .94 : -.94;
+        const body=porter.getObjectByName('sedan_bearer_body');
+        for(const x of [-.177,.177]){
+          const bar=rig.localToWorld(new Vector3(barX,.415,-x));
+          const pad=body.localToWorld(new Vector3(x,.226,-.058));
+          assert.ok(bar.distanceTo(pad)<1e-6,'横木脱手 '+bar.distanceTo(pad));
+        }
+      }
+    }
+  }
+});

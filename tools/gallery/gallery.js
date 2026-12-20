@@ -1,3 +1,5 @@
+import {carriedSedan} from '../../src/paper/actors/sedan.js';
+import {rockLoad} from '../../src/paper/actors/rhythm.js';
 import {attachSigns} from '../../src/scenes/06-city-street/signs.js';
 import {gateLift} from '../../src/scenes/01-countryside/stage.js';
 import {bindGestures} from '../../src/paper/actors/gestures.js';
@@ -27,7 +29,7 @@ const status=a=>reviews[keyOf(a)]?.state||'未检查';
 
 const $=id=>document.getElementById(id);
 const chapters=['共享库','郊外驴队','汴河码头','虹桥上下','沿河街市','城门内外','城内百业','小书生','上游参考'];
-const sources=import.meta.glob(['/src/scenes/**/*.js','/src/paper/actors/collection.js'],{query:'?raw',import:'default',eager:true});
+const sources=import.meta.glob(['/src/scenes/**/*.js','/src/paper/actors/collection.js','/src/paper/actors/sedan.js'],{query:'?raw',import:'default',eager:true});
 const paper=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1});
 const materials={paper:()=>paper};
 const loader=new GLTFLoader();
@@ -117,16 +119,28 @@ const observer=new IntersectionObserver(entries=>{
 function inspect(a){
   const beast=/^(donkey|loose|saddle)_body$/.test(a.id);
   const person=/^(drover|rear|host|porter|rider|passenger|bearer|guide|farmer)$/.test(a.id);
-  const expandable=a.chapter===1 && (beast||person);
+  const sedan=a.id==='black_sedan'||a.id==='sedan_bearer';
+  const expandable=sedan || (a.chapter===1 && (beast||person));
   $('assembly').hidden=!expandable;
   if(expandable && $('assembly').getAttribute('aria-pressed')==='true'){
+    if(sedan){
+      const chair=carriedSedan({materials,
+        vehiclesAssets:records.find(r=>r.id==='black_sedan').scene,
+        townsfolkAssets:records.find(r=>r.id==='sedan_bearer').scene,
+      });
+      return {root:chair.root,animate:t=>chair.pose(t)};
+    }
     const rig=beast?donkey(a.scene,materials,a.id.split('_')[0]):walker(a.scene,materials,a.id);
     rig.pose(0,0,0);
     return {root:rig.root,animate:t=>rig.pose(t*6,1,t)};
   }
   if(a.file.endsWith('townsfolk.glb')){
     const actor=spawnTownsfolk(a.scene,materials,a.id);
-    return {root:actor.root,animate:t=>actor.pose(t*6,1,t)};
+    // Walk, settle, then show the same standing trade gesture as in town.
+    return {root:actor.root,animate:t=>{
+      const pace=1-T.MathUtils.smoothstep(t%11,2.5,3.3)+T.MathUtils.smoothstep(t%11,10.2,11);
+      actor.pose(6*t,pace,t);
+    }};
   }
   if(a.file==='shared/trees.glb'){
     const root=plantCutPaperTree({add(){}},a.scene,materials,a.id,0,0);
@@ -145,9 +159,11 @@ function inspect(a){
   const gestures=bindGestures(root);
   if((a.chapter===2 && ['porter','townsfolk','peddler','tracker'].includes(a.id)) ||
      ['nb_porter','nb_pedestrian'].includes(a.id)){
+    const pole=root.getObjectByName('peddler_pole'),grip=root.getObjectByName('peddler_arm_r');
     const legs=['l','r'].map(side=>root.getObjectByName(a.id+'_leg_'+side));
     return {root,animate:t=>{
       const swing=Math.sin(t*4.5)*.29;
+      if(pole)rockLoad(pole,grip,t*4.5,1);
       legs[0].rotation.z=swing;
       legs[1].rotation.z=-swing;
       gestures?.(t);

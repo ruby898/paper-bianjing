@@ -24,9 +24,9 @@ export async function mountWharf({scene,scenery,materials,stage,sharedAssets,glt
     path,
     wharf,
     points:wharf.points,
-    update:(dt,motionTime)=>{
+    update:(dt,motionTime,playerPos)=>{
       river.time.value=motionTime;
-      wharf.update(dt,motionTime);
+      wharf.update(dt,motionTime,playerPos);
     },
   };
 }

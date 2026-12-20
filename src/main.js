@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {createOpening} from './opening.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createLoop } from './paper/core/loop.js';
 import { state } from './paper/core/state.js';
@@ -12,7 +13,7 @@ import { createPaperAudio } from './paper/audio/paper.js';
 import { scrollCamera } from './scroll-camera.js';
 import { createScrollWorld } from './scroll-world.js';
 import { scrollFrame } from './scroll-layout.js';
-import { showInscription } from './inscription.js';
+import { showInscription, showWalkHint } from './inscription.js';
 import {loadStock} from './paper/actors/stock.js';
 import {plantCountry} from './scenes/01-countryside/furnish.js';
 import { villagers } from './scenes/01-countryside/villagers.js';
@@ -31,6 +32,11 @@ import { path,bridgeDip } from './scenes/01-countryside/route.js';
 const canvas=document.querySelector('#world');
 const hint=document.querySelector('#status');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+
+const review=import.meta.env.DEV && parent!==window && new URLSearchParams(location.search).get('compare')==='1';
+const audio=createPaperAudio();
+const opening=review||document.body.dataset.shot?null:createOpening(canvas,audio,reduced);
+if(!opening)document.querySelector('#opening').remove();
 
 async function start(){
   const quality=state.quality='med';
@@ -102,7 +108,6 @@ async function start(){
     ],
   });
   const player=traveller(avatar,materials,scene,scroll.path);
-  const audio=createPaperAudio();
   const controls=createControls({domElement:canvas,camera,traveller:player,path:scroll.path,inspect:event=>note.inspect(event)});
   const mapRay=new T.Raycaster(), mapNdc=new T.Vector2();
   let view=null;
@@ -152,7 +157,7 @@ async function start(){
   resize();
   view.update(0,player);
   follow.snap(player);
-  if(import.meta.env.DEV && parent!==window && new URLSearchParams(location.search).get('compare')==='1'){
+  if(review){
     const {mountReview}=await import('../tools/review/live-view.js');
     controls.dispose();
     view.dispose();
@@ -249,10 +254,33 @@ async function start(){
     post.setFocus(view.focus);
     post.render(dt);
   }
+  if(opening){
+    blank.visible=false;
+    view.update(0,player);
+    // Warm the GPU behind the closed cover, before the moving edge is visible.
+    lights.update(0,player,camera);
+    post.enabled=false;
+    post.setFocus(view.focus);
+    post.render(0);
+    await opening.play({scroll,stage,camera,player,view,render(dt,frame){
+      post.enabled=frame.depthOfField;
+      post.setFocus(view.focus);
+      lights.update(dt,player,camera);
+      post.render(dt);
+    }});
+    controls.resetInput();
+    view.update(0,player);
+    stage.update(0,0,player,procession.root.children,true,view.margin,view.inFrame);
+  }
   update(0);
   render(0);
+  opening?.finish();
+  if(opening){
+    showWalkHint(document.querySelector('#walk-hint'),reduced.matches);
+    canvas.setAttribute('aria-describedby','walk-hint');
+  }
   hint.hidden=true;
-  // Start the wharf after the first paint, without blocking the opening.
+  // Skipping the opening still warms the next chapter.
   scroll.ensureLoaded(player.position.x,true);
   showInscription(document.querySelector('#inscription'),reduced.matches);
   const loop=createLoop({update,render});
@@ -296,6 +324,7 @@ async function start(){
 
 start().catch(error=>{
   console.error(error);
+  if(document.querySelector('#opening'))opening?.finish(false);
   hint.hidden=false;
   hint.dataset.failed='true';
   hint.textContent='画卷加载失败，请刷新或检查 WebGL 2 支持';

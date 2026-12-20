@@ -1,4 +1,4 @@
-"""Reusable Northern Song Cut-Paper Character Library (40 articulated townsfolk).
+"""Reusable Northern Song Cut-Paper Character Library.
 
 Builds `public/shared/townsfolk.glb` where every character `<id>` is a named root empty at
 ground y = 0, facing +Z (matching caravan.js / scholar.py), with articulated children:
@@ -12,7 +12,7 @@ ground y = 0, facing +Z (matching caravan.js / scholar.py), with articulated chi
 
 Run:
   /Applications/Blender.app/Contents/MacOS/Blender --background --python tools/blender/townsfolk.py
-Optional Cycles CPU contact sheet render (5x8 grid):
+Optional Cycles CPU contact sheet render:
   /Applications/Blender.app/Contents/MacOS/Blender --background --python tools/blender/townsfolk.py -- --render /path/to/contact.png
 """
 import math
@@ -136,13 +136,13 @@ class Piece:
         self.obj = bpy.data.objects.new(name, mesh)
         bpy.context.collection.objects.link(self.obj)
         self.obj.parent = parent_obj
-        parent_origin = parent_obj.matrix_world.translation if parent_obj else Vector()
-        # Local offset relative to parent origin (parent is unrotated at creation time)
-        if parent_obj and parent_obj.parent is not None:
-            # parent_obj is e.g. <body>, whose location is relative to root at (0,0,0)
-            self.obj.location = self.origin - parent_obj.location
-        else:
-            self.obj.location = self.origin
+        # Patterns use absolute millimetres. Props may be several joints deep
+        # and the depsgraph hasn't evaluated matrix_world during construction.
+        self.obj.location = self.origin
+        parent = parent_obj
+        while parent is not None:
+            self.obj.location -= parent.location
+            parent = parent.parent
         self.vertices = []
         self.faces = []
         self.colors = []
@@ -297,8 +297,9 @@ def add_torso(body, cfg):
             (sw * 0.96, 442), (wx(46), sh_y), (-wx(46), sh_y), (-sw * 0.96, 442),
             (-sw * 0.92, 412), (-ww * 0.96, waist_y)
         ], B, 11, shade(robe, 0.94))
+        # Keep the centre rib inside the front sheet, clear of the lapel.
         body.card('side', [
-            (31, hem), (29, waist_y), (32, 410), (29, 444), (20, neck_y),
+            (27, hem), (27, waist_y), (27, 410), (27, 444), (20, neck_y),
             (-14, neck_y + 2), (-36, 452), (-49, 416), (-50, waist_y), (-53, hem)
         ], 0, 8, robe, edge=shade(robe, 1.12))
         body.card('front', [(-hw, hem), (hw, hem), (hw - 4, hem + 9), (-hw + 4, hem + 9)], F, 14, trim)
@@ -443,7 +444,10 @@ def add_torso(body, cfg):
         bw = wx(65 if style != 'official_robe' else 71)
         body.rect('front', -bw, bw, waist_y - belt_h / 2, waist_y + belt_h / 2, F, 18, sash)
         body.rect('front', -bw * 0.97, bw * 0.97, waist_y - belt_h / 2, waist_y + belt_h / 2, B, 18, sash)
-        body.rect('side', -54, 36, waist_y - belt_h / 2, waist_y + belt_h / 2, 0, 18, sash)
+        # Bury the crosspiece inside the front strip. Its paper edge used to
+        # sit at z=36, exactly on the knot. Inset its top and bottom too.
+        side_h = belt_h / 2 - 1
+        body.rect('side', -54, F, waist_y - side_h, waist_y + side_h, 0, 18, sash)
         if cfg.get('jade_belt'):
             # Ornate jade/gold belt plaques (玉带)
             plaque_col = cfg.get('plaque_col', JADE)
@@ -452,7 +456,7 @@ def add_torso(body, cfg):
         else:
             # Sash knot + hanging tails
             knot_col = cfg.get('knot', CRIMSON if style == 'long_robe' else shade(sash, 1.25))
-            body.card('front', octagon(10, waist_y, 8, 8, 6), F + 10.5, 3, knot_col)
+            body.card('front', octagon(10, waist_y, 8, 8, 6), F + 10, 4, knot_col)
             tail_len = 66 if style in ('long_robe', 'official_robe') else 44
             body.card('front', [(5, waist_y - 6), (13, waist_y - 6), (11, waist_y - tail_len), (3, waist_y - tail_len + 4)],
                       F + 9.5, 2.5, sash)
@@ -826,6 +830,8 @@ def add_carry_arm(arm, cfg, item, x):
         z, y = 85, 290
     elif item in ('ledger','scroll','hu_tablet'):
         z, y = 120, 355
+    elif item == 'bamboo':
+        z, y = 113, 463
     elif item == 'ladle':
         z, y = 123, 364
     elif item in ('scull','cane','pennant','umbrella'):
@@ -915,6 +921,7 @@ def add_trade_prop(arm, gear, x, y, z):
             disk(-24+s*61,71,7,7,CRIMSON)
     elif gear == 'pinwheel':
         line([(9,-20),(-38,142)],BAMBOO_LIGHT)
+        arm=Piece('child_pinwheel_rotor',arm.obj,(x-42,y+142,z+13),arm.sx,arm.sy)
         for a in range(4):
             def pin(u,v):
                 t = math.pi*a/2
@@ -922,6 +929,7 @@ def add_trade_prop(arm, gear, x, y, z):
             panel([pin(0,0),pin(-46,49),pin(-2,70),pin(10,47)], [CRIMSON,JADE,GOLD,'5f7c89'][a],13)
             panel([pin(0,0),pin(-46,49),pin(-10,36)],CREAM_INNER,17)
         disk(-42,142,10,10,GOLD,21)
+        arm.finish()
     elif gear == 'ledger':
         panel([(-78,-34),(10,-9),(-3,52),(-91,29)],'3f5966',17,23)
         line([(-71,-26),(-83,27)],CREAM_INNER,4,30)
@@ -1008,6 +1016,52 @@ def add_trade_prop(arm, gear, x, y, z):
         raise ValueError(gear)
 
 
+def bearer_sleeve(arm, side, cfg):
+    """Two bent arms, with the knuckles hooked over the padded transverse yoke."""
+    cloth, trim, skin = cfg['robe'], cfg['trim'], cfg['skin']
+
+    def folded_segment(a, b, rings):
+        origin, end = Vector(a), Vector(b)
+        axis = (end-origin).normalized()
+        u = axis.cross(Vector((0, 0, 1))).normalized()
+        v = axis.cross(u)
+        last = None
+        for t, radius, color in rings:
+            center = origin.lerp(end, t)
+            ring = [tuple(center + radius*(u*math.cos(j*math.pi/3)+v*math.sin(j*math.pi/3)))
+                    for j in range(6)]
+            if last:
+                for j in range(6):
+                    arm.sheet([last[j-1], last[j], ring[j], ring[j-1]], color)
+            else:
+                arm.sheet(ring[::-1], color)
+            last = ring
+        arm.sheet(last, trim)
+
+    elbow = (side*152, 356, 21)
+    folded_segment((side*79, 431, -6), elbow,
+                   [(0, 23, cloth), (.7, 29, cloth), (1.12, 23, shade(cloth, .94))])
+    folded_segment(elbow, (side*177, 460, -43),
+                   [(-.09, 24, cloth), (.4, 28, cloth), (.71, 22, cloth), (.80, 22, trim), (1, 14, skin)])
+    # The fingers wrap round a 22 mm wooden crossbar, with a thumb below it.
+    arm.card('side', [(-31,452),(-35,475),(-47,488),(-69,488),(-78,480),
+                      (-78,463),(-70,463),(-69,479),(-47,479),(-46,454)],
+             side*177, 27, skin, edge=shade(skin,.89))
+    arm.card('side', [(-37,460),(-55,452),(-65,454),(-62,446),(-41,445)],
+             side*166, 10, skin, edge=shade(skin,.91))
+
+
+def shoulder_pad(body):
+    # A rolled cover on the shared sedan's transverse timber. The turned-down ends
+    # of the pad sit on the shoulders. The central notch clears the back of the neck.
+    body.rect('front', -215, 215, 453, 479, -58, 26, '835236', edge='533528')
+    for side in (-1,1):
+        body.card('side', [(-74,453),(-69,436),(-18,418),(2,441),(-45,457)],
+                  side*78, 47, 'be9968', edge='87603b')
+        for x in (126, 136, 201):
+            body.rect('front', side*x-3, side*x+3, 451, 481, -58, 29, 'e6c792')
+
+
 def add_sleeve(arm, side_s, cfg):
     """Build curved Song sleeve (wide / medium / fitted), cuff trim, hand, and optional held prop."""
     sstyle = cfg.get('sleeve', 'medium')
@@ -1017,7 +1071,7 @@ def add_sleeve(arm, side_s, cfg):
     x0 = side_s * 82
     sh_y = 440
 
-    item = cfg.get('gear') or cfg.get('prop')
+    item = 'bamboo' if cfg.get('shoulder_prop')=='pole' else cfg.get('gear') or cfg.get('prop')
     if side_s == -1 and item:
         hand_z, hand_y = add_carry_arm(arm, cfg, item, x0)
     elif sstyle == 'wide':
@@ -1135,18 +1189,22 @@ def add_shoulder_pole(body, cfg):
     """Curved bamboo carrying pole (短扁担) resting across porter's right shoulder."""
     if cfg.get('shoulder_prop') != 'pole':
         return
-    px = -78  # right shoulder
+    px = -87  # clear of the cheek, inside the gripping hand
     py = 466
     # Curved bamboo pole along Z (forward-backward)
     pole_pts = [(-260, py - 18), (-130, py - 4), (0, py + 4), (130, py - 4), (260, py - 18)]
-    body.card('side', band(pole_pts, 18), px, 12, BAMBOO_LIGHT, edge=BAMBOO_DARK)
+    pole=Piece('porter_pole_bamboo',body.obj,(px,py,0),body.sx,body.sy)
+    pole.card('side', band(pole_pts, 18), px, 12, BAMBOO_LIGHT, edge=BAMBOO_DARK)
+    pole.finish()
     # Hanging knotted hemp ropes at both ends
     for rz in (-235, 235):
-        body.card('side', [(rz - 5, py - 16), (rz + 5, py - 16), (rz + 4, py - 135), (rz - 4, py - 135)],
+        load=Piece('porter_pole_'+('front' if rz>0 else 'back'),pole.obj,(px,py-16,rz),body.sx,body.sy)
+        load.card('side', [(rz - 5, py - 16), (rz + 5, py - 16), (rz + 4, py - 135), (rz - 4, py - 135)],
                   px, 6, WOOD_DARK, edge=WOOD_DARK)
         # Small cargo bundle hanging at each end
-        body.card('side', octagon(rz, py - 165, 36, 32, 8), px, 42, 'a68a64', edge=shade('a68a64', 0.88))
-        body.rect('side', rz - 38, rz + 38, py - 170, py - 160, px, 46, WOOD_DARK, edge=WOOD_DARK)
+        load.card('side', octagon(rz, py - 165, 36, 32, 8), px, 42, 'a68a64', edge=shade('a68a64', 0.88))
+        load.rect('side', rz - 38, rz + 38, py - 170, py - 160, px, 46, WOOD_DARK, edge=WOOD_DARK)
+        load.finish()
 
 
 # ---------------------------------------------------------------------------
@@ -1256,6 +1314,10 @@ CHARACTERS.extend([
     worker('cook_ladle', 'waiter_apron', 'ladle', apron='846346', hat='kerchief', hat_col='e0d3b9'),
     worker('scribe_scroll', 'scholar_blue', 'scroll', robe='77725e', hat='fangjin', beard='goatee'),
     worker('standard_bearer', 'citizen_sage', 'pennant', robe='845849', hat='futou_soft'),
+    dict(id='sedan_bearer', garment='short_tunic', robe='486365', trim='d5b583',
+         sash='763c30', wide_sash=True, trousers='534337', leg_wraps='b6a07b',
+         collar='crossed', hat='headband', hat_col='c7a77a', sleeve='fitted',
+         skin=SKIN_TAN, width=1.08, shoulder_prop='yoke'),
     worker('fish_seller', 'citizen_indigo', 'fish', apron='71654e', hat='douli_pointed', skin=SKIN_TAN),
 ])
 
@@ -1272,6 +1334,9 @@ def build_character(cfg):
     body = Piece(f'{cid}_body', root, (0, 240, 0), sx, sy)
     add_torso(body, cfg)
     add_shoulder_pole(body, cfg)
+    bearing = cfg.get('shoulder_prop') == 'yoke'
+    if bearing:
+        shoulder_pad(body)
     body.finish()
 
     head = Piece(f'{cid}_head', body.obj, (0, 468, 0), sx, sy)
@@ -1287,15 +1352,18 @@ def build_character(cfg):
     # Sleeves parented to body, pivoted at shoulder (x = ±82mm * sx, y = 440mm * sy)
     for suffix, s in (('l', 1), ('r', -1)):
         arm = Piece(f'{cid}_sleeve_{suffix}', body.obj, (s * 82, 440, 0), sx, sy)
-        add_sleeve(arm, s, cfg)
+        if bearing:
+            bearer_sleeve(arm, s, cfg)
+        else:
+            add_sleeve(arm, s, cfg)
         arm.finish()
 
     return root
 
 
 def render_contact_sheet(roots, out_png):
-    """Arrange all 40 characters in a 5x8 grid and render a clean Cycles CPU studio contact sheet."""
-    cols, rows = 8, 5
+    """Arrange all characters in rows of eight and render a clean Cycles CPU studio contact sheet."""
+    cols, rows = 8, math.ceil(len(roots)/8)
     dx, dz = 0.88, 1.05
     for idx, root in enumerate(roots):
         r = idx // cols
@@ -1340,11 +1408,11 @@ def render_contact_sheet(roots, out_png):
     # Orthographic slightly elevated front camera so all shelves frame cleanly
     cam_data = bpy.data.cameras.new('ContactCam')
     cam_data.type = 'ORTHO'
-    cam_data.ortho_scale = 8.2
+    cam_data.ortho_scale = max(8.2, 1.68*rows)
     cam_obj = bpy.data.objects.new('ContactCam', cam_data)
     bpy.context.collection.objects.link(cam_obj)
-    # Center of grid: x=0, y=2*dz, z=2*0.92 + 0.34
-    target = Vector((0.0, 2 * dz, 2 * 0.92 + 0.36))
+    center = (rows-1)/2
+    target = Vector((0.0, center * dz, center * 0.92 + 0.36))
     cam_obj.location = target + Vector((0.0, -7.5, 1.85))
     direction = target - cam_obj.location
     cam_obj.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler()

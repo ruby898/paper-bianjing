@@ -69,9 +69,6 @@ export function buildWheelwrightCarts({gltfScene, stock = null, sharedAssets, to
   const mallet = addStock(stock,'maul',workshop,materials,{x:.27,y:.331,z:-.51,scale:.67});
   if (mallet) mallet.rotation.x = Math.PI/2;
   addStock(stock,'woven_basket',workshop,materials,{x:-.51,z:.88,scale:.83});
-  const hammerer = wheelwrightGroup.getObjectByName('wheelwright_shop_hammerer');
-  const hammerBaseRotZ = hammerer ? hammerer.rotation.z : 0;
-  const hammerBaseRotX = hammerer ? hammerer.rotation.x : 0;
   const hangingBaskets = wheelwrightGroup.getObjectByName('wheelwright_shop_baskets');
 
   // 2. Storytelling Crowd (说书围观人群) neatly along the WEST curb of the NE street (leaving roadway wide open!)
@@ -203,15 +200,10 @@ export function buildWheelwrightCarts({gltfScene, stock = null, sharedAssets, to
   ].filter(Boolean);
 
   function update(dt = 0, motionTime = 0, playerPos = null) {
-    void playerPos;
     const t = motionTime || 0;
 
     // 1. Wheelwright craftsman rhythmic mallet tap & overhead bamboo baskets breeze sway
     const wwOpen = foldOpenness(wheelwrightGroup);
-    if (hammerer) {
-      hammerer.rotation.x = hammerBaseRotX + Math.sin(t * 3.8) * 0.12 * wwOpen;
-      hammerer.rotation.z = hammerBaseRotZ + Math.cos(t * 3.8) * 0.05 * wwOpen;
-    }
     if (hangingBaskets) {
       hangingBaskets.rotation.z = Math.sin(t * 1.6 + 0.4) * 0.055 * wwOpen;
       hangingBaskets.rotation.x = Math.cos(t * 1.25 + 0.8) * 0.035 * wwOpen;
@@ -248,8 +240,8 @@ export function buildWheelwrightCarts({gltfScene, stock = null, sharedAssets, to
     }
 
     // 6. Articulated walking street citizens & horse
-    for (const w of walkers) w.update(dt, t);
-    for (const b of beasts) b.update(dt, t);
+    for (const w of walkers) w.update(dt, t, playerPos);
+    for (const b of beasts) b.update(dt, t, playerPos);
   }
 
   update(0, 0, null);

@@ -693,9 +693,15 @@ def build_barge(name, length=3.45, width=1.02, has_mast=False, has_oar=False):
 # ---- 9. Slotted-Card Figures (按 actors.py 标准制作的人物纸偶：躯干+衣袖+双面头+双腿) ---------
 def make_slotted_figure(name, coat_col, lean=.0, carry_sack=False, carry_pole=False, sitting=False, standing=False, rope_hook=False):
     root = group(name)
-    body = Card()
+    body,head = Card(),Card()
     draw_body(body,lambda x,y,z:(-z,y,x),coat_col,'483e39',
-              lean=lean,half=True,shoulder=.46,hat='straw' if carry_pole else 'cap')
+              lean=lean,half=True,shoulder=.46,hat='straw' if carry_pole else 'cap',head_card=head)
+    head.vertices=[(x+lean,y,z-.46) for x,y,z in head.vertices]
+    face=head.export(name+'_head')
+    face.parent=root
+    face.location=(-lean,0,.46)
+    face['gesture']='glance'
+    face['facing']=pi
 
     if carry_sack:
         # Slim tied hemp grain sack resting snugly on the back below the head.
@@ -706,14 +712,25 @@ def make_slotted_figure(name, coat_col, lean=.0, carry_sack=False, carry_pole=Fa
             body.panel([(sx - sw, sy, s * sd), (sx + sw, sy, s * sd), (sx + sw, sy + sh, s * sd), (sx - sw, sy + sh, s * sd)], sack_col)
             body.panel([(sx + s * sw, sy, -sd), (sx + s * sw, sy, sd), (sx + s * sw, sy + sh, sd), (sx + s * sw, sy + sh, -sd)], sack_dark)
     if carry_pole:
-        first=len(body.vertices)
-        body.profile(stroke([(-.46, .44), (0, .48), (.46, .44)], .022), bamboo, .016)
-        for bx in (-.40, .40):
-            body.profile([(-.07 + bx, .18), (.07 + bx, .18), (.09 + bx, .30), (-.09 + bx, .30)], sack_col, .024)
-            print_line(body, (bx, .30), (bx, .44), .012, bark, .016)
-        for i in range(first,len(body.vertices)):
-            x,y,h=body.vertices[i]
-            body.vertices[i]=(x,y-.082,h)
+        pole=Card()
+        pole.profile(stroke([(-.46,-.04),(0,0),(.46,-.04)],.022),bamboo,.016)
+        yoke=pole.export(name+'_pole')
+        yoke.parent=root
+        yoke.location=(0,-.082,.48)
+        for index,bx in enumerate((-.40,.40)):
+            basket=Card()
+            for sign in (-1,1):
+                print_line(basket,(0,0),(sign*.085,-.139),.006,bark,.018)
+            basket.profile([(-.068,-.26),(.068,-.26),(.09,-.139),(-.09,-.139)],sack_col,.071)
+            for j in range(5):
+                y=-.147-j*.024
+                w=.09-j*.004
+                print_line(basket,(-w,y),(w,y),.007,bamboo,.044)
+            for j in (-1,0,1):
+                print_line(basket,(j*.054,-.144),(j*.042,-.254),.005,bark,.045)
+            load=basket.export(f'{name}_load_{index}')
+            load.parent=yoke
+            load.location=(bx,0,-.035)
     bob = body.export(f'{name}_body')
     bob.parent = root
 

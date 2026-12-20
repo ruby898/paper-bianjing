@@ -7,8 +7,41 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%2397412c'/%3E%3Ctext x='4' y='25' font-size='24' fill='%23fff5dd'%3E汴%3C/text%3E%3C/svg%3E">
   <title>纸上汴京 · 溪桥柳岸</title>
   <link rel="stylesheet" href="/src/style.css">
+  <link rel="stylesheet" href="/src/opening.css">
 </head>
 <body>
+  <main id="opening" aria-label="清明上河图卷首">
+    <div class="painting" role="img" aria-label="张择端《清明上河图》原卷"></div>
+    <div class="silk-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="imprint"><b>汴</b>纸上汴京</div>
+    <div class="foreword">
+      <div class="author">北宋 <i></i> 张择端</div>
+      <h1>清明上河图</h1>
+      <p>一卷长逾五米，绘尽汴京春日风物。<br>循郊野柳岸，沿汴河入城，且看虹桥下漕船过险，<br>城门内车马相逢，百业生烟。</p>
+      <div class="catalog">绢本淡设色<span></span>纵 24.8 厘米　横 528 厘米<span></span>故宫博物院藏</div>
+    </div>
+    <div class="unfurled" aria-hidden="true"></div>
+    <div class="caption-strip" hidden></div>
+    <template id="caption-pattern">
+      <div class="chapter-caption">
+        <h2><span aria-hidden="true"></span></h2><p class="verse"></p><p class="brief"></p>
+      </div>
+    </template>
+    <button id="unseal" type="button" aria-label="展卷入画">
+      <span class="spindle west"></span><span class="spindle east"></span>
+      <span class="brocade"><span>清明上河圖</span></span>
+      <span class="cord"></span>
+      <span class="invitation">展卷入画<svg viewBox="0 0 34 12" width="34" stroke="currentColor" fill="none" aria-hidden="true"><path d="M0 7h32l-8-5"/></svg></span>
+    </button>
+    <div class="vapour" aria-hidden="true"></div>
+    <div class="opening-actions">
+      <button type="button" id="skip-opening" hidden>直接漫游</button>
+      <button type="button" id="toggle-sound" aria-label="静音" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="21" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="sound-on" d="M16 8q4 4 0 8m3-11q6 7 0 14"/><path class="sound-off" d="m16 9 6 6m0-6-6 6"/></svg>
+      </button>
+    </div>
+    <div class="binding"><span role="status"></span><button type="button" hidden>重试</button></div>
+  </main>
   <canvas id="world" tabindex="0" aria-label="溪桥柳岸。方向键或点按地面漫游，Tab 俯览，在驴队、店棚、场院、老柳、农舍或两路行人旁停下按 E 读画。" aria-keyshortcuts="Tab E V"></canvas>
   <aside id="scene-note" hidden aria-live="polite" aria-label="读画，按 E 或 Esc 返回">
     <section id="caravan-text" hidden>
@@ -194,22 +227,27 @@
   </aside>
   <p id="status" role="status">正在展卷…</p>
   <div id="overview-hud" hidden aria-hidden="true">
+    <a id="back-to-title" href="./">返回卷首</a>
     <div id="overview-labels">
-      <span class="chapter-tag" data-chapter="countryside">汴京郊外</span>
-      <span class="chapter-tag" data-chapter="wharf" hidden>汴河码头</span>
-      <span class="chapter-tag" data-chapter="rainbow-bridge" hidden>虹桥上下</span>
-      <span class="chapter-tag" data-chapter="riverside-market" hidden>沿河街市</span>
-      <span class="chapter-tag" data-chapter="city-gate" hidden>城门内外</span>
-      <span class="chapter-tag" data-chapter="city-street" hidden>城内百业</span>
+      <span class="chapter-tag" data-chapter="countryside" data-short="驴队过桥" data-verse="柳岸春浅，驴队踏过溪桥。">汴京郊外</span>
+      <span class="chapter-tag" data-chapter="wharf" data-short="逆水拉纤" data-verse="纤绳绷紧，漕船逆水而行。" hidden>汴河码头</span>
+      <span class="chapter-tag" data-chapter="rainbow-bridge" data-short="落桅过桥" data-verse="桥上人声起，桥下急落桅。" hidden>虹桥上下</span>
+      <span class="chapter-tag" data-chapter="riverside-market" data-short="河畔茶香" data-verse="河湾泊满船，岸上茶正浓。" hidden>沿河街市</span>
+      <span class="chapter-tag" data-chapter="city-gate" data-short="驼队入城" data-verse="驼队穿城门，车马过濠桥。" hidden>城门内外</span>
+      <span class="chapter-tag" data-chapter="city-street" data-short="井边挑水" data-verse="酒旗迎风，井边挑担人来往。" hidden>城内百业</span>
     </div>
     <div id="overview-title">
       <h1>清明上河图</h1>
       <p class="era">北宋 · 张择端</p>
-      <p class="spec">纵 24.8 厘米 · 横 528.7 厘米 · 故宫博物院藏</p>
+      <p class="spec">纵 24.8 厘米 · 横 528 厘米 · 故宫博物院藏</p>
     </div>
     <p id="overview-hint">点击画中路面可移步前往 · 按 Tab 返回</p>
   </div>
   <p id="inscription" hidden><span>清明上河图</span><small>郊外　溪桥驴队</small></p>
+  <div id="walk-hint" hidden>
+    <p class="keys"><span><kbd>WASD</kbd> 或 <kbd>Click</kbd> 行走</span><span><kbd>Shift</kbd> 快走</span><span><kbd>E</kbd> 读画</span><span><kbd>Tab</kbd> 地图</span><span><kbd>V</kbd> 视角</span><span><kbd>M</kbd> 声音</span></p>
+    <p class="touch"><span>点地行走</span><span>拖动转向</span><span>停下点景读画</span></p>
+  </div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

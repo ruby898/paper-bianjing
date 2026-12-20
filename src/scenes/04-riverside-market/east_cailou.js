@@ -342,7 +342,7 @@ export function buildEastCailou({gltfScene, stock = null, sharedAssets, townsfol
     }),
   ].filter(Boolean);
 
-  function update(dt = 0, motionTime = 0, _playerPos = null) {
+  function update(dt = 0, motionTime = 0, playerPos = null) {
     // 1. Blue-white striped wine banner gentle river-breeze sway (ONLY when unfolded!)
     if (wineBanner) {
       const cailouOpen = foldOpenness(cailouGroup);
@@ -370,8 +370,8 @@ export function buildEastCailou({gltfScene, stock = null, sharedAssets, townsfol
       const active = foldOpenness(f.obj);
       f.obj.rotation.y = f.baseYaw + Math.sin(motionTime * 1.4 + f.phase) * f.amp * active;
     }
-    for (const w of walkers) w.update(dt, motionTime);
-    for (const b of beasts) b.update(dt, motionTime);
+    for (const w of walkers) w.update(dt, motionTime, playerPos);
+    for (const b of beasts) b.update(dt, motionTime, playerPos);
   }
 
   update(0, 0, null);

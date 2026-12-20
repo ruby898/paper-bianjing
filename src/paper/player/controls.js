@@ -316,23 +316,8 @@ export function createControls({ domElement, camera, traveller, path, inspect })
     else dropTarget();
   }
 
-  // Shift held = run, a lone tap of Ctrl toggles a slow stroll (only when Ctrl is pressed and released on its own,
-  // so Ctrl shortcuts never flip it). Shift wins while held.
-  let running = false;
-  let strolling = false;
-  let ctrlAlone = false;
-  const applySpeed = () => { state.speedMul = running ? (CONFIG.player.runMul ?? 1.8) : strolling ? (CONFIG.player.slowMul ?? 0.6) : 1; };
-  const onModDown = (e) => {
-    if (e.key === 'Shift' && !e.repeat) { running = true; applySpeed(); }
-    if (e.key === 'Control') { if (!e.repeat) ctrlAlone = true; } else ctrlAlone = false;
-  };
-  const onModUp = (e) => {
-    if (e.key === 'Shift') { running = false; applySpeed(); }
-    if (e.key === 'Control' && ctrlAlone) { ctrlAlone = false; strolling = !strolling; applySpeed(); }
-  };
-  window.addEventListener('keydown', onModDown);
-  window.addEventListener('keyup', onModUp);
   const onKeyDown = (e) => {
+    if (e.key === 'Shift' && !e.repeat) state.speedMul = C.runMul;
     if (!KEYS[e.code] || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.repeat && !down.has(e.code)) return;
     e.preventDefault();
@@ -341,7 +326,10 @@ export function createControls({ domElement, camera, traveller, path, inspect })
     if (target) dropTarget();
     cancelPointer();
   };
-  const onKeyUp = (e) => { down.delete(e.code); };
+  const onKeyUp = (e) => {
+    if (e.key === 'Shift') state.speedMul = 1;
+    down.delete(e.code);
+  };
   let tap=null;
   function cancelPointer() {
     const id = activePointer;
@@ -352,8 +340,7 @@ export function createControls({ domElement, camera, traveller, path, inspect })
   const onBlur = () => {
     cancelPointer();
     down.clear();
-    running = ctrlAlone = false;
-    applySpeed();
+    state.speedMul = 1;
     dropTarget();
     mark.visible = false;
   };
@@ -520,8 +507,6 @@ export function createControls({ domElement, camera, traveller, path, inspect })
     },
     dispose() {
       onBlur();
-      window.removeEventListener('keydown', onModDown);
-      window.removeEventListener('keyup', onModUp);
       domElement.removeEventListener('lostpointercapture', onPointerUp);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);

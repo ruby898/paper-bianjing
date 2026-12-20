@@ -204,7 +204,6 @@ export function buildRiverbendTeahouse({gltfScene, stock = null, sharedAssets, t
   let scullTime = 0;
 
   function update(dt = 0, motionTime = 0, playerPos = null) {
-    void playerPos;
     const t = motionTime || 0;
 
     // 1. Gentle Bian River water bobbing & roll for all boats
@@ -230,7 +229,7 @@ export function buildRiverbendTeahouse({gltfScene, stock = null, sharedAssets, t
     streetPorter.rotation.z = Math.sin(t * 2.4 + 0.5) * 0.025 * porterActive;
     const walkerActive = foldOpenness(bankWalkers);
     bankWalkers.rotation.z = Math.sin(t * 1.9 + 1.2) * 0.020 * walkerActive;
-    for (const w of walkers) w.update(dt, t);
+    for (const w of walkers) w.update(dt, t, playerPos);
   }
 
   update(0, 0, null);

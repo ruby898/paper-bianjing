@@ -180,11 +180,11 @@ export function createCityGatePath() {
       return Math.hypot(u - p.x, v - p.z) - r;
     });
   }
-  function addBox(x, z, w, h, angle = 0) {
+  function addBox(x, z, w, h, angle = 0, center = {x,z}) {
     const c = Math.cos(angle), s = Math.sin(angle);
     obstacles.push((u, v) => {
-      const a = Math.abs((u - x) * c - (v - z) * s) - w;
-      const b = Math.abs((u - x) * s + (v - z) * c) - h;
+      const a = Math.abs((u - center.x) * c - (v - center.z) * s) - w;
+      const b = Math.abs((u - center.x) * s + (v - center.z) * c) - h;
       return Math.max(a, b);
     });
   }

@@ -1,3 +1,4 @@
+import {beat} from '../../paper/actors/rhythm.js';
 import * as T from 'three';
 import {plant, foldOpenness} from '../01-countryside/stage.js';
 import {spawnTownsfolk} from '../../paper/actors/townsfolk.js';
@@ -189,7 +190,12 @@ export function buildGateTower({
   function update(_dt = 0, motionTime = 0, _playerPos = null) {
     for (const item of animatedActors) {
       const open = foldOpenness(item.actor.root);
-      item.actor.pose(0, 0, motionTime + item.phase);
+      const t=motionTime+item.phase;
+      item.actor.pose(0,0,t,open);
+      const watch=beat(t,10.3,1.6,3.85)-beat(t,10.3,6.6,2.8);
+      item.actor.head.rotation.y+=.36*watch*open;
+      if(item.actor.root.parent===gateGroup)item.actor.head.rotation.x+=.24*open;
+      else item.actor.sleeves[0].rotation.x-=.56*beat(t,10.3,4.63,1.57)*open;
       item.actor.root.rotation.y =
         item.baseYaw + Math.sin(motionTime * 1.15 + item.phase) * item.amp * open;
     }

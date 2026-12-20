@@ -1,0 +1,193 @@
+#opening {
+  --kai:"Kaiti SC","STKaiti","KaiTi","BiauKai","Songti SC",serif;
+  --red:#95341f;
+  --rule:#96713985;
+  --rim:clamp(11px,1.7vmin,24px);
+  --height:min(55dvh,42vw);
+  --gap:0px;
+  --end:0;
+  position:fixed; inset:0; z-index:8; isolation:isolate;
+  overflow:hidden; color:#372719; font-family:var(--kai);
+  background:radial-gradient(ellipse at 45% 43%,#fff6df 0%,#f6e8c8 58%,#dfc79b 110%);
+}
+#opening::before {
+  content:""; position:absolute; inset:0; opacity:.17; mix-blend-mode:multiply;
+  background:url('/textures/paper/card_albedo.png') center / 620px;
+}
+#opening button, #back-to-title {
+  appearance:none; border:none; color:inherit; padding:0; background:none;
+  cursor:pointer; font:inherit; -webkit-tap-highlight-color:transparent;
+}
+#opening button:focus-visible {outline:2px solid var(--red); outline-offset:6px}
+#opening [hidden] {display:none}
+.painting {
+  --strip:max(56dvh,24vw);
+  position:absolute; bottom:calc(-.12 * var(--strip)); width:100%; height:var(--strip);
+  background:url('/opening/qingming.jpg') repeat-x;
+  background-size:calc(var(--strip)*21.37) 100%;
+  animation:read-scroll 560s linear infinite;
+  mix-blend-mode:multiply; opacity:.89; filter:contrast(1.24) brightness(1.22);
+  mask-image:linear-gradient(transparent 0%,#0001 18%,#000c 55%,#000e 90%);
+}
+@keyframes read-scroll {
+  from {background-position:calc(36vw - var(--strip)*11.04) center}
+  to {background-position:calc(36vw + var(--strip)*10.33) center}
+}
+.silk-frame {position:absolute; inset:var(--rim); border:1px solid var(--rule); outline:1px solid #926f3542; outline-offset:4px}
+.silk-frame i {position:absolute; width:26px; height:26px; border:solid var(--rule); border-width:0 1px 1px 0}
+.silk-frame i::after,.silk-frame i::before {content:""; position:absolute; inset:5px; border:1px solid var(--rule)}
+.silk-frame i::before {inset:10px -6px -6px 10px}
+.silk-frame i:nth-child(2) {right:0;transform:rotate(90deg)}
+.silk-frame i:nth-child(3) {right:0;bottom:0;transform:rotate(180deg)}
+.silk-frame i:last-child {bottom:0;transform:rotate(270deg)}
+.imprint,.opening-actions {position:absolute; top:max(5dvh,36px); display:flex; align-items:center; height:38px; gap:14px}
+.imprint {left:5.5%; font-size:clamp(18px,1.55vw,28px); letter-spacing:.18em}
+.imprint b {font-weight:400; color:#fff2d5; background:var(--red); letter-spacing:0; font-size:1.13em; padding:.14em .18em; border-radius:3px 6px 4px; outline:1px solid var(--red); outline-offset:2px; transform:rotate(-3deg)}
+.opening-actions {right:5.5%; z-index:5; font-size:17px; gap:24px}
+#toggle-sound {width:38px; height:38px; display:grid;place-items:center;border:1px solid var(--rule);border-radius:50%}
+#toggle-sound[aria-pressed=true] .sound-on,#toggle-sound[aria-pressed=false] .sound-off {display:none}
+.opening-actions button:hover,#back-to-title:hover {color:#a1321f}
+.foreword {position:absolute; left:11%; top:43%; transform:translateY(-50%)}
+.author {display:flex; align-items:center; gap:.9em; font-size:clamp(17px,1.75vw,30px); color:#8c3525; letter-spacing:.28em}
+.author i {width:.26em; height:.26em; background:currentColor; transform:rotate(45deg)}
+.author::before,.author::after {content:"";width:2.1em; height:1px; background:#9e6038aa}
+.foreword h1 {
+  margin:.2em 0 .25em -.05em; font:400 min(9.2vw,16dvh)/1.12 "Xingkai SC","STXingkai",var(--kai);
+  letter-spacing:.05em; color:#302016; white-space:nowrap;
+}
+.foreword p {margin:0; font-size:min(1.82vw,3.1dvh); letter-spacing:.05em; line-height:1.78}
+.catalog {margin-top:1.5em; color:#694e30; font-size:min(1.28vw,2.3dvh); display:flex; align-items:center; gap:1.05em; letter-spacing:.05em}
+.catalog span {height:.85em; width:1px; background:#926e3d}
+#unseal {
+  position:absolute; left:77%; top:44%; width:calc(var(--height)*.2353); height:var(--height);
+  transform:translate(-50%,-50%) rotate(6deg); z-index:3;
+  filter:drop-shadow(6px 9px 6px #3e240d54) drop-shadow(14px 26px 18px #46260038);
+}
+#unseal > span {position:absolute}
+.brocade,.cord,.spindle {inset:0; background:url('/opening/scroll.svg') center / 100% 100% no-repeat}
+.brocade span {
+  position:absolute; inset:16% 39% 56% 27%; display:grid; place-items:center;
+  font-size:calc(var(--height)*.05); line-height:1; letter-spacing:.08em; writing-mode:vertical-rl;
+  background:linear-gradient(90deg,#d9b778,#ffedc6 30%,#e0c08a);
+  border:1px solid #966b2f; outline:1px solid #dabc81; outline-offset:2px;
+}
+.cord {width:137.5%; background-image:url('/opening/knot.svg'); filter:drop-shadow(2px 4px 2px #2c12086b);transform-origin:36% 49%}
+#unseal:hover .cord {animation:sway-cord 2.5s ease-in-out infinite}
+@keyframes sway-cord {50%{transform:rotate(-3deg)}}
+.spindle {width:35%; left:32.5%; background-size:100% 100%; transform:translateX(var(--gap))}
+.spindle.west {transform:translateX(calc(-1 * var(--gap)))}
+.invitation {
+  bottom:-15%; left:50%; transform:translateX(-32%) rotate(-6deg); white-space:nowrap;
+  display:flex;align-items:center;gap:.5em; letter-spacing:.18em;
+  font-size:clamp(18px,min(1.75vw,3.3dvh),32px); padding:.58em 1.15em;
+  color:#ffefd1;background:linear-gradient(110deg,#ae442b,#88281a);
+  outline:1px solid #e7b477;outline-offset:-5px; border-radius:3px;
+  box-shadow:0 4px 12px #5e2c1538; transition:filter .25s;
+}
+#unseal:hover .invitation {filter:brightness(1.14)}
+.binding {position:absolute; bottom:6%; width:100%; text-align:center; color:#542518; font-size:18px; z-index:4; pointer-events:none}
+.binding:not(:has(span:empty)) {width:max-content; max-width:90%; left:50%; transform:translateX(-50%); padding:.52em 1.2em; background:#fff0d0ed; border:1px solid var(--rule)}
+#opening .binding button {pointer-events:auto; margin-left:1em; text-decoration:underline}
+#opening.playing #unseal {pointer-events:none}
+#opening.playing .cord {animation:none}
+.unfurled {
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); overflow:hidden;
+  width:calc(2 * var(--gap)); height:calc(var(--height)*.85);
+  box-shadow:0 10px 32px #29140038,0 0 0 2px #a57c42; visibility:hidden;
+}
+.unfurled::after {content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 1px #8e622c88,inset 0 0 24px #7a431923;pointer-events:none;opacity:calc(1 - var(--end))}
+.unfurled #world {position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);pointer-events:none}
+.caption-strip {
+  position:absolute; inset:0; overflow:hidden; pointer-events:none;
+  clip-path:inset(0 calc(50% - var(--gap)));
+}
+.chapter-caption {
+  position:absolute; left:50%; top:calc(50% - var(--height) * .425 + min(3vw,4.45dvh));
+  display:flex; align-items:center; width:max-content; white-space:nowrap;
+  font-size:clamp(18px,min(2.04vw,3.6dvh),34px); line-height:1.1;
+  color:#342719; text-shadow:0 0 5px #fff4d7,0 0 10px #fff4d7;
+}
+.chapter-caption h2 {
+  display:flex; align-items:center; justify-content:center;
+  margin:0; font:inherit; font-weight:600; letter-spacing:.12em;
+}
+.chapter-caption h2 span {
+  margin-right:.65em; padding:.12em .14em; line-height:1; font-size:.64em;
+  color:#fff2d6; background:var(--red); outline:1px solid var(--red); outline-offset:1px;
+  border-radius:2px 3px 2px 4px; transform:translateY(.065em) rotate(-4deg); text-shadow:none;
+  letter-spacing:0; font-weight:400;
+}
+.chapter-caption p {
+  /* Align the smaller Kai strokes with the ink centre of the chapter name. */
+  position:relative; transform:translateY(.055em);
+  margin:0 0 0 .75em; padding-left:.9em;
+  font-size:max(14px,.66em); letter-spacing:.045em; line-height:1.15; color:#563e28;
+  text-shadow:0 0 3px #fff4d7,0 0 6px #fff4d7,0 0 10px #fff4d7;
+}
+.chapter-caption p::before {
+  content:""; position:absolute; left:0; top:calc(50% + .04em);
+  width:1px; height:1.12em; transform:translateY(-50%); background:var(--rule);
+}
+.chapter-caption .brief {display:none}
+/* Keep each inscription on a single line even when both end scenes share a phone. */
+@media(max-width:859px) {
+  .chapter-caption {font-size:clamp(13px,3.68vw,21px)}
+  .chapter-caption .verse {display:none}
+  .chapter-caption .brief {
+    display:block; font-size:clamp(11px,3.15vw,15px);
+    margin-left:.42em; padding-left:.52em; letter-spacing:.02em;
+  }
+}
+/* In shallow mounts keep the paired inscriptions above the paper. */
+@media(max-width:960px), (min-aspect-ratio: 9/5), (max-aspect-ratio: 6/5) {
+  .chapter-caption {top:calc((50% - min(20.4vw,34dvh)) / 2 + var(--rim) / 2)}
+  #opening.playing .opening-actions {top:auto;bottom:max(4dvh,18px)}
+}
+@media(max-aspect-ratio: 6/5) {
+  .chapter-caption {top:calc(50% - 20.4vw - max(6dvh,38px))}
+  #opening.playing .opening-actions {top:4.5dvh;bottom:auto}
+}
+@media(max-height:440px) and (min-aspect-ratio: 6/5) {
+  .chapter-caption {font-size:min(3.68vw,17px)}
+  .chapter-caption p {font-size:min(3.15vw,13px)}
+}
+.vapour {position:absolute;inset:-16% -38%; pointer-events:none; z-index:4; opacity:0;
+  mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);
+  background:radial-gradient(ellipse 27% 31% at 30% 45%,#fffaeb 18%,transparent),
+    radial-gradient(ellipse 38% 24% at 60% 62%,#fff9e8 24%,transparent),
+    radial-gradient(ellipse 34% 19% at 69% 35%,#fffbee 22%,transparent),
+    radial-gradient(ellipse 34% 30% at 41% 70%,#fff6df 18%,transparent);
+}
+#back-to-title {position:absolute; top:22px; left:3vw; padding:6px; pointer-events:auto; text-decoration:none; font-family:"Kaiti SC","STKaiti",serif}
+@media(max-aspect-ratio: 9/10) {
+  #opening {--height:34dvh}
+  .imprint,.opening-actions {top:4.5dvh}
+  .imprint {left:9%}
+  .opening-actions {right:9%;gap:14px}
+  .foreword {top:13%; left:8%; width:84%; transform:none; text-align:center}
+  .foreword h1 {font-size:min(14vw,8.1dvh)}
+  .foreword p {font-size:min(4.1vw,2.38dvh); line-height:1.65; text-wrap:balance}
+  .foreword p br:last-child {display:none}
+  .author,.catalog {justify-content:center}
+  .author {font-size:min(4vw,2.3dvh)}
+  .catalog {font-size:min(3.15vw,1.87dvh); gap:.6em; margin-top:1em}
+  #unseal {left:50%; top:66%}
+  .invitation {bottom:-21%;transform:translateX(-40%) rotate(-6deg)}
+  .painting {--strip:42dvh}
+  .binding {bottom:3.5%}
+}
+@media(max-height:550px) and (min-aspect-ratio:9/10) {
+  .imprint,.opening-actions {top:18px; height:30px; font-size:15px}
+  #toggle-sound {width:30px;height:30px}
+  .binding {font-size:14px;bottom:5%;left:36%!important}
+  .foreword {top:48%; left:9%}
+  .foreword p {font-size:min(1.95vw,3.5dvh)}
+  .catalog {font-size:min(1.55vw,3dvh)}
+  .imprint {left:8%}
+  .opening-actions {right:8%}
+  .invitation {font-size:15px; bottom:-22%}
+}
+@media(prefers-reduced-motion:reduce) {
+  .painting {animation:none;background-position:52% center}
+  #unseal:hover .cord {animation:none}
+}

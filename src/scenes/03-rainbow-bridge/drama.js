@@ -20,6 +20,30 @@ function cloneAsset(source,name,materials){
   return obj;
 }
 
+// Store the rope in the same fold as the boat. The hanging end meets the
+// crewman's knot in deck coordinates. In the upright pose only the boat
+// moves, so convert the fixed rail back into the boat's frame each tick.
+function hitchRope(boat,rope,rail,heading){
+  const knot=boat.getObjectByName('crisis_barge_body').children
+    .find(node=>node.userData.gesture==='catch_rope').position;
+  const tip=rope.getObjectByName('rescue_rope_body').userData.tip;
+  const original=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),BRIDGE_YAW-heading);
+  const rest=new T.Vector3().fromArray(tip).applyQuaternion(original);
+  const length=rest.length(),span=new T.Vector3();
+  const inverse=new T.Quaternion(),twist=new T.Quaternion();
+  rest.normalize();
+  boat.add(rope);
+  return (center,orientation,sway)=>{
+    inverse.copy(orientation).invert();
+    rope.position.subVectors(rail,center).applyQuaternion(inverse);
+    span.subVectors(knot,rope.position);
+    rope.scale.setScalar(span.length()/length);
+    span.normalize();
+    twist.setFromAxisAngle(span,sway);
+    rope.quaternion.setFromUnitVectors(rest,span).multiply(original).premultiply(twist);
+  };
+}
+
 function deckSlopeAt(u){
   const du=.18;
   return Math.atan2(bridgeDeckY(u+du)-bridgeDeckY(u-du),2*du);
@@ -72,11 +96,16 @@ export function buildBridgeDrama({stock=null,gltfScene,sharedAssets,materials,st
   // Local -X points at the arch, bow left and stern right as seen from the river.
   const bargePos=CRISIS_BARGE_CENTER;
   const bargeRig=cloneAsset(gltfScene,'crisis_barge',materials);
+  const bargeBaseY=.03,bargeYaw=.74;
+  const ropePos=bridgeToWorld(-.15,1.39);
+  const rail=new T.Vector3(ropePos.x,bridgeDeckY(-.15)+.40,ropePos.z);
+  const rescueRope=cloneAsset(gltfScene,'rescue_rope',materials);
+  const setLine=hitchRope(bargeRig,rescueRope,rail,bargeYaw);
+  const start=new T.Vector3(bargePos.x,bargeBaseY,bargePos.z);
+  setLine(start,new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),bargeYaw),0);
   const crisisBarge=foldActor(bargeRig,'rainbow_bridge',.025,.05);
   crisisBarge.name='crisis_barge';
-  const bargeBaseY=.03;
-  const bargeYaw=.74;
-  crisisBarge.position.set(bargePos.x,bargeBaseY,bargePos.z);
+  crisisBarge.position.copy(start);
   crisisBarge.rotation.y=bargeYaw;
 
   // ---- 2. 03-02 North-Bank Corridor Watchers (桥下北岸临水木廊内 2 名探身接应人物) --------------
@@ -128,15 +157,6 @@ export function buildBridgeDrama({stock=null,gltfScene,sharedAssets,materials,st
     const rec=placeOnBridge(asset,u,v,{localYaw:0,matchSlope:true,delay,collideR:0});
     onlookers.push({...rec,phase});
   }
-
-  // Spiral rescue rope cascading from the east crest railing toward the approaching barge bow
-  const ropeU=-.15, ropeV=1.39;
-  const ropePos=bridgeToWorld(ropeU,ropeV);
-  const ropeRig=cloneAsset(gltfScene,'rescue_rope',materials);
-  const rescueRope=foldActor(ropeRig,'rainbow_bridge',.02,.18);
-  rescueRope.name='rescue_rope';
-  rescueRope.position.set(ropePos.x,bridgeDeckY(ropeU)+.40,ropePos.z);
-  rescueRope.rotation.y=BRIDGE_YAW;
 
   // ---- 4. 03-04 Bridge Market Stalls (两侧紧贴栏杆内侧的菱格竹席方棚与竹骨大圆伞摊) ------------
   // Kept strictly at |v| in [1.00, 1.06] with tight outer collision circles (r=0.20) so center walkway stays wide open.
@@ -254,10 +274,8 @@ export function buildBridgeDrama({stock=null,gltfScene,sharedAssets,materials,st
     crisisBarge.rotation.z=Math.sin(time*1.9)*.018*bargeOpen;
     crisisBarge.rotation.x=Math.cos(time*1.5)*.014*bargeOpen;
 
-    // 2. Rescue rope: gentle sway in the river breeze
-    const ropeOpen=foldOpenness(rescueRope);
-    rescueRope.rotation.z=Math.sin(time*2.3+.5)*.065*ropeOpen;
-    rescueRope.rotation.x=Math.cos(time*1.8)*.045*ropeOpen;
+    // Rotate the slack around the span so neither endpoint drifts.
+    setLine(crisisBarge.position,crisisBarge.quaternion,.10*Math.sin(time*1.8)*bargeOpen);
 
     // 3. East-railing onlookers: lively leaning & shouting micro-motion
     for(const o of onlookers){

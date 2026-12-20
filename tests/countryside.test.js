@@ -970,10 +970,17 @@ test('拖到水上、触控取消、失焦和切到全景不会恢复旧目标�
   key('ArrowLeft',true);
   assert.equal(controls.target,null);
   assert.deepEqual(controls.getInput(.05),{x:0,z:0});
+  const release=key=>window.dispatchEvent(Object.assign(new Event('keyup'),{key}));
+  key('Control');
+  release('Control');
+  assert.equal(state.speedMul,1);
   key('Shift',true);
   assert.equal(state.speedMul,1);
   key('Shift');
   assert.equal(state.speedMul,CONFIG.player.runMul);
+  release('Shift');
+  assert.equal(state.speedMul,1);
+  key('Shift');
   controls.dispose();
   view.dispose();
   key('Shift');key('Tab');

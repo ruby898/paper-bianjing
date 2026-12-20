@@ -14,6 +14,30 @@ body.is-overview canvas {cursor:default}
 }
 #inscription small {display:block; margin-block-start:.36em; font-size:.7em; letter-spacing:.13em}
 #inscription span span, #inscription small span {display:inline-block}
+#walk-hint {
+  position:fixed; inset:auto 0 0; pointer-events:none;
+  padding:24px env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + clamp(12px,2.4dvh,28px)) env(safe-area-inset-left);
+  background:linear-gradient(transparent,#f6ebcf9c 60%,#f4e7cba6);
+  text-align:center; color:#4e4230; text-shadow:0 0 3px #fff8df,0 0 7px #fff8df;
+  font:400 clamp(14px,1.15vw,17px)/1.7 "Kaiti SC","STKaiti","KaiTi",serif;
+  letter-spacing:.05em;
+}
+#walk-hint p {margin:0 auto; max-width:calc(100% - 9rem); text-wrap:balance}
+#walk-hint span {white-space:nowrap;display:inline-block}
+#walk-hint span+span::before {content:"·";margin:0 .85em;color:#805634}
+#walk-hint kbd {font:400 .97em Georgia,serif;letter-spacing:.03em}
+#walk-hint .touch {display:none}
+#scene-note:not([hidden]) ~ #walk-hint,
+#overview-hud:not([hidden]) ~ #walk-hint {visibility:hidden}
+@media(max-width:900px), (pointer:coarse) {
+  #inscription {bottom:calc(env(safe-area-inset-bottom) + 80px)}
+  #walk-hint p {max-width:calc(100% - 16px)}
+  #walk-hint span+span::before {margin:0 .5em}
+}
+@media(pointer:coarse) {
+  #walk-hint .touch {display:block}
+  #walk-hint .keys {display:none}
+}
 #scene-note:not([hidden]) ~ #inscription,
 #overview-hud:not([hidden]) ~ #inscription {visibility:hidden}
 #scene-note {

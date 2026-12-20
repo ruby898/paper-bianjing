@@ -1,3 +1,4 @@
+import {carriedSedan} from '../../paper/actors/sedan.js';
 import {addStock, placeStock} from '../../paper/actors/stock.js';
 import * as T from 'three';
 import {foldOpenness} from '../01-countryside/stage.js';
@@ -124,12 +125,8 @@ export function buildMansionWest({gltfScene, stock = null, sharedAssets, townsfo
   // Keep the west bridge landing clear, including the horse's nose and swishing tail.
   const sedanX = -125.93;
   const horseX = sedanX - 2.32;
-  // Crossbars are at y=.415 and ±.94 along each pole in black_sedan.
-  // Keep the bar just behind the neck at the carriers' shoulder height.
-  const carryLift = .026;
+  const chairs=[];
   let sedansGroup = null;
-  let sedanFront = null;
-  let sedanRear = null;
   let sedanLeadHorse = null;
   const sedanEntourage = [];
   if (vehiclesAssets && vehiclesAssets.getObjectByName('black_sedan') && townsfolkAssets) {
@@ -139,29 +136,15 @@ export function buildMansionWest({gltfScene, stock = null, sharedAssets, townsfo
     sedansGroup.rotation.y = 0.02;
     root.add(sedansGroup);
 
-    const mountSedan = (lx) => {
-      const rig = cloneVehicle(vehiclesAssets, 'black_sedan', materials);
-      rig.rotation.y = Math.PI; // face west (-X)
-      const holder = new T.Group();
-      const leaf = new T.Group();
-      leaf.userData = {hinge: true, foldAngle: Math.PI / 2, flatHeight: 0.04, wobble: 0.14, delay: 0.10};
-      rig.position.y = carryLift;
-      leaf.add(rig);
-      holder.add(leaf);
-      holder.position.set(lx, 0, 0);
-      sedansGroup.add(holder);
-      return rig;
-    };
-    sedanFront = mountSedan(-1.12);
-    sedanRear = mountSedan(1.12);
-    stage.add(sedansGroup, 'bale', false);
+    for(const [offset,phase] of [[-1.12,0],[1.12,1.87]]){
+      const chair=carriedSedan({vehiclesAssets,townsfolkAssets,materials},phase);
+      chair.root.position.x=offset;
+      sedansGroup.add(chair.root);
+      chairs.push(chair);
+    }
+    stage.add(sedansGroup,'bale',false);
 
-    // 4 refined Song sedan bearers (front & rear of each sedan), steward, lead groom & 2 trailing porters
     for (const [role, offset, wz, wyaw, ph] of [
-      ['laborer_short',  -2.10, -1.14, -Math.PI * 0.5, 0.2], // front bearer of front sedan
-      ['citizen_indigo', -.22, -1.17, -Math.PI * 0.5, 0.9], // rear bearer of front sedan
-      ['citizen_ochre',   .14, -1.19, -Math.PI * 0.5, 1.5], // front bearer of rear sedan
-      ['laborer_short',  2.02, -1.22, -Math.PI * 0.5, 2.2], // rear bearer of rear sedan
       ['official_green', -1.35, -.76, -Math.PI * 0.5, 2.8], // robed steward walking beside front sedan
       ['citizen_cream',  -2.48, -.99, -Math.PI * 0.5, 3.4], // lead horse groom
       ['porter_pole',    1.12, -1.85, -Math.PI * 0.5, 4.1], // trailing gift-box porter 1
@@ -199,8 +182,14 @@ export function buildMansionWest({gltfScene, stock = null, sharedAssets, townsfo
       box: [2.25, 0.40],
     });
     sedansGroup = dualSedans.obj;
-    sedanFront = dualSedans.rig.getObjectByName('dual_sedans_front');
-    sedanRear = dualSedans.rig.getObjectByName('dual_sedans_rear');
+    for(const [id,phase] of [['front',0],['rear',.9]]){
+      const rig=dualSedans.rig.getObjectByName('dual_sedans_'+id);
+      if(rig)chairs.push({pose(t,open){
+        const sway=Math.sin(t*2.4+phase)*open;
+        rig.position.y=Math.abs(sway)*.004;
+        rig.rotation.z=sway*.005;
+      }});
+    }
   }
 
   // ---- 04-08: South-Lane Eastbound Bamboo-Mat Double-Ox Cart (sculpted oxen + articulated attendants!)
@@ -349,7 +338,6 @@ export function buildMansionWest({gltfScene, stock = null, sharedAssets, townsfo
   ].filter(Boolean);
 
   function update(dt = 0, motionTime = 0, playerPos = null) {
-    void playerPos;
     // 1. Tall 3-stripe wine flag swaying gently in the breeze
     if (wineFlagBanner) {
       const a = foldOpenness(wineFlag);
@@ -380,17 +368,9 @@ export function buildMansionWest({gltfScene, stock = null, sharedAssets, townsfo
 
     // 4. Dual sedans gentle in-place carrier sway + articulated bearers & lead horse
     const sedanActive = foldOpenness(sedansGroup);
-    const baseY = sedansGroup.name==='dual_sedans_refined' ? carryLift : 0;
-    if (sedanFront) {
-      sedanFront.position.y = baseY + Math.abs(Math.sin(motionTime * 2.4)) * .004 * sedanActive;
-      sedanFront.rotation.z = Math.sin(motionTime * 2.4) * .005 * sedanActive;
-    }
-    if (sedanRear) {
-      sedanRear.position.y = baseY + Math.abs(Math.sin(motionTime * 2.4 + 0.9)) * .004 * sedanActive;
-      sedanRear.rotation.z = Math.sin(motionTime * 2.4 + 0.9) * .005 * sedanActive;
-    }
+    for(const chair of chairs)chair.pose(motionTime,sedanActive);
     for (const p of sedanEntourage) p.update(dt, motionTime);
-    if (westBridgeWalker) westBridgeWalker.update(dt, motionTime);
+    if (westBridgeWalker) westBridgeWalker.update(dt, motionTime, playerPos);
     if (sedanLeadHorse) {
       const hActive = foldOpenness(sedanLeadHorse.root);
       sedanLeadHorse.pose(0, 0, motionTime * hActive);
@@ -420,8 +400,8 @@ export function buildMansionWest({gltfScene, stock = null, sharedAssets, townsfo
     }
 
     // 8. Real articulated walking street citizens & pack donkey
-    for (const w of walkers) w.update(dt, motionTime);
-    for (const b of beasts) b.update(dt, motionTime);
+    for (const w of walkers) w.update(dt, motionTime, playerPos);
+    for (const b of beasts) b.update(dt, motionTime, playerPos);
   }
 
   update(0, 0, null);
