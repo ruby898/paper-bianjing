@@ -1,5 +1,6 @@
 // Representative objects for each local view, keyed by package and node.
 export const points={
+  "shared/townsfolk.glb/sedan_bearer": "04-08",
   "scenes/01-countryside/paper.glb/donkey_body": "01-01",
   "shared/bianjing_boats.glb/crossing_skiff": "01-02",
   "scenes/01-countryside/paper.glb/skiff": "01-02",

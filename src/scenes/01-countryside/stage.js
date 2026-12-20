@@ -48,7 +48,7 @@ export function paperStage(scene){
     group.userData.fold=fold;
     group.userData.foldKind=kind;
     group.userData.foldStage=stageState;
-    const plant=trees.includes(kind)||kind==='reed'||kind==='flowers';
+    const plant=trees.includes(kind)||kind==='tree'||kind==='reed'||kind==='flowers';
     if(['house','inn','thatch_house'].includes(kind)||(trees.includes(kind)&&kind!=='copse'))occluders.push(group);
     const scaleY=group.scale.y;
     applyLayers(group,kind,fold,false,scaleY);
@@ -107,7 +107,10 @@ export function paperStage(scene){
         const delay=time===0 && open ? Math.min(.34,Math.hypot(ref.position.x-pos.x,(ref.position.z-pos.z)*.58)*.045) : 0;
         fold.setTarget(open?1:0,delay);
         fold.update(dt);
-        if(plant)fold.applyWind(time,.7,0,Math.cos(group.rotation.y),Math.sin(group.rotation.y));
+        if(plant && (open||fold.progress>0)){
+          const gust=.72+.21*Math.sin(time*.83-group.position.x*.42+group.position.z*.22);
+          fold.applyWind(time,gust,0,Math.cos(group.rotation.y),Math.sin(group.rotation.y));
+        }
       }
       applyLayers(group,kind,fold,false,scaleY);
       if(gestures)gestures(reduced?0:time,foldOpenness(group));
@@ -145,6 +148,28 @@ export function paperStage(scene){
     }
   }
 
+  // A separate clock for the prologue. Resolve shared anchors after all
+  // chapters have mounted, then only pose the pieces actually changing.
+  function openingWave(riseAt,paperLift){
+    const starts=new Map();
+    const wave=pieces.map(piece=>{
+      const ref=piece.group.userData.foldAnchor||piece.group;
+      if(!starts.has(ref))starts.set(ref,riseAt(ref.position.x,ref.userData?.foldKind||piece.kind));
+      return {piece,start:starts.get(ref)};
+    });
+    stageState.stepped=true;
+    return time=>{
+      sightDirty=true;
+      for(const {piece:{group,kind,fold,scaleY,gestures},start} of wave){
+        const p=paperLift(time,start);
+        if(fold.progress===p)continue;
+        fold.snap(p);
+        applyLayers(group,kind,fold,false,scaleY);
+        gestures?.(0,foldOpenness(group));
+      }
+    };
+  }
+
   function setOverview(enabled){
     if(stageState.overview===enabled)return;
     stageState.overview=enabled;
@@ -157,7 +182,7 @@ export function paperStage(scene){
   function previewGestures(time){
     for(const {gestures} of pieces)if(gestures)gestures(time);
   }
-  return {add,update,previewGestures,sightBlocked,setOverview,forEachPiece:fn=>pieces.forEach(fn)};
+  return {add,update,openingWave,previewGestures,sightBlocked,setOverview,forEachPiece:fn=>pieces.forEach(fn)};
 }
 
 export function plant(stage,assets,materials,name,x,z,size,angle){

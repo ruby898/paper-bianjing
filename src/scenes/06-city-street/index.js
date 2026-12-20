@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {loadStock,placeStock} from '../../paper/actors/stock.js';
-import {cloneVehicle} from '../../paper/actors/vehicles.js';
+import {carriedSedan} from '../../paper/actors/sedan.js';
 import {plantCutPaperTree} from '../../paper/actors/trees.js';
 import {foldOpenness} from '../01-countryside/stage.js';
 import {addArticulatedWalker,addPosedTownsfolk} from '../04-riverside-market/motion.js';
@@ -89,30 +89,16 @@ export function buildStreet({gltfScene,stock,sharedAssets,townsfolkAssets,treeAs
 
   // 06-01. A pair of dark chairs below the projecting festival arch.
   const hall=place('sunyang_hall',-160.08,-3.95,0,1,'inn');
-  function litter(x,z,role,phase){
-    const holder=new T.Group(), leaf=new T.Group();
-    holder.name='street-sedan';
-    holder.position.set(x,.012,z);
-    leaf.userData={hinge:true,foldAngle:quarter,flatHeight:.04,wobble:.14};
-    const rig=cloneVehicle(vehiclesAssets,'black_sedan',materials);
-    rig.rotation.y=Math.PI;
-    leaf.add(rig);
-    holder.add(leaf);
-    root.add(holder);
-    stage.add(holder,'bale',false);
+  function litter(x,z,phase){
+    const chair=carriedSedan({vehiclesAssets,townsfolkAssets,materials},phase);
+    chair.root.position.set(x,.012,z);
+    root.add(chair.root);
+    stage.add(chair.root,'bale',false);
     path.addBox(x,z,1.11,.35);
-    for(const dx of [-.98,.90]){
-      const bearer=stand(role,x+dx,z,-quarter,.96,0);
-      bearer.userData.foldAnchor=holder;
-    }
-    actors.push({update(_,t){
-      const sway=Math.sin(t*2.4+phase)*foldOpenness(holder);
-      rig.position.y=.026+Math.abs(sway)*.004;
-      rig.rotation.z=sway*.005;
-    }});
-    return holder;
+    actors.push({update:(_,t)=>chair.pose(t,foldOpenness(chair.root))});
+    return chair.root;
   }
-  const chairs=[litter(-159.14,1.93,'citizen_indigo',.8),litter(-161.62,2.16,'laborer_short',0)];
+  const chairs=[litter(-159.14,1.93,1.74),litter(-161.62,2.16,0)];
   stand('official_red',-162.95,1.81,-1.48);
   stand('gift_bearer',-158,2.55,-1.27);
   stand('waiter_apron',-158.68,-1.76,-.54);
@@ -158,6 +144,7 @@ export function buildStreet({gltfScene,stock,sharedAssets,townsfolkAssets,treeAs
   ]){
     const listener=stand(role,x,z,Math.atan2(teller.position.x-x,teller.position.z-z),size,size<1 ? .12 : .152);
     listener.userData.foldAnchor=teller;
+    listener.userData.listenerIndex=audience.length;
     audience.push(listener);
   }
   walk('flower_seller',-163.67,1.68,-166.54,1.53,.37,1.8);
@@ -316,7 +303,7 @@ export function buildStreet({gltfScene,stock,sharedAssets,townsfolkAssets,treeAs
   stand('woman_teal',-179.3,2.82,-1.7);
   prop('courtyard_bird',-179.87,2.56,.66,1,.09,.05);
   prop('courtyard_bird',-180.13,2.35,2.12,1,.09,.05);
-  return {root,points,update(dt,time){
-    for(const actor of actors)actor.update(dt,time);
+  return {root,points,update(dt,time,playerPos){
+    for(const actor of actors)actor.update(dt,time,playerPos);
   }};
 }

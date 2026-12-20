@@ -1,3 +1,4 @@
+import {turnAt,distanceAt,yieldToReader} from '../../paper/actors/rhythm.js';
 import * as T from 'three';
 import {addStock, placeStock} from '../../paper/actors/stock.js';
 import {plant, foldOpenness} from '../01-countryside/stage.js';
@@ -69,29 +70,25 @@ function addBridgeWalker({
     path.addDynamicCircle(() => actor.root.position, radius);
   }
 
+  actor.root.userData.idlePhase=phase;
   const dist = Math.abs(x1 - x0) || 1;
   const rec = {actor, obj: actor.root, walkTime: 0};
 
-  rec.update = (dt, motionTime) => {
-    const active = foldOpenness(actor.root);
-    rec.walkTime += dt * active;
-    const omega = speed / dist;
-    const angle = rec.walkTime * omega * Math.PI + phase;
-    const cycle = 0.5 - 0.5 * Math.cos(angle);
-    const dir = Math.sin(angle) >= 0 ? 1 : -1;
-
-    const cur = samplePos(cycle);
-    const nextCycle = Math.max(0, Math.min(1, cycle + dir * 0.015));
-    const nxt = samplePos(nextCycle);
-    const dx = nxt.x - cur.x;
-    const dz = nxt.z - cur.z;
-
-    actor.root.position.set(cur.x, cur.y, cur.z);
-    if (Math.hypot(dx, dz) > 1e-4) {
-      actor.root.rotation.y = Math.atan2(dx, dz);
-    }
-    const stridePace = active * Math.min(1, Math.abs(Math.sin(angle)) * 2.4 + 0.15);
-    actor.pose(rec.walkTime * 6.2 + phase, stridePace, motionTime);
+  rec.update = (dt, motionTime,reader) => {
+    const active=foldOpenness(actor.root);
+    if(!active&&rec.asleep)return;
+    rec.asleep=!active;
+    const rate=Math.PI*speed/dist;
+    const dir=Math.sign((x1-x0)*Math.sin(rec.walkTime*rate+phase));
+    const free=yieldToReader(actor.root.position,reader,dir,0,radius);
+    rec.walkTime+=dt*active*free;
+    const angle=rec.walkTime*rate+phase;
+    const cycle=.5-.5*Math.cos(angle);
+    const cur=samplePos(cycle),prev=samplePos(Math.max(0,cycle-.015)),next=samplePos(Math.min(1,cycle+.015));
+    actor.root.position.set(cur.x,cur.y,cur.z);
+    actor.root.rotation.y=Math.atan2(next.x-prev.x,next.z-prev.z)+Math.PI*(1-turnAt(angle,rate));
+    const pace=active*free*T.MathUtils.smoothstep(Math.abs(Math.sin(angle)),0,.76);
+    actor.pose(distanceAt(angle,dist)*9.6+phase,pace,motionTime,active);
   };
 
   rec.update(0, 0);
@@ -132,10 +129,12 @@ function addDeckTownsfolk({
   if (register) stage.add(actor.root, 'townsfolk', false);
   if (path && radius > 0) path.addCircle(x, z, radius);
 
+  actor.root.userData.idlePhase=phase;
+  const bodyRestY=actor.body.position.y;
   const rec = {actor, obj: actor.root, yaw, phase, lean};
   rec.update = (_dt, motionTime) => {
     const active = foldOpenness(actor.root);
-    actor.pose(phase, 0, motionTime * active);
+    actor.pose(phase, 0, motionTime,active);
     actor.root.rotation.y = yaw + Math.sin(motionTime * 1.1 + phase) * 0.04 * active;
     if (actor.body && lean !== 0) {
       actor.body.rotation.x += lean * active;
@@ -143,6 +142,7 @@ function addDeckTownsfolk({
     if (stance === 'push') {
       // The two grips stay fixed while the labourer glances up the road.
       actor.root.rotation.y = yaw;
+      actor.body.position.y=bodyRestY;
       for (const sleeve of actor.sleeves) sleeve.rotation.x = -1.05;
     } else if (stance === 'ride') {
       // Seat the rider astride the saddle rather than standing on its top.
@@ -399,7 +399,7 @@ export function buildMoatEast({
   for (const [role, x, z, yaw, ph] of [
     ['waiter_apron', -135.12, -1.04,  0.08, 0.5],
     ['merchant_hat', -134.48, -0.26, -2.35, 2.2],
-    ...(foodBay ? [['cook_ladle', -133.02, -.95, .14, 3.4]] : []),
+    ...(foodBay ? [['cook_ladle', -133.02, -.95, .14, .82]] : []),
   ]) {
     const a = addDeckTownsfolk({
       townsfolkAssets, materials, stage, scenery: root, path,
@@ -606,7 +606,6 @@ export function buildMoatEast({
   ).filter(Boolean);
 
   function update(dt = 0, motionTime = 0, playerPos = null) {
-    void playerPos;
     for (let i = 0; i < oxCarts.length; i++) {
       const c = oxCarts[i];
       animateOxCart(c.rig, motionTime + i * 1.4, foldOpenness(c.grp));
@@ -617,7 +616,7 @@ export function buildMoatEast({
       d.pose(0.4 + i * 1.1, 0.08 * a, motionTime);
     }
     for (const a of posedActors) a.update(dt, motionTime);
-    for (const w of walkers) w.update(dt, motionTime);
+    for (const w of walkers) w.update(dt, motionTime,playerPos);
   }
 
   return {

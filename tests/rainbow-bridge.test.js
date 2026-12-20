@@ -189,3 +189,21 @@ test('虹桥五个跟随机位放大后，镜头保持在桥面上方且帽顶�
     view.dispose();
   }
 });
+
+test('桥上救绳固定于东栏，绳尾随船摇动仍连到接绳人的绳结',()=>{
+  const world=new Scene(),stage=paperStage(world);
+  const drama=buildBridgeDrama({gltfScene:dramaGltf.scene,materials,stage,scenery:world,path:createBridgePath()});
+  stage.setOverview(true);
+  const line=drama.rescueRope.getObjectByName('rescue_rope_body');
+  const knot=drama.crisisBarge.getObjectByName('crisis_barge_body').children.find(o=>o.userData.gesture==='catch_rope');
+  const {x,z}=bridgeToWorld(-.15,1.39);
+  const rail=new Vector3(x,bridgeDeckY(-.15)+.40,z);
+  for(let i=0;i<240;i++){
+    drama.update(1/24,i/24);
+    stage.previewGestures(i/24);
+    const top=line.getWorldPosition(new Vector3());
+    const end=line.localToWorld(new Vector3().fromArray(line.userData.tip));
+    assert.ok(top.distanceTo(rail)<1e-6);
+    assert.ok(end.distanceTo(knot.getWorldPosition(new Vector3()))<1e-6);
+  }
+});

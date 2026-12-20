@@ -1,3 +1,4 @@
+import {turnAt,distanceAt,yieldToReader,rockLoad} from '../../paper/actors/rhythm.js';
 import * as T from 'three';
 import {addStock,placeStock} from '../../paper/actors/stock.js';
 import {mulberry32} from '../../paper/core/rng.js';
@@ -488,6 +489,7 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
     path.addDynamicCircle(()=>obj.position,.20);
     walkers.push({
       asset,obj,x0,z0,x1,z1,speed,phase,walkTime:0,
+      pole:rig.getObjectByName(asset+'_pole'),
       legL:rig.getObjectByName(`${asset}_leg_l`),
       legR:rig.getObjectByName(`${asset}_leg_r`),
       armL:rig.getObjectByName(`${asset}_arm_l`),
@@ -622,7 +624,7 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
     }
   }
 
-  function update(dt,time){
+  function update(dt,time,reader){
     for(const f of flags){
       if(f.cloth){
         const active=foldOpenness(f.obj);
@@ -664,19 +666,27 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
 
     for(const p of walkers){
       const active=foldOpenness(p.obj);
-      p.walkTime+=dt*active;
-      const cycle=.5-.5*Math.cos(p.walkTime*p.speed+p.phase);
-      const dir=Math.sin(p.walkTime*p.speed+p.phase)>=0?1:-1;
+      if(!active && p.asleep)continue;
+      p.asleep=!active;
+      const dx=p.x1-p.x0,dz=p.z1-p.z0;
+      const dir=Math.sign(Math.sin(p.walkTime*p.speed+p.phase))||1;
+      const free=yieldToReader(p.obj.position,reader,dx*dir,dz*dir,.2);
+      p.walkTime+=dt*active*free;
+      const angle=p.walkTime*p.speed+p.phase;
+      const cycle=.5-.5*Math.cos(angle);
       const x=T.MathUtils.lerp(p.x0,p.x1,cycle);
       const z=T.MathUtils.lerp(p.z0,p.z1,cycle);
       p.obj.position.set(x,.012,z);
-      p.obj.rotation.y=Math.atan2((p.z1-p.z0)*dir,-(p.x1-p.x0)*dir);
-      const sw=Math.sin(p.walkTime*4.5+p.phase)*.32*active;
+      p.obj.rotation.y=Math.atan2(dz,-dx)+Math.PI*(1-turnAt(angle,p.speed));
+      const step=distanceAt(angle,Math.hypot(dx,dz))*11.8+p.phase;
+      const pace=T.MathUtils.smoothstep(Math.abs(Math.sin(angle)),.025,.69)*active*free;
+      const sw=pace ? Math.sin(step)*.36*pace : 0;
+      if(p.pole)rockLoad(p.pole,p.armR,step,pace);
       if(p.legL)p.legL.rotation.z=sw;
       if(p.legR)p.legR.rotation.z=-sw;
       const armMul=p.asset==='porter'?0:(p.asset==='peddler'?.15:.5);
       if(p.armL)p.armL.rotation.z=-sw*armMul;
-      if(p.armR)p.armR.rotation.z=p.asset==='peddler'?0:sw*armMul;
+      if(p.armR&&!p.pole)p.armR.rotation.z=sw*armMul;
     }
 
     for(const tr of trackers){
@@ -687,7 +697,8 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
       const tz=northBank(tx)-.82;
       tr.obj.position.set(tx,.012,tz);
       tr.obj.rotation.y=-Math.atan2(northBank(tx-.2)-northBank(tx+.2),.4);
-      const sw=Math.sin(tr.heaveTime*2.6+tr.phase)*.28*active;
+      const stride=tr.heaveTime*.45;
+      const sw=Math.sin(4.7*Math.sin(stride)+tr.phase)*.31*active*Math.abs(Math.cos(stride));
       if(tr.legL)tr.legL.rotation.z=sw;
       if(tr.legR)tr.legR.rotation.z=-sw;
     }

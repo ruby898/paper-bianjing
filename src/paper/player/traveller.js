@@ -391,7 +391,7 @@ export function createTraveller({ scene, assets, world, materials }) {
       // -- shortfall pass: rounding an obstacle. Held against a wall, a corner or a bank for roundAfter seconds, he follows
       // its outline (the contour of the clearance field, one hand kept) until he is past the point where he was held and
       // the way on is free, then walks on. Gives up after roundMax units; a new input direction starts afresh.
-      const SPD = C.speed * (state.speedMul || 1); // Shift = run, Ctrl toggle = stroll (controls.js)
+      const SPD = C.speed * (state.speedMul || 1); // Hold Shift to move faster.
       let wx = ix; let wz = iz; let wsp = SPD;
       if (C.round !== false) {
         const q = group.position;

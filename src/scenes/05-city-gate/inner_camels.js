@@ -1,9 +1,49 @@
+import {beat} from '../../paper/actors/rhythm.js';
 import * as T from 'three';
 import {addStock, placeStock} from '../../paper/actors/stock.js';
 import {plant, foldOpenness} from '../01-countryside/stage.js';
 import {donkey} from '../01-countryside/caravan.js';
 import {plantCutPaperTree} from '../../paper/actors/trees.js';
 import {addArticulatedWalker, addPosedTownsfolk} from '../04-riverside-market/motion.js';
+
+// The laden camel closes the gap once, then waits short of the open gate.
+// Distance drives opposing diagonal pairs. Rotate about the hip and correct
+// the lowest point of the broad padded foot, including on a halted stride.
+function approachGate(obj,spec){
+  const legs=['fl','fr','bl','br'].map(id=>{
+    const node=obj.getObjectByName(spec.asset+'_leg_'+id);
+    const vertices=node.geometry.attributes.position;
+    const sole=[];
+    for(let i=0;i<vertices.count;i++){
+      if(vertices.getY(i)<.04-node.position.y)sole.push([vertices.getX(i),vertices.getY(i)]);
+    }
+    return {node,sole,rest:node.rotation.z,sign:Math.sign(node.rotation.z)};
+  });
+  const dx=Math.cos(spec.yaw),dz=-Math.sin(spec.yaw);
+  let elapsed=0;
+  return (dt,reader,open)=>{
+    if(!reader||elapsed>=6||open<.98||obj.userData.foldStage?.overview)return;
+    const x=reader.x-obj.position.x,z=reader.z-obj.position.z;
+    if(x*x+z*z>36)return;
+    const ahead=x*dx+z*dz,side=Math.abs(z*dx-x*dz);
+    const free=ahead>0 && side<.49 ? T.MathUtils.smoothstep(ahead,.94,1.36) : 1;
+    if(!free)return;
+    elapsed=Math.min(6,elapsed+dt*free);
+    const u=T.MathUtils.smoothstep(elapsed,0,6);
+    obj.position.x=spec.x+1.52*u*dx;
+    obj.position.z=spec.z+1.52*u*dz;
+    const stride=4*Math.PI*u;
+    const swing=Math.sin(stride), weight=Math.sin(Math.PI*u);
+    for(const {node,sole,rest,sign} of legs){
+      const angle=rest*(1-weight)+sign*.29*Math.cos(stride)*weight;
+      const c=Math.cos(angle),s=Math.sin(angle);
+      let floor=0;
+      for(const [x,y] of sole)floor=Math.min(floor,x*s+y*c);
+      node.rotation.z=angle;
+      node.position.y=-floor+.054*Math.max(0,-sign*swing)*weight;
+    }
+  };
+}
 
 function cloneAsset(source, name, materials) {
   const src = source.getObjectByName(name);
@@ -102,11 +142,11 @@ export function buildInnerCamels({
   }
 
   // ---- 1. Eastbound Bactrian Camel Caravan (05-05 + 05-04 east gate mouth) ----------------------
-  // 3 eastbound laden camels (+X) kept south of road centerline (z ≈ 0.78..1.05) so the scholar
+  // 3 eastbound laden camels (+X) kept south of road centerline (z ≈ 1.53..1.72) so the scholar
   // passes cleanly through the north half of the gate arch and along the inner-city avenue.
   const camelSpecs = [
     {asset: 'bactrian_camel',       x: -145.9, z: 1.60, yaw: 0.06, scale: 1.00, phase: 0.2},
-    {asset: 'bactrian_camel_plume', x: -150.4, z: 1.58, yaw: 0.03, scale: 1.02, phase: 1.9},
+    {asset: 'bactrian_camel_plume', x: -150.4, z: 1.58, yaw: 0.03, scale: 1.02, phase: 1.9, advance:true},
     {asset: 'bactrian_camel', stockId: 'caravan_camel', x: -152.3, z: 1.72, yaw: 0.05, scale: 0.98, phase: 3.6},
   ];
   const camels = camelSpecs.map(spec => {
@@ -123,12 +163,13 @@ export function buildInnerCamels({
       }
     }
     const obj = tailCamel || placeAsset(spec.asset, 'horse', spec.x, spec.z, spec.yaw, spec.scale, camelsGroup, 0.043);
-    if (path) path.addBox(spec.x, spec.z, 0.52, 0.23, spec.yaw);
+    if (path) path.addBox(spec.x, spec.z, 0.52, 0.23, spec.yaw, obj.position);
     const body = obj.getObjectByName(`${spec.asset}_body`) || null;
     const head = obj.getObjectByName(`${spec.asset}_head`) || null;
     const tail = obj.getObjectByName(`${spec.asset}_tail`) || null;
     return {
       obj,
+      advance:spec.advance ? approachGate(obj,spec) : null,
       body,
       head,
       tail,
@@ -333,22 +374,23 @@ export function buildInnerCamels({
 
   const activePosed = posedFolks.filter(Boolean);
 
-  function update(dt = 0, motionTime = 0) {
+  function update(dt = 0, motionTime = 0, playerPos) {
     const t = motionTime || 0;
 
     // 1. Bactrian camel caravan subtle head-bob, breathing body sway & tail swish
     for (const c of camels) {
       const open = foldOpenness(c.obj);
+      c.advance?.(dt,playerPos,open);
       if (c.body) {
         c.body.position.y = c.bodyBaseY + Math.sin(t * 1.65 + c.phase) * 0.010 * open;
         c.body.rotation.z = Math.sin(t * 0.85 + c.phase) * 0.018 * open;
       }
       if (c.head) {
-        c.head.rotation.z = c.headBaseRotZ + Math.sin(t * 1.45 + c.phase + 0.6) * 0.055 * open;
+        c.head.rotation.z = c.headBaseRotZ + (Math.sin(t * 1.45 + c.phase + 0.6)*.055-.18*beat(t+c.phase,8.9,1.15,3.54))*open;
         c.head.rotation.y = c.headBaseRotY + Math.cos(t * 0.95 + c.phase) * 0.045 * open;
       }
       if (c.tail) {
-        c.tail.rotation.x = Math.sin(t * 2.1 + c.phase) * 0.09 * open;
+        c.tail.rotation.x = Math.sin(t * 4.1 + c.phase)*.27*beat(t+c.phase,7.82,.45,2.31)*open;
       }
     }
 
@@ -360,7 +402,7 @@ export function buildInnerCamels({
 
     // 3. Posed townsfolk subtle idle sway & articulated walkers
     for (const p of activePosed) p.update(dt, t);
-    for (const w of walkers) w.update(dt, t);
+    for (const w of walkers) w.update(dt, t, playerPos);
   }
 
   update(0, 0);

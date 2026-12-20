@@ -1,3 +1,4 @@
+import {turnAt,distanceAt,yieldToReader} from '../../paper/actors/rhythm.js';
 import * as T from 'three';
 import {addStock,placeStock} from '../../paper/actors/stock.js';
 import {spawnTownsfolk} from '../../paper/actors/townsfolk.js';
@@ -257,6 +258,7 @@ export function buildEastNorth({stock=null,gltfScene,sharedAssets,townsfolkAsset
     const asset=role==='porter_pole'?'nb_porter':'nb_pedestrian';
     const obj=actor ? actor.root : foldActor(cloneAsset(gltfScene,asset,materials),asset);
     if(actor){
+      obj.userData.idlePhase=phase;
       root.add(obj);
       stage.add(obj,'townsfolk',false);
     }
@@ -301,7 +303,7 @@ export function buildEastNorth({stock=null,gltfScene,sharedAssets,townsfolkAsset
     for(let k=0;k<18;k++)arr[base+k]=v[k];
   }
 
-  function update(dt,time){
+  function update(dt,time,reader){
     // 1. Gentle river heave & roll on both east-approach moored barges (frozen when folded)
     for(const b of boats){
       const open=foldOpenness(b.obj);
@@ -359,25 +361,29 @@ export function buildEastNorth({stock=null,gltfScene,sharedAssets,townsfolkAsset
     // 6. Walking pedestrians & shoulder-pole porters (fully frozen when folded)
     for(const w of walkers){
       const open=foldOpenness(w.obj);
-      w.walkTime+=dt*open;
+      if(!open&&w.asleep)continue;
+      w.asleep=!open;
+      const sign=-Math.sign(Math.sin(Math.PI*(2*w.walkTime/w.period+w.phase)));
+      const free=yieldToReader(w.obj.position,reader,sign,0,.19);
+      w.walkTime+=dt*open*free;
       const angle=Math.PI*(2*w.walkTime/w.period+w.phase);
       const x=T.MathUtils.lerp(w.x0,w.x1,.5-.5*Math.cos(angle));
       const z=w.lane(x);
       // Sample the tangent, not the chord between endpoints. Decelerate
       // before reversing and pivot through a half-turn on the spot.
-      const turn=T.MathUtils.smoothstep(Math.sin(angle),-.16,.16);
+      const turn=turnAt(angle,2*Math.PI/w.period);
       const yaw=Math.atan2(.08,w.lane(x+.04)-w.lane(x-.04))+Math.PI*turn;
-      objPose(w,x,z,yaw,angle,open);
+      objPose(w,x,z,yaw,angle,open,free,time);
     }
   }
 
-  function objPose(w,x,z,yaw,angle,open){
-    const pace=Math.min(1,Math.abs(Math.sin(angle))*1.45)*open;
-    const step=w.walkTime*5.2+w.phase;
+  function objPose(w,x,z,yaw,angle,open,free,time){
+    const pace=Math.min(1,Math.abs(Math.sin(angle))*1.45)*open*free;
+    const step=distanceAt(angle,Math.abs(w.x0-w.x1))*9.9+w.phase;
     w.obj.position.set(x,.012,z);
     w.obj.rotation.y=yaw;
     if(w.actor){
-      w.actor.pose(step,pace,w.walkTime);
+      w.actor.pose(step,pace,time,open);
       return;
     }
     // The chapter-only rig faces -X. Keep its foot and sleeve pivots

@@ -1,5 +1,7 @@
 # 04　沿河街市
 
+[漫游动作与复验](../../16-人物与环境动态.md)记录茶客举杯、木匠敲轮、双轿扶杠和路端转身。
+
 ![沿河街市原画全览](../../references/original/04-riverside-market/04-00-overview.png)
 
 > **工作底图**：北京故宫博物院藏张择端本《清明上河图》（`Alongtheriver_QingMing.jpg`，`38414×1800`，SHA-1 `5adcde2072c563ba48a4f2a8758f2b466e0e540b`）。

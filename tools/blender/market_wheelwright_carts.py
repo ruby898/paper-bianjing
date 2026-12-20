@@ -447,6 +447,8 @@ def add_mini_person(c, cx, y0, cz, yaw=0.0, coat=robe_blue, trousers='463d38',
     if arms == 'clasped':
         for sz in (-0.082, 0.082):
             sleeve(c, xform, (sh_x, sh_y - 0.02, sz), (sh_x + 0.085, sh_y - 0.10, sz * 0.25), coat, skin)
+    elif arms == 'hammer':
+        return
     elif arms == 'reach_down':
         for sz in (-0.082, 0.082):
             limb((sh_x, sh_y - 0.02, sz), (sh_x + 0.16, sh_y - 0.22, sz * 0.45), 0.023, coat)
@@ -670,10 +672,16 @@ def build_wheelwright_shop():
     # ---- Articulated Child 1: Bending Craftsman Swinging Mallet/Adze at Flat Wheel Rim ----
     hm = Card()
     add_mini_person(hm, 0.0, 0.0, 0.0, yaw=0.0, coat=robe_ochre, trousers='4a3d34',
-                    lean_fwd=0.14, arms='reach_down', scale=0.98)
-    # Long-handled wooden mallet/adze reaching down to wheel rim
-    add_beam_3d(hm, (0.28, 0.28, 0.0), (0.38, 0.05, 0.0), 0.014, 0.014, wood_light, wood)
-    add_box_3d(hm, 0.39, 0.03, 0.0, 0.09, 0.055, 0.055, wood_dark, iron)
+                    lean_fwd=0.14, arms='hammer', scale=0.98)
+    # One articulated stroke pivoted at shoulder height. The grip is modelled
+    # around the shaft, both arms and the tool rotate as one paper leaf.
+    strike=hm.joint('strike',(.137,.441,0))
+    for side in (-1,1):
+        elbow=(.183,.316,side*.079)
+        add_beam_3d(strike,(.137,.441,side*.075),elbow,.045,.043,robe_ochre,wood)
+        sleeve(strike,lambda *p:p,elbow,(.266,.272,side*.019),robe_ochre)
+    add_beam_3d(strike,(.257,.318,0),(.39,.052,0),.016,.016,wood_light,wood)
+    add_box_3d(strike,.39,.049,0,.09,.055,.055,wood_dark,iron)
     hm_ob = hm.export('wheelwright_shop_hammerer')
     hm_ob.parent = body_ob
     hm_ob.location = (-1.18, 0.36, 0.0)  # Blender (x, -z, y) -> Three.js (-1.18, 0.0, -0.36)

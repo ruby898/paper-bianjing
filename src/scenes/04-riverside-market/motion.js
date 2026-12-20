@@ -1,3 +1,4 @@
+import {distanceAt,turnAt,yieldToReader} from '../../paper/actors/rhythm.js';
 import * as T from 'three';
 import {walker, donkey} from '../01-countryside/caravan.js';
 import {foldOpenness} from '../01-countryside/stage.js';
@@ -50,30 +51,7 @@ export function addArticulatedWalker({
   if (path && radius > 0) {
     path.addDynamicCircle(() => actor.root.position, radius);
   }
-  const dist = Math.hypot(x1 - x0, z1 - z0) || 1;
-  const rec = {actor, obj: actor.root, x0, z0, x1, z1, dist, speed, phase, walkTime: 0};
-
-  rec.update = (dt, motionTime) => {
-    const active = foldOpenness(actor.root);
-    rec.walkTime += dt * active;
-    const omega = rec.speed / rec.dist;
-    const angle = rec.walkTime * omega * Math.PI + rec.phase;
-    const cycle = 0.5 - 0.5 * Math.cos(angle);
-    const dir = Math.sin(angle) >= 0 ? 1 : -1;
-    const x = T.MathUtils.lerp(rec.x0, rec.x1, cycle);
-    const z = T.MathUtils.lerp(rec.z0, rec.z1, cycle);
-    actor.root.position.set(x, path?.heightAt?.(x, z) ?? 0.012, z);
-    actor.root.rotation.y = Math.atan2((rec.x1 - rec.x0) * dir, (rec.z1 - rec.z0) * dir);
-    const stridePace = active * Math.min(1, Math.abs(Math.sin(angle)) * 2.4 + 0.15);
-    actor.pose(rec.walkTime * 6.4 + rec.phase, stridePace, motionTime);
-    if (!isLibrary) {
-      const swing = Math.sin(rec.walkTime * 6.4 + rec.phase) * stridePace;
-      actor.sleeves[0].rotation.x = 0.52 * swing;
-      actor.sleeves[1].rotation.x = -0.52 * swing;
-    }
-  };
-  rec.update(0, 0);
-  return rec;
+  return shuttle(actor,path,{x0,z0,x1,z1,speed,phase,radius},false,isLibrary);
 }
 
 /**
@@ -101,10 +79,14 @@ export function addPosedTownsfolk({
   scenery.add(actor.root);
   stage.add(actor.root, 'townsfolk', false);
   if (path && radius > 0) path.addCircle(x, z, radius);
+  actor.root.userData.idlePhase=phase;
   const rec = {actor, obj: actor.root, yaw, phase};
+  let sleeping=false;
   rec.update = (_dt, motionTime) => {
     const active = foldOpenness(actor.root);
-    actor.pose(phase, 0, motionTime * active);
+    if(!active && sleeping)return;
+    sleeping=!active;
+    actor.pose(phase,0,motionTime,active);
     actor.root.rotation.y = yaw + Math.sin(motionTime * 1.15 + phase) * 0.035 * active;
   };
   rec.update(0, 0);
@@ -144,23 +126,42 @@ export function addArticulatedBeast({
   if (path && radius > 0) {
     path.addDynamicCircle(() => actor.root.position, radius);
   }
-  const dist = Math.hypot(x1 - x0, z1 - z0) || 1;
-  const rec = {actor, obj: actor.root, x0, z0, x1, z1, dist, speed, phase, walkTime: 0};
+  return shuttle(actor,path,{x0,z0,x1,z1,speed,phase,radius},true,false);
+}
 
-  rec.update = (dt, motionTime) => {
-    const active = foldOpenness(actor.root);
-    rec.walkTime += dt * active;
-    const omega = rec.speed / rec.dist;
-    const angle = rec.walkTime * omega * Math.PI + rec.phase;
-    const cycle = 0.5 - 0.5 * Math.cos(angle);
-    const dir = Math.sin(angle) >= 0 ? 1 : -1;
-    const x = T.MathUtils.lerp(rec.x0, rec.x1, cycle);
-    const z = T.MathUtils.lerp(rec.z0, rec.z1, cycle);
-    actor.root.position.set(x, path?.heightAt?.(x, z) ?? 0.012, z);
-    actor.root.rotation.y = Math.atan2((rec.x1 - rec.x0) * dir, (rec.z1 - rec.z0) * dir);
-    const stridePace = active * Math.min(1, Math.abs(Math.sin(angle)) * 2.4 + 0.15);
-    actor.pose(rec.walkTime * 5.8 + rec.phase, stridePace, motionTime);
+
+function shuttle(actor,path,line,beast,library){
+  const {x0,z0,x1,z1,speed,phase,radius}=line;
+  const dx=x1-x0,dz=z1-z0;
+  const dist=Math.hypot(dx,dz)||1, rate=speed*Math.PI/dist;
+  const rec={...line,actor,obj:actor.root,dist,walkTime:0};
+  actor.root.userData.idlePhase=phase;
+  const heading=Math.atan2(dx,dz);
+  let initialized=false,asleep=false;
+  rec.update=(dt,time,reader)=>{
+    const active=foldOpenness(actor.root);
+    if(!active&&asleep)return;
+    asleep=!active;
+    const sign=Math.sin(rec.walkTime*rate+phase)>=0?1:-1;
+    const free=initialized?yieldToReader(actor.root.position,reader,dx*sign,dz*sign,radius):1;
+    initialized=true;
+    rec.walkTime+=dt*active*free;
+    const angle=rec.walkTime*rate+phase;
+    const u=.5-.5*Math.cos(angle);
+    const x=x0+dx*u,z=z0+dz*u;
+    actor.root.position.set(x,path?.heightAt?.(x,z)??.012,z);
+    actor.root.rotation.y=heading+Math.PI*(1-turnAt(angle,rate));
+    const speedNow=Math.abs(Math.sin(angle))*speed*Math.PI*.5;
+    const pace=active*free*T.MathUtils.smoothstep(speedNow,0,beast ? .47 : .55);
+    const stride=(beast?1.03:.69)*actor.root.scale.x;
+    const step=phase+distanceAt(angle,dist)*(2*Math.PI/stride);
+    actor.pose(step,pace,library?time:rec.walkTime,active);
+    if(!beast&&!library){
+      const swing=Math.sin(step)*pace;
+      actor.sleeves[0].rotation.x=.52*swing;
+      actor.sleeves[1].rotation.x=-.52*swing;
+    }
   };
-  rec.update(0, 0);
+  rec.update(0,0);
   return rec;
 }

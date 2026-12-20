@@ -1,0 +1,35 @@
+<svg preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" width="160" height="680" viewBox="0 0 160 680">
+  <defs>
+    <linearGradient id="wood">
+      <stop stop-color="#180e0a"/><stop offset=".16" stop-color="#603725"/><stop offset=".3" stop-color="#965f3a"/><stop offset=".4" stop-color="#633a23"/><stop offset=".7" stop-color="#361b11"/><stop offset=".93" stop-color="#160b07"/><stop offset="1" stop-color="#5c371c"/>
+    </linearGradient>
+    <linearGradient id="gold">
+      <stop stop-color="#734617"/><stop offset=".27" stop-color="#ffe1a1"/><stop offset=".6" stop-color="#b17a34"/><stop offset=".87" stop-color="#573213"/><stop offset="1" stop-color="#d8a15c"/>
+    </linearGradient>
+    <linearGradient id="silk">
+      <stop stop-color="#0e201d"/><stop offset=".085" stop-color="#254641"/><stop offset=".29" stop-color="#557465"/><stop offset=".45" stop-color="#38594f"/><stop offset=".77" stop-color="#19342f"/><stop offset=".93" stop-color="#0e201e"/><stop offset="1" stop-color="#314437"/>
+    </linearGradient>
+    <pattern id="cloud" width="66" height="78" patternUnits="userSpaceOnUse">
+      <g fill="none" stroke="#dbb874" stroke-width="1.25">
+        <path d="M0 38Q14 19 33 13Q52 19 66 38M0 41Q14 22 33 16Q52 22 66 41M0 48Q14 67 33 73Q52 67 66 48"/>
+        <path d="M33 62C11 55 6 37 18 36Q23 35 23 40C15 28 31 28 33 21C35 28 51 28 43 40Q43 35 48 36C60 37 55 55 33 62Z"/>
+        <path d="M36 44C26 43 39 32 41 43C42 54 24 53 24 42C24 36 32 36 33 30M0 25Q6 19 11 14C21 4 6-2 5 6Q5 12 11 8M66 25Q60 19 55 14C45 4 60-2 61 6Q61 12 55 8"/>
+      </g>
+    </pattern>
+    <pattern id="weft" width="4" height="4" patternUnits="userSpaceOnUse"><path stroke="#f2ddae" opacity=".16" d="M0 1h4M1 0v4"/></pattern>
+    <g id="cap">
+      <path d="M54 38V13L50 9V4Q80-2 110 4V9L106 13V38Z" fill="url(#wood)"/>
+      <path d="M50 7h60v3H50zM53 23h54v7H53zM53 32h54v2H53z" fill="url(#gold)"/>
+      <path fill="url(#wood)" d="M21 55V39Q80 30 139 39V55Z"/>
+    </g>
+    <g id="edge" fill="url(#gold)">
+      <path d="M15 45h130v6H15zM15 54h130v2H15zM15 80h130v3H15zM15 86h130v1H15z"/>
+      <path fill="none" stroke="url(#gold)" stroke-width="3" d="M15 60h118v12h-9v-6h-9v10H96V64h-9v8h-9v-8h-9v12H50V66h-9v6h-9V60m113 16h-7V60"/>
+    </g>
+  </defs>
+  <use href="#cap"/><use href="#cap" transform="translate(0 680) scale(1 -1)"/>
+  <rect x="15" y="45" width="130" height="590" rx="3" fill="url(#silk)"/>
+  <path fill="url(#cloud)" opacity=".53" d="M15 56h130v568H15z"/>
+  <path fill="url(#weft)" d="M15 56h130v568H15z"/>
+  <use href="#edge"/><use href="#edge" transform="translate(0 680) scale(1 -1)"/>
+</svg>

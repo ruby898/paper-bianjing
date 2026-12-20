@@ -233,7 +233,7 @@ export function buildWestSouth({stock = null, gltfScene, sharedAssets, townsfolk
   }
 
   // Gentle animations gated strictly by foldOpenness(node) so folded paper stays completely still.
-  function update(dt, time) {
+  function update(dt, time, playerPos) {
     // 1. Boats gently bob & roll on Bian River water
     for (const b of boats) {
       const active = foldOpenness(b.obj);
@@ -280,7 +280,7 @@ export function buildWestSouth({stock = null, gltfScene, sharedAssets, townsfolk
       f.obj.rotation.y = f.yaw + Math.sin(time * 1.2 + f.phase) * 0.04 * active;
     }
     for (const p of posedFolks) p.update(dt, time);
-    for (const w of plazaWalkers) w.update(dt, time);
+    for (const w of plazaWalkers) w.update(dt, time, playerPos);
     for (const g of crowdSwayers) {
       const active = foldOpenness(g.obj);
       g.obj.rotation.y = g.yaw + Math.sin(time * 1.1 + g.phase) * 0.04 * active;

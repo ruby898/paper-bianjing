@@ -1,3 +1,4 @@
+import {beat} from '../../paper/actors/rhythm.js';
 import {addStock} from '../../paper/actors/stock.js';
 import * as T from 'three';
 import {track} from './route.js';
@@ -59,9 +60,10 @@ export function donkey(assets,materials,bodyType='donkey',horse=false){
   function pose(phase,pace,clock){
     body.position.y=.304+.012*Math.sin(2*phase)*pace;
     body.rotation.z=.037*Math.sin(phase)*pace;
-    head.rotation.x=.078+.091*Math.cos(2*phase)*pace;
+    const restTime=clock+phase*.19;
+    head.rotation.x=.078+.091*Math.cos(2*phase)*pace+.22*(1-pace)*beat(restTime,8.42,.58,3.13);
     head.rotation.y=.096*Math.sin(clock*1.7+phase*.19);
-    tail.rotation.z=.39*Math.sin(clock*3+phase*.27);
+    tail.rotation.z=(.08+.34*beat(restTime,5.8,2,2.15))*Math.sin(clock*4+phase*.27);
     tail.rotation.x=.17+.1*Math.cos(phase);
     for(const {leg,offset,rest} of legs){
       const beat=phase+offset;

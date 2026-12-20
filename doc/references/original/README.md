@@ -2,7 +2,7 @@
 
 工作底图为用户提供的 `research/Alongtheriver_QingMing.jpg`，JPEG，38,414 × 1,800，sRGB，19,320,386 字节。SHA-1 为 `5adcde2072c563ba48a4f2a8758f2b466e0e540b`。未移动原件。
 
-[故宫藏品页](https://www.dpm.org.cn/collection/paint/228226.html)用于版本核对。[Commons 同名文件](https://commons.wikimedia.org/wiki/File:Alongtheriver_QingMing.jpg)供查证来源，本地文件的下载链路未核实。裁片仅用于项目内对照，未放进发布目录。公开使用前另核图像来源、署名和使用条件。
+[故宫藏品页](https://www.dpm.org.cn/collection/paint/228226.html)用于版本核对。[Commons 同名文件](https://commons.wikimedia.org/wiki/File:Alongtheriver_QingMing.jpg)供查证来源，本地文件的下载链路未核实。裁片仅用于项目内对照。卷首使用全卷等比缩小的 [JPEG 副本](../../../public/opening/qingming.jpg)，宽 12,288 像素，随站点静态资源打包。公开使用前另核图像来源、署名和使用条件。
 
 下列为工作范围，像素框按左、上、右、下排列，含左上不含右下。后四处分布在不同景深，不代表时间顺序。[坐标数据](regions.json)保留分区，无额外标注图。
 

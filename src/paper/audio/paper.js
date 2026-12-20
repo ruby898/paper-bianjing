@@ -742,14 +742,14 @@ export function createPaperAudio({ muted = false } = {}) {
 
   const live = () => !isMuted && ctx && engine && ctx.state === 'running';
 
-  const offFold = bus.on('fold', (e) => {
+  const offFold = A.flap.gain > 0 ? bus.on('fold', (e) => {
     if (!live()) return;
     const dist = distanceFor(e.x, e.z);
     const gain = distanceGain(dist);
     if (gain <= 0) { engine.stats.skipped++; return; }
     engine.trigger(e.dir === 'down' ? 'flap-down' : 'flap-up', { size: e.size, pan: e.pan, gain, dist, seed: foldSeed(e), group: groupKey(e) }, ctx.currentTime + 0.004);
     if (engine.pending() && !drainTimer) drainTimer = setTimeout(drainLater, 30);
-  });
+  }) : null;
   let drainTimer = 0;
   function drainLater() {
     drainTimer = 0;
@@ -788,7 +788,7 @@ export function createPaperAudio({ muted = false } = {}) {
     stats() {
       return { live: engine ? { ...engine.stats, voices: engine.activeVoices(ctx.currentTime), state: ctx.state, sampleRate: ctx.sampleRate, time: ctx.currentTime } : null };
     },
-    dispose() { offFold(); offStep(); offFirst(); if (drainTimer) clearTimeout(drainTimer); if (ctx) ctx.close().catch(() => {}); ctx = null; engine = null; },
+    dispose() { offFold?.(); offStep(); offFirst(); if (drainTimer) clearTimeout(drainTimer); if (ctx) ctx.close().catch(() => {}); ctx = null; engine = null; },
   };
   return api;
 }

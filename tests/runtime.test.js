@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createLoop} from '../src/paper/core/loop.js';
 import {createPaperAudio} from '../src/paper/audio/paper.js';
+import {bus} from '../src/paper/core/events.js';
 import {showInscription} from '../src/inscription.js';
 import {saveImage,checkImage} from '../tools/review/evidence.mjs';
 
@@ -36,6 +37,15 @@ test('声音设备不可用时可以安全静音、恢复、释放',t=>{
   audio.unlock();audio.setMuted(true);audio.setMuted(false);
   assert.equal(audio.context,null);
   audio.dispose();
+});
+
+test('纸景收展不接入声音，仍监听旅人脚步',t=>{
+  const listen=t.mock.method(bus,'on');
+  const audio=createPaperAudio();
+  const events=listen.mock.calls.map(call=>call.arguments[0]);
+  audio.dispose();
+  assert.ok(!events.includes('fold'));
+  assert.ok(events.includes('step'));
 });
 
 test('单字题签无除零，取消动画不会残留文字',async t=>{
