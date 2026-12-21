@@ -217,6 +217,7 @@ export function scrollCamera(canvas,follow,controls,audio,reduced,pitchDip,paper
       case 'Escape': if(!overview)return;
       // fall through
       case 'Tab':
+        if(!audio?.context)audio?.unlock();
         overview=!overview;
         controls.resetInput();
         releaseDrag();

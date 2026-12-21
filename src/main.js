@@ -289,7 +289,11 @@ async function start(){
     if(lost || document.hidden){
       loop.stop();
       controls.resetInput();
-    }else loop.start();
+      audio.context?.suspend().catch(()=>{});
+    }else{
+      audio.context?.resume().catch(()=>{});
+      loop.start();
+    }
   }
   document.addEventListener('visibilitychange',syncPlayback);
   canvas.addEventListener('webglcontextlost',event=>{

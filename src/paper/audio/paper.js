@@ -14,6 +14,7 @@
 //   then bus -> early-reflection convolver (table + small room) -> soft-knee limiter -> master.
 //   The live engine includes voice stealing, rate limiting and density ducking.
 import { CONFIG } from '../core/config.js';
+import { createMusic } from './music.js';
 import { bus } from '../core/events.js';
 import { mulberry32, hash2 } from '../core/rng.js';
 import { distanceFor } from '../core/state.js';
@@ -709,7 +710,7 @@ function buildEngine(ctx) {
   }
 
   return {
-    ctx, master, trigger, stats, drain,
+    ctx, master, musicInput: pre, trigger, stats, drain,
     pending: () => queue.length,
     activeVoices(t) { let a = 0; for (const s of slots) if (!s.released && s.end > t) a++; return a; },
   };
@@ -720,6 +721,7 @@ function buildEngine(ctx) {
 // ------------------------------------------------------------------------------------------------
 export function createPaperAudio({ muted = false } = {}) {
   const A = CONFIG.audio;
+  let music = null;
   let ctx = null;
   let engine = null;
   let isMuted = !!muted;
@@ -733,6 +735,7 @@ export function createPaperAudio({ muted = false } = {}) {
     try {
       try { ctx = new AC({ sampleRate: A.sampleRate, latencyHint: 'interactive' }); } catch { ctx = new AC(); }
       engine = buildEngine(ctx);
+      if (A.music.gain > 0) music = createMusic(ctx, engine.musicInput, A.music.gain);
     } catch {
       // Audio may be unavailable even when the constructor is exposed.
       ctx?.close?.().catch(() => {});
@@ -788,7 +791,14 @@ export function createPaperAudio({ muted = false } = {}) {
     stats() {
       return { live: engine ? { ...engine.stats, voices: engine.activeVoices(ctx.currentTime), state: ctx.state, sampleRate: ctx.sampleRate, time: ctx.currentTime } : null };
     },
-    dispose() { offFold?.(); offStep(); offFirst(); if (drainTimer) clearTimeout(drainTimer); if (ctx) ctx.close().catch(() => {}); ctx = null; engine = null; },
+    dispose() {
+      music?.dispose();
+      music = null;
+      offFold?.(); offStep(); offFirst();
+      if (drainTimer) clearTimeout(drainTimer);
+      if (ctx) ctx.close().catch(() => {});
+      ctx = null; engine = null;
+    },
   };
   return api;
 }
