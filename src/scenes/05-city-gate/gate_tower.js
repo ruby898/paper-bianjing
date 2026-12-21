@@ -156,9 +156,9 @@ export function buildGateTower({
   // Placed in open dry ground outside the battered wall footprint and clear of the gate mouth.
   const pineSrc = pineAssets?.getObjectByName('moat_pine') || null;
   const willowSpecs = [
-    ['old_willow', -146.40, -6.20, 1.08, -0.25], // outer north wall foot
-    ['willow',     -144.93,  5.24, .85, -0.18], // outer south-mid wall foot
-    ['old_willow', -144.20,  6.55, 1.10,  0.28], // outer south wall foot
+    ['old_willow', -146.80, -4.80, 1.08, -0.25], // outer north wall foot
+    ['willow',     -144.10,  6.95, 0.85, -0.18], // outer south-mid wall foot
+    ['old_willow', -143.55,  8.25, 1.08,  0.28], // outer south wall foot
   ];
   for (const [kind, tx, tz, size, ang] of willowSpecs) {
     if (dryLand(tx, tz) < 0.40) continue;

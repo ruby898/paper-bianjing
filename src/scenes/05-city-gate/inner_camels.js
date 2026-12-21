@@ -145,9 +145,9 @@ export function buildInnerCamels({
   // 3 eastbound laden camels (+X) kept south of road centerline (z ≈ 1.53..1.72) so the scholar
   // passes cleanly through the north half of the gate arch and along the inner-city avenue.
   const camelSpecs = [
-    {asset: 'bactrian_camel',       x: -145.9, z: 1.60, yaw: 0.06, scale: 1.00, phase: 0.2},
-    {asset: 'bactrian_camel_plume', x: -150.4, z: 1.58, yaw: 0.03, scale: 1.02, phase: 1.9, advance:true},
-    {asset: 'bactrian_camel', stockId: 'caravan_camel', x: -152.3, z: 1.72, yaw: 0.05, scale: 0.98, phase: 3.6},
+    {asset: 'bactrian_camel',       x: -145.9, z: 3.55, yaw: 0.06, scale: 1.00, phase: 0.2},
+    {asset: 'bactrian_camel_plume', x: -150.4, z: 2.75, yaw: -0.12, scale: 1.02, phase: 1.9, advance:true},
+    {asset: 'bactrian_camel', stockId: 'caravan_camel', x: -152.3, z: 2.45, yaw: -0.12, scale: 0.98, phase: 3.6},
   ];
   const camels = camelSpecs.map(spec => {
     // Give the last animal its lighter travelling packs and lower head.
@@ -184,11 +184,11 @@ export function buildInnerCamels({
   const posedFolks = [
     addPosedTownsfolk({
       townsfolkAssets, materials, stage, scenery: camelsGroup, path,
-      role: 'merchant_hat', x: -151.35, z: 2.28, yaw: 1.38, scale: 0.96, radius: 0.16, phase: 0.5,
+      role: 'merchant_hat', x: -151.35, z: 3.35, yaw: 1.38, scale: 0.96, radius: 0.16, phase: 0.5,
     }),
     addPosedTownsfolk({
       townsfolkAssets, materials, stage, scenery: camelsGroup, path,
-      role: 'laborer_short', x: -153.25, z: 1.98, yaw: 1.48, scale: 0.95, radius: 0.16, phase: 2.1,
+      role: 'laborer_short', x: -153.25, z: 2.85, yaw: 1.48, scale: 0.95, radius: 0.16, phase: 2.1,
     }),
   ];
 
@@ -304,25 +304,25 @@ export function buildInnerCamels({
   // Behind the laden open cart the smaller covered wagon has a mule between
   // its shafts. The wagon origin is the axle, not the footprint centre.
   const wagon = placeStock(stock, 'covered_wagon', {
-    stage, materials, path, x: -156.46, z: 1.57, yaw: -.04, scale: 1.02,
+    stage, materials, path, x: -156.46, z: 1.75, yaw: -.04, scale: 1.02,
   });
   if (wagon) {
     root.add(wagon);
     addStock(stock, 'draft_mule', wagon.children[0], materials, {x: 1.06, scale: 1.08});
     addStock(stock, 'grain_sack', wagon.children[0], materials, {x: .16, y: .32, z: .06, scale: .73});
-    path.addBox(-155.91, 1.59, 1.04, .33, -.04);
+    path.addBox(-155.91, 1.77, 1.04, .33, -.04);
   }
-  placeAsset('freight_flat_cart', 'bale', -154.35, 2.65, -0.08, 1.0, root, 0.04);
-  if (path) path.addBox(-154.35, 2.65, 1.06, 0.50, -0.08);
+  placeAsset('freight_flat_cart', 'bale', -154.35, 3.05, -0.08, 1.0, root, 0.04);
+  if (path) path.addBox(-154.35, 3.05, 1.06, 0.50, -0.08);
 
   posedFolks.push(
     addPosedTownsfolk({
       townsfolkAssets, materials, stage, scenery: root, path,
-      role: 'laborer_short', x: -155.55, z: 2.62, yaw: 1.48, scale: 0.96, radius: 0.16, phase: 0.9,
+      role: 'laborer_short', x: -155.55, z: 2.98, yaw: 1.48, scale: 0.96, radius: 0.16, phase: 0.9,
     }),
     addPosedTownsfolk({
       townsfolkAssets, materials, stage, scenery: root, path,
-      role: 'porter_pole', x: -153.25, z: 2.42, yaw: -1.62, scale: 0.96, radius: 0.16, phase: 2.4,
+      role: 'porter_pole', x: -153.25, z: 3.45, yaw: -1.62, scale: 0.96, radius: 0.16, phase: 2.4,
     }),
   );
 
@@ -361,10 +361,10 @@ export function buildInnerCamels({
 
   // ---- 5. Articulated Street Walkers (strolling cleanly north of camel lane, NO whips!) ---------
   const walkers = [
-    ['citizen_indigo', -150.20, -0.35, -152.6, -0.45, 0.42, 0.4, 0.95],
-    ['woman_teal',     -152.8,  0.12, -156.4,  0.06, 0.38, 2.0, 0.94],
-    ['merchant_hat',   -150.2, -0.82, -154.1, -0.88, 0.40, 3.5, 0.96],
-    ['elder_cane',     -154.4,  0.55, -156.6,  0.50, 0.32, 5.1, 0.94],
+    ['citizen_indigo', -150.20,  0.95, -152.4,  0.75, 0.42, 0.4, 0.95],
+    ['woman_teal',     -152.8,   0.35, -156.4,  0.12, 0.38, 2.0, 0.94],
+    ['merchant_hat',   -150.2,  -0.35, -154.1, -0.55, 0.40, 3.5, 0.96],
+    ['elder_cane',     -154.4,   0.65, -156.6,  0.50, 0.32, 5.1, 0.94],
   ].map(([role, x0, z0, x1, z1, speed, phase, scale]) =>
     addArticulatedWalker({
       sharedAssets, townsfolkAssets, materials, stage, scenery: root, path,
@@ -374,13 +374,13 @@ export function buildInnerCamels({
 
   // The crowd splits around the camel train. Keep the northern walking pair clear.
   for (const [role, x, z, yaw] of [
-    ['official_green', -150.32, -1.44, -1.28], ['scribe_scroll', -150.85, -1.38, 1.96],
-    ['merchant_cap', -150.97, -1.85, .82], ['shop_clerk', -151.66, -1.54, -.52],
-    ['citizen_ochre', -152.09, -1.27, 2.58], ['woman_teal', -152.28, -1.76, .44],
-    ['elder_cane', -149.88, 2.37, -.94], ['citizen_sage', -150.35, 2.72, 1.92],
-    ['child_boy', -150.04, 2.97, -2.56], ['fan_stroller', -150.72, 2.32, .96],
-    ['porter_pole', -151.28, 3.12, 1.6], ['woman_ochre', -152.05, 2.6, -1.8],
-    ['child_girl', -152.42, 2.42, .84], ['merchant_hat', -152.64, 3.03, 2.47],
+    ['official_green', -150.32, -1.04, -1.28], ['scribe_scroll', -150.85, -0.98, 1.96],
+    ['merchant_cap', -150.97, -1.45, .82], ['shop_clerk', -151.66, -1.14, -.52],
+    ['citizen_ochre', -152.09, -0.87, 2.58], ['woman_teal', -152.28, -1.36, .44],
+    ['elder_cane', -149.88, 3.55, -.94], ['citizen_sage', -150.35, 3.88, 1.92],
+    ['child_boy', -150.04, 4.12, -2.56], ['fan_stroller', -150.72, 3.50, .96],
+    ['porter_pole', -151.28, 4.18, 1.6], ['woman_ochre', -152.05, 3.72, -1.8],
+    ['child_girl', -152.42, 3.56, .84], ['merchant_hat', -152.64, 4.08, 2.47],
   ]) {
     posedFolks.push(addPosedTownsfolk({townsfolkAssets, materials, stage, scenery: root, path,
       role, x, z, yaw, radius: .14, scale: .95, phase: posedFolks.length * 1.61}));

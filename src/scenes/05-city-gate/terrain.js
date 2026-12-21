@@ -44,37 +44,39 @@ function sampleCurveDesc(pts, x) {
   return a[1] + (b[1] - a[1]) * w;
 }
 
-// ---- Curved S-Arc City Moat (弧形护城河：桥北先宽展成湾，再弧形折向西北延伸至城墙北侧) ----------
-// Receives the Ch04 drainage ditch at (GATE_SEAM_X, DITCH_Z = -2.65), widens into a gentle curved
-// basin north of the bridge, and sweeps in a graceful NW arc toward the north flank of the city wall.
+// ---- Curved City Moat (弧形护城河：主桥位于画幅下半段，桥北开阔水湾向东北直抵第二座小桥口) ---
+// The east bank sweeps NE from the main moat bridge directly to Ch04's second ditch bridge outlet
+// at (GATE_SEAM_X, DITCH_Z = -2.65), eliminating any artificial long east-west feeder ditch.
 const moatEastPts = [
-  [-10.2, -140.5],
-  [-7.2,  -138.34],
-  [-4.6,  -137.52],
-  [-2.2,  -137.26],
-  [ 0.4,  -137.7],
-  [ 2.4,  -137.4],
+  [-10.2, -141.2],
+  [-7.8,  -138.8],
+  [-5.6,  -135.4],
+  [-3.8,  -133.0],
+  [-2.65, -132.18],
+  [-1.6,  -133.3],
+  [ 0.2,  -135.0],
+  [ 2.0,  -136.6],
+  [ 3.6,  -137.2],
   [ 6.0,  -136.5],
-  [ 10.2, -135.4],
+  [ 10.2, -135.6],
 ];
 
 const moatWestPts = [
-  [-10.2, -145.5],
-  [-7.2,  -143.45],
-  [-4.6,  -142.75],
-  [-2.2,  -142.35],
-  [ 0.4,  -142.0],
-  [ 2.4,  -141.5],
-  [ 6.0,  -140.7],
-  [ 10.2, -139.6],
+  [-10.2, -145.8],
+  [-7.2,  -143.8],
+  [-4.6,  -143.0],
+  [-2.0,  -142.5],
+  [ 0.8,  -142.2],
+  [ 3.6,  -141.9],
+  [ 6.5,  -141.0],
+  [ 10.2, -139.8],
 ];
 
 export function moatEastBank(z) { return sampleCurve(moatEastPts, z); }
 export function moatWestBank(z) { return sampleCurve(moatWestPts, z); }
-export function westLaneX(z) { return moatWestBank(z) - 2.17; }
 
-// ---- Flat Timber Moat Bridge Contract (护城河平桥) ---------------------------------------------
-export const MOAT_BRIDGE_CENTER = {x: -139.55, z: 1.65};
+// ---- Flat Timber Moat Bridge Contract (护城河平桥，位于画幅下半段) -----------------------------
+export const MOAT_BRIDGE_CENTER = {x: -139.55, z: 3.60};
 export const MOAT_BRIDGE_HALF_LEN = 2.65; // x in [-142.20, -136.90]
 export const MOAT_BRIDGE_HALF_W = 1.48;   // structural width 2.96u
 export const MOAT_BRIDGE_WALK_W = 1.02;   // walkable clearance inside railings
@@ -110,29 +112,21 @@ export function onMoatBridge(x, z, margin = 0) {
 }
 
 // ---- Battered City Wall & Square-Lintel Gate Arch Contract (汴京城墙与城门洞) -------------------
-// Diagonal NW -> SE wall matching 05-04-city-gate-tower.png
-export const GATE_CENTER = {x: -147.8, z: 0.85};
+// Diagonal NW -> SE wall matching 05-04-city-gate-tower.png; gate arch aligns directly west of bridge.
+export const GATE_CENTER = {x: -147.8, z: 2.70};
 export const GATE_WALL_SLOPE = 0.24; // x_wall(z) = GATE_CENTER.x + GATE_WALL_SLOPE * (z - GATE_CENTER.z)
 export const GATE_WALL_YAW = Math.atan2(GATE_WALL_SLOPE, 1); // ~0.2355 rad
-export const GATE_ARCH_HALF_W = 1.25; // passable gate opening z in [-0.40, +2.10]
+export const GATE_ARCH_HALF_W = 1.25; // passable gate opening z in [+1.45, +3.95]
 
 export function wallCenterX(z) {
   return GATE_CENTER.x + GATE_WALL_SLOPE * (z - GATE_CENTER.z);
 }
 
-// The feeder, its painted banks and the walkable shore share the same outline.
-export function feederZ(x) {
-  return DITCH_Z - 1.22 * ramp((GATE_SEAM_X - x) / 4.4);
-}
-
-export function feederHalfWidth(x) {
-  return .22 + .58 * ramp((GATE_SEAM_X - x - 2.75) / 2.8);
-}
-
 export function dryLand(x, z) {
   let dEast = x - moatEastBank(z);
-  if (x <= GATE_SEAM_X + .1 && dEast >= -.2) {
-    dEast = Math.min(dEast, Math.abs(z - feederZ(x)) - feederHalfWidth(x));
+  // Short seam mouth connecting Ch04 ditch (DITCH_Z = -2.65) directly into the moat bay
+  if (x <= GATE_SEAM_X + .1 && x >= GATE_SEAM_X - .8) {
+    dEast = Math.min(dEast, Math.abs(z - DITCH_Z) - .24);
   }
   const dWest = moatWestBank(z) - x;
   return Math.max(dEast, dWest);
@@ -143,13 +137,13 @@ const seamRoadZ = marketRoad(GATE_SEAM_X); // ~0.75
 
 const roadPts = [
   [GATE_SEAM_X, seamRoadZ],
-  [-134.8, 1.35], // 05-01 east moat approach past big ox-cart & bamboo canopy
-  [-136.9, 1.65], // 05-03 moat bridge east ramp
-  [-142.2, 1.65], // 05-03 moat bridge west ramp
-  [-144.6, 1.18], // 05-04 outer gate approach
-  [-147.8, 0.85], // 05-04 center of city gate arch passage
-  [-151.8, 0.78], // 05-05 inner gate & eastbound Bactrian camel caravan
-  [-155.0, 0.75], // 05-06 inner tax office & bow-testing artisan
+  [-134.5, 2.25], // 05-01 east moat approach curving SW past N-S stalls & ox-carts
+  [-136.9, 3.60], // 05-03 moat bridge east ramp
+  [-142.2, 3.60], // 05-03 moat bridge west ramp
+  [-144.8, 3.05], // 05-04 outer gate approach
+  [-147.8, 2.70], // 05-04 center of city gate arch passage
+  [-151.6, 1.85], // 05-05 inner gate & eastbound Bactrian camel caravan
+  [-154.8, 1.05], // 05-06 inner tax office & bow-testing artisan
   [GATE_LEFT, 0.75], // seamless handoff to Chapter 06 Sunyang Zhengdian
 ];
 
@@ -225,8 +219,7 @@ export function createCityGatePath() {
   function surfaceAt(x, z) {
     if (onMoatBridge(x, z, 0)) return 'bridge';
     if (dryLand(x, z) < 0) return 'water';
-    const alongShops = z >= -6.9 && z <= 1.1 && Math.abs(x - westLaneX(z)) <= .63;
-    return nearRoad(x, z) || alongShops ? 'path' : 'grass';
+    return nearRoad(x, z) ? 'path' : 'grass';
   }
 
   function pick(x, z) {

@@ -257,17 +257,17 @@ export function buildMoatEast({
   // 2a. North-railing onlookers in 3 organic clusters — fold INWARD (-Math.PI/2) onto the bridge deck!
   for (const [role, x, z, yaw, ph, sc] of [
     // West pair
-    ['citizen_indigo', -140.82, 0.44, Math.PI + 0.14, 0.2, 1.05],
-    ['citizen_cream',  -140.42, 0.46, Math.PI - 0.22, 1.0, 1.04],
+    ['citizen_indigo', -140.82, 2.39, Math.PI + 0.14, 0.2, 1.05],
+    ['citizen_cream',  -140.42, 2.41, Math.PI - 0.22, 1.0, 1.04],
     // Center-east tight cluster of 4 + child tucked beside them
-    ['scholar_white',  -139.26, 0.43, Math.PI + 0.08, 1.8, 1.08],
-    ['merchant_cap',   -138.94, 0.45, Math.PI - 0.16, 2.5, 1.06],
-    ['citizen_ochre',  -138.62, 0.43, Math.PI + 0.18, 3.3, 1.05],
-    ['child_boy',      -138.45, 0.56, Math.PI - 0.10, 4.1, 0.92],
-    ['citizen_sage',   -138.28, 0.45, Math.PI - 0.12, 4.6, 1.06],
+    ['scholar_white',  -139.26, 2.38, Math.PI + 0.08, 1.8, 1.08],
+    ['merchant_cap',   -138.94, 2.40, Math.PI - 0.16, 2.5, 1.06],
+    ['citizen_ochre',  -138.62, 2.38, Math.PI + 0.18, 3.3, 1.05],
+    ['child_boy',      -138.45, 2.51, Math.PI - 0.10, 4.1, 0.92],
+    ['citizen_sage',   -138.28, 2.40, Math.PI - 0.12, 4.6, 1.06],
     // Far-east pair right near east end
-    ['woman_teal',     -137.82, 0.44, Math.PI + 0.10, 5.1, 1.04],
-    ['citizen_indigo', -137.56, 0.46, Math.PI - 0.18, 5.7, 1.05],
+    ['woman_teal',     -137.82, 2.39, Math.PI + 0.10, 5.1, 1.04],
+    ['citizen_indigo', -137.56, 2.41, Math.PI - 0.18, 5.7, 1.05],
   ]) {
     const a = addDeckTownsfolk({
       townsfolkAssets, materials, stage, scenery: bridgeGroup, path,
@@ -279,19 +279,19 @@ export function buildMoatEast({
 
   // The baskets belong to the bridge leaf, so they rise with their owners.
   addStock(stock, 'woven_basket', bridgeRig, materials, {
-    x: bx(-139.57), y: MOAT_BRIDGE_Y, z: bz(.49), scale: 1.28,
+    x: bx(-139.57), y: MOAT_BRIDGE_Y, z: bz(2.44), scale: 1.28,
   });
   addStock(stock, 'carrying_box', bridgeRig, materials, {
-    x: bx(-140.14), y: MOAT_BRIDGE_Y, z: bz(.47), yaw: -.16, scale: .85,
+    x: bx(-140.14), y: MOAT_BRIDGE_Y, z: bz(2.42), yaw: -.16, scale: .85,
   });
 
   // 2b. South-railing onlookers: 5 people clustered tightly — fold INWARD (-Math.PI/2) onto the bridge deck!
   for (const [role, x, z, yaw, ph, sc] of [
-    ['merchant_hat',   -140.42, 2.86,  0.14, 0.7, 1.06],
-    ['citizen_cream',  -140.06, 2.87, -0.08, 1.5, 1.04],
-    ['elder_robe',     -139.68, 2.85,  0.04, 2.3, 1.08],
-    ['citizen_indigo', -139.24, 2.87, -0.14, 3.1, 1.05],
-    ['citizen_ochre',  -138.88, 2.86,  0.10, 4.0, 1.06],
+    ['merchant_hat',   -140.42, 4.81,  0.14, 0.7, 1.06],
+    ['citizen_cream',  -140.06, 4.82, -0.08, 1.5, 1.04],
+    ['elder_robe',     -139.68, 4.80,  0.04, 2.3, 1.08],
+    ['citizen_indigo', -139.24, 4.82, -0.14, 3.1, 1.05],
+    ['citizen_ochre',  -138.88, 4.81,  0.10, 4.0, 1.06],
   ]) {
     const a = addDeckTownsfolk({
       townsfolkAssets, materials, stage, scenery: bridgeGroup, path,
@@ -304,7 +304,7 @@ export function buildMoatEast({
   // 2c. West-half bridge: Donkey-pulled Song Wheelbarrow (驴拉独轮车) + 2 basket porters (2个挑担子的人)
   const wbRig = cloneAsset(gltfScene, 'song_wheelbarrow', materials);
   // All contact points follow the same centreline as the cart in gate_moat_east.py.
-  const cartX = -140.34, cartZ = .94, cartScale = .80;
+  const cartX = -140.34, cartZ = 2.89, cartScale = .80;
   wbRig.position.set(bx(cartX), MOAT_BRIDGE_Y, bz(cartZ));
   wbRig.scale.setScalar(cartScale);
   bridgeGroup.add(wbRig);
@@ -325,8 +325,8 @@ export function buildMoatEast({
 
   // 2 twin-basket shoulder-pole porters on the south-west bridge & west bridge mouth
   for (const [x, z, yaw, ph, sc] of [
-    [-141.18, 2.36, Math.PI * 0.46, 0.9, 1.06],
-    [-142.34, 2.32, Math.PI * 0.52, 2.4, 1.05],
+    [-141.18, 4.31, Math.PI * 0.46, 0.9, 1.06],
+    [-142.34, 4.27, Math.PI * 0.52, 2.4, 1.05],
   ]) {
     const py = onMoatBridge(x, z, 0.25) ? moatBridgeDeckY(x) : 0.012;
     const a = addDeckTownsfolk({
@@ -338,20 +338,20 @@ export function buildMoatEast({
   }
 
   // 2d. East-half bridge (right behind the covered cart): Bearded donkey rider (骑驴老者) + small donkey (小驴) + attendants
-  placeBridgeDonkey(-138.28, MOAT_BRIDGE_Y, 2.26, Math.PI * 0.48, 0.86, 0);
+  placeBridgeDonkey(-138.28, MOAT_BRIDGE_Y, 4.21, Math.PI * 0.48, 0.86, 0);
   const eastRider = addDeckTownsfolk({
     townsfolkAssets, materials, stage, scenery: bridgeGroup, path,
-    role: 'elder_robe', stance: 'ride', x: bx(-138.30), y: MOAT_BRIDGE_Y + .176, z: bz(2.26), yaw: Math.PI * 0.48, scale: 0.98, radius: 0, phase: 1.2,
+    role: 'elder_robe', stance: 'ride', x: bx(-138.30), y: MOAT_BRIDGE_Y + .176, z: bz(4.21), yaw: Math.PI * 0.48, scale: 0.98, radius: 0, phase: 1.2,
     foldAngle: 0, register: false,
   });
   if (eastRider) posedActors.push(eastRider);
 
   // Small donkey (一头小驴) trailing right behind the bearded rider + boy & chatting companion
-  placeBridgeDonkey(-138.96, MOAT_BRIDGE_Y, 2.30, Math.PI * 0.52, 0.68, 0);
+  placeBridgeDonkey(-138.96, MOAT_BRIDGE_Y, 4.25, Math.PI * 0.52, 0.68, 0);
   for (const [role, x, z, yaw, ph, sc] of [
-    ['child_boy',     -138.94, 2.02, Math.PI * 0.45, 2.1, 0.94],
-    ['laborer_short', -138.54, 1.98, Math.PI * 0.36, 3.2, 1.02],
-    ['merchant_cap',  -137.76, 2.28, Math.PI * 0.56, 4.3, 1.04],
+    ['child_boy',     -138.94, 3.97, Math.PI * 0.45, 2.1, 0.94],
+    ['laborer_short', -138.54, 3.93, Math.PI * 0.36, 3.2, 1.02],
+    ['merchant_cap',  -137.76, 4.23, Math.PI * 0.56, 4.3, 1.04],
   ]) {
     const a = addDeckTownsfolk({
       townsfolkAssets, materials, stage, scenery: bridgeGroup, path,
@@ -365,22 +365,24 @@ export function buildMoatEast({
   stage.add(bridgeGroup, 'moat_bridge', false);
 
   // ===============================================================================================
-  // 3. East Bank Market, Bamboo Canopy Stall, Wheelbarrow & Multi-Ox Cart (05-01)
+  // 3. East Bank Market: N-S Riverside Stalls beside the Willow Line & Multi-Ox Carts (05-01)
   // ===============================================================================================
-  // 3a. Tilted square bamboo canopy + snack counter + baskets + twin oiled-paper umbrellas
+  // 3a. Tilted square bamboo canopy + twin oiled-paper umbrellas lined N-S beside the east-bank willows
   const {group: eastStallGroup} = placeFoldedAsset(
     'east_bamboo_stall',
     'inn',
-    -135.48,
+    -133.95,
     0.012,
-    -1.38,
-    {yaw: 1.05, scale: .9, delay: .06, box: [1.25, .50]},
+    0.15,
+    {yaw: 0.88, scale: .9, delay: .06, box: [1.15, .48]},
   );
 
-  // The eastern edge of the food stall continues under a separate reed mat.
+  // Continuing north along the east bank toward the 2nd ditch bridge: reed-mat food stall.
   // Keep the grinding bowl and tray on the worktop as the whole counter folds.
+  const foodBayYaw = 0.78;
+  const foodBayX = -132.55, foodBayZ = -1.35;
   const foodBay = placeStock(stock, 'shade_mat', {
-    stage, materials, path, x: -133.01, z: -.64, yaw: -.06, scale: 1.10, kind: 'inn', box: [.50,.35],
+    stage, materials, path, x: foodBayX, z: foodBayZ, yaw: foodBayYaw, scale: 1.05, kind: 'inn', box: [.48,.34],
   });
   if (foodBay) {
     const canopy = foodBay.children[0];
@@ -395,11 +397,11 @@ export function buildMoatEast({
     addStock(stock, 'pail_staves', canopy, materials, {x: -.28, z: -.15});
   }
 
-  // Stall vendor & browsing customer
+  // Stall vendor, browsing customer & reed-mat cook
   for (const [role, x, z, yaw, ph] of [
-    ['waiter_apron', -135.53, -1.69,  1.11, 0.5],
-    ['merchant_hat', -134.51, -1.82, -1.47, 2.2],
-    ...(foodBay ? [['cook_ladle', -133.01, -.77, .14, .82]] : []),
+    ['waiter_apron', -134.25,  0.02,  0.96, 0.5],
+    ['merchant_hat', -133.12,  0.22, -1.62, 2.2],
+    ...(foodBay ? [['cook_ladle', foodBayX - .13 * Math.sin(foodBayYaw), foodBayZ - .13 * Math.cos(foodBayYaw), foodBayYaw + .20, .82]] : []),
   ]) {
     const a = addDeckTownsfolk({
       townsfolkAssets, materials, stage, scenery: root, path,
@@ -408,53 +410,23 @@ export function buildMoatEast({
     if (a) posedActors.push(a);
   }
 
-  // At the west landing the stalls follow the bank north, facing the lane.
-  const westStalls = [];
-  if (stock) {
-    for (const [roof, z, yaw, goods, vendor] of [
-      ['market_parasol', -.22, -1.03, 'woven_basket', 'fish_seller'],
-      ['shade_mat', -1.78, -1.43, 'grain_sack', 'shop_clerk'],
-      ['market_parasol', -3.33, -1.28, 'oil_jar', 'merchant_cap'],
-      ['shade_mat', -5.12, -1.39, 'woven_basket', 'citizen_ochre'],
-    ]) {
-      const x = moatWestBank(z) - .82;
-      const stall = placeStock(stock, roof, {stage, materials, path, x, z, yaw,
-        kind: 'inn', box: [.49,.39]});
-      const leaf = stall.children[0];
-      const table = addStock(stock, 'street_counter', leaf, materials, {z: .28, scale: .8});
-      table.scale.y = .68;
-      for (const side of [-1, 1]) {
-        addStock(stock, goods, leaf, materials, {x: side * .16, y: .41 * .68, z: .28, scale: .6});
-      }
-      const keeper = addDeckTownsfolk({
-        townsfolkAssets, materials, stage, scenery: root, path, role: vendor,
-        x: x - .17 * Math.cos(yaw), z: z + .17 * Math.sin(yaw), yaw, phase: -z,
-      });
-      if (keeper) {
-        keeper.obj.userData.foldAnchor = stall;
-        posedActors.push(keeper);
-      }
-      westStalls.push(stall);
-    }
-  }
-
-  // Separate the queues beside the gate from the crossing and its two ramps.
+  // Separate the queues beside the gate and under the northeast willows from the crossing and its two ramps.
   for (const [role, x, z, yaw] of [
-    ['woman_teal', -143.66, -.54, 1.94], ['child_boy', -143.76, -.13, 1.25],
-    ['citizen_cream', -143.91, -1.8, 1.34], ['merchant_hat', -144.25, -3.12, 1.8],
-    ['laborer_short', -144.64, -5.37, 1.1], ['citizen_sage', -144.62, .04, -1.2],
-    ['elder_robe', -145.03, .38, 1.54], ['scribe_scroll', -145.25, -.16, .86],
-    ['porter_pole', -144.94, -.92, -1.43], ['citizen_ochre', -145.59, -1.31, .8],
-    ['shop_clerk', -144.92, -1.7, -.93], ['woman_lotus', -145.26, -3.93, -.45],
-    ['child_pinwheel', -145.45, -3.46, 2.49],
-    ['merchant_cap', -145.83, -.34, .36], ['citizen_indigo', -146.08, .08, 1.95],
-    ['child_girl', -145.63, .41, 2.82], ['peddler_hat', -143.31, .65, -1.26],
-    ['porter_pole', -144.78, 2.4, 1.54], ['boatman', -144.49, 2.94, -.74],
-    ['woman_ochre', -143.98, 2.64, 1.84], ['child_drum', -143.56, 2.55, -1.41],
-    ['scholar_blue', -143.11, 3.13, 2.28], ['citizen_sage', -142.66, 2.92, -1.12],
-    ['fan_stroller', -142.84, 2.4, -.58],
-    ['waiter_apron', -134.81, -.64, -2.34], ['citizen_sage', -134.43, -.93, 2.66],
-    ['woman_lotus', -133.76, -.42, .94], ['child_boy', -133.38, -.12, -1.75],
+    ['woman_teal', -143.66, 1.31, 1.94], ['child_boy', -143.76, 1.72, 1.25],
+    ['citizen_cream', -143.91, 0.05, 1.34], ['merchant_hat', -144.25, -1.27, 1.8],
+    ['laborer_short', -144.64, -3.52, 1.1], ['citizen_sage', -144.62, 1.89, -1.2],
+    ['elder_robe', -145.03, 2.23, 1.54], ['scribe_scroll', -145.25, 1.69, .86],
+    ['porter_pole', -144.94, 0.93, -1.43], ['citizen_ochre', -145.59, 0.54, .8],
+    ['shop_clerk', -144.92, 0.15, -.93], ['woman_lotus', -145.26, -2.08, -.45],
+    ['child_pinwheel', -145.45, -1.61, 2.49],
+    ['merchant_cap', -145.83, 1.51, .36], ['citizen_indigo', -146.08, 1.93, 1.95],
+    ['child_girl', -145.63, 2.26, 2.82], ['peddler_hat', -143.31, 2.50, -1.26],
+    ['porter_pole', -144.78, 4.25, 1.54], ['boatman', -144.49, 4.79, -.74],
+    ['woman_ochre', -143.98, 4.49, 1.84], ['child_drum', -143.56, 4.40, -1.41],
+    ['scholar_blue', -143.11, 4.98, 2.28], ['citizen_sage', -142.66, 4.77, -1.12],
+    ['fan_stroller', -142.84, 4.25, -.58],
+    ['waiter_apron', -133.42, 0.65, -2.34], ['citizen_sage', -133.05, 0.05, 2.66],
+    ['woman_lotus', -132.58, -0.18, .94], ['child_boy', -132.42, -0.58, -1.75],
   ]) {
     const actor = addDeckTownsfolk({townsfolkAssets, materials, stage, scenery: root, path,
       role, x, z, yaw, scale: .94, radius: .14, phase: posedActors.length * 1.73});
@@ -465,8 +437,8 @@ export function buildMoatEast({
   const oxCarts = [];
   if (vehiclesAssets && vehiclesAssets.getObjectByName('bamboo_ox_cart')) {
     for (const [name, x, z, yaw, sc, delay] of [
-      ['moat_east_ox_cart_1', -135.75, 2.75, -0.04, 0.96, 0.11],
-      ['moat_east_ox_cart_2', -133.35, 3.35,  0.34, 0.94, 0.13],
+      ['moat_east_ox_cart_1', -135.75, 4.65, -0.04, 0.96, 0.11],
+      ['moat_east_ox_cart_2', -133.35, 3.85,  0.34, 0.94, 0.13],
     ]) {
       const rig = cloneVehicle(vehiclesAssets, 'bamboo_ox_cart', materials);
       const grp = new T.Group();
@@ -487,9 +459,9 @@ export function buildMoatEast({
 
   // Carters striding beside the oxen & running boy looking back between the two carts (05-01)
   for (const [role, x, z, yaw, ph, sc] of [
-    ['laborer_short', -134.55, 3.38,  Math.PI * 0.52, 0.9, 0.98],
-    ['child_boy',     -134.45, 2.28, -Math.PI * 0.62, 2.6, 0.90],
-    ['merchant_hat',  -132.85, 2.48,  Math.PI * 0.42, 3.4, 0.96],
+    ['laborer_short', -134.55, 5.15,  Math.PI * 0.52, 0.9, 0.98],
+    ['child_boy',     -134.45, 3.95, -Math.PI * 0.62, 2.6, 0.90],
+    ['merchant_hat',  -132.85, 3.15,  Math.PI * 0.42, 3.4, 0.96],
   ]) {
     const a = addDeckTownsfolk({
       townsfolkAssets, materials, stage, scenery: root, path,
@@ -500,11 +472,11 @@ export function buildMoatEast({
 
   // 3c. Open SE Ground Passersby & Conversing Townsfolk (原画右下开阔地交谈路人与孩童，不放多余房屋)
   for (const [role, x, z, yaw, ph, sc] of [
-    ['elder_cane',     -133.47, 5.10,  Math.PI * 0.42, 0.4, 1.00],
-    ['child_girl',     -133.09, 5.31,  Math.PI * 0.35, 1.9, 0.88],
-    ['citizen_indigo', -132.65, 5.10, -Math.PI * 0.48, 3.1, 1.00],
-    ['citizen_cream',  -134.08, 5.59,  Math.PI * 0.28, 4.2, 0.98],
-    ['scholar_white',  -133.96, 4.68, -Math.PI * 0.18, 5.0, 0.98],
+    ['elder_cane',     -133.47, 6.75,  Math.PI * 0.42, 0.4, 1.00],
+    ['child_girl',     -133.09, 6.96,  Math.PI * 0.35, 1.9, 0.88],
+    ['citizen_indigo', -132.65, 6.75, -Math.PI * 0.48, 3.1, 1.00],
+    ['citizen_cream',  -134.08, 7.24,  Math.PI * 0.28, 4.2, 0.98],
+    ['scholar_white',  -133.96, 6.33, -Math.PI * 0.18, 5.0, 0.98],
   ]) {
     const a = addDeckTownsfolk({
       townsfolkAssets, materials, stage, scenery: root, path,
@@ -558,44 +530,58 @@ export function buildMoatEast({
   }
 
   for (const [x, z, sc, ang, r] of [
-    // The grove recedes towards the houses, leaving the second crossing visible.
-    [-136.70, -2.48, .89, -.42, .18],
-    [-136.25, -2.91, .76, .33, .17],
-    [-136.88, -5.23, 1.07, -.35, .22],
-    [-135.85, -5.06, .92, .48, .22],
-    [-134.94, -4.69, .91, -.92, .20],
-    [-134.10, -5.63, .86, .15, .19],
-    [-133.25, -4.51, .78, -.78, .17],
-    [-134.80, -6.29, .94, .65, .22],
-    [-137.45, -6.84, .95, -.42, .21],
-    [-137.83, -8.31, 1.06, 1.05, .22],
-    [-146.18, -2.55, .94, 1.15, .22],
-    [-146.85, -5.15, 1.18, .88, .22],
-    [-147.85, -6.45, 1.14, -.52, .22],
-    [-146.60, -6.95, 1.06, .34, .22],
-    [-144.62, -7.68, .98, -.31, .21],
+    // ---- East bank riverside willows (沿河都是树，树旁边就是南北向小摊) ----
+    [-135.95,  1.65, 0.95,  0.22, 0.20],
+    [-134.95,  0.65, 1.04, -0.45, 0.20],
+    [-134.25, -0.55, 0.98,  0.38, 0.20],
+    [-133.25, -1.55, 0.92, -0.30, 0.18],
+    // ---- North-bank willow grove framing the wide water bay & north houses ----
+    [-132.75, -4.35, 0.88, -.65, .18],
+    [-133.85, -4.95, 0.96,  .42, .20],
+    [-134.90, -5.65, 1.02, -.48, .22],
+    [-135.95, -6.25, 0.94,  .55, .21],
+    [-137.15, -6.95, 0.98, -.35, .21],
+    [-134.35, -6.55, 0.92,  .62, .20],
+    [-133.15, -5.85, 0.84, -.72, .18],
+    [-138.15, -8.25, 1.06, 1.05, .22],
+    // ---- Restored dense willow grove northeast of the city gate (城楼东北侧密柳林) ----
+    [-142.85,  1.25, 1.08,  0.18, 0.22],
+    [-143.95,  0.75, 1.14, -0.62, 0.22],
+    [-143.15, -0.35, 1.12,  0.75, 0.22],
+    [-144.65, -0.65, 1.18, -0.28, 0.22],
+    [-146.05, -0.85, 1.10,  1.15, 0.22],
+    [-143.35, -1.95, 1.14, -0.42, 0.22],
+    [-144.45, -2.55, 1.18, -0.85, 0.22],
+    [-145.95, -2.85, 1.20,  0.42, 0.22],
+    [-143.85, -3.95, 1.12,  0.55, 0.22],
+    [-145.35, -4.55, 1.16, -0.36, 0.22],
+    [-146.85, -5.15, 1.18,  0.88, 0.22],
+    [-144.45, -5.95, 1.08, -0.25, 0.22],
+    [-147.85, -6.45, 1.14, -0.52, 0.22],
+    [-146.35, -7.05, 1.06,  0.34, 0.22],
+    [-144.62, -7.68, 0.98, -0.31, 0.21],
     // ---- Trees framing the south railing ----
-    [-136.24,  4.55, 0.72, -0.30, 0.17],
-    [-135.45,  7.15, 1.00, -0.82, 0.22],
-    [-141.85,  6.08, 0.85,  0.78, 0.20],
-    [-142.55,  6.95, 1.04, -0.52, 0.22],
+    [-136.05,  6.15, 0.78, -0.30, 0.17],
+    [-135.45,  7.75, 1.00, -0.82, 0.22],
+    [-141.65,  6.85, 0.88,  0.78, 0.20],
+    [-142.35,  7.95, 1.04, -0.52, 0.22],
   ]) {
     placeBankTree(x, z, sc, ang, r);
   }
 
   // Bare crowns trace the outside of the wall behind the bridge crowd.
   for (const [tree,x,z,scale,yaw] of [
-    ['slender_tree',-146.22,-1.85,1.34,.63], ['bank_tree',-146.73,-3.62,1.64,-.37],
-    ['fan_tree',-147.5,-4.73,1.56,.18], ['slender_tree',-145.93,-5.42,1.25,.35],
-    ['nest_tree',-145.43,-7.79,1.38,-.36], ['bank_tree',-147.36,-8.21,1.52,-.47],
+    ['slender_tree',-146.15, 0.15,1.32,.63], ['bank_tree',-146.65,-1.75,1.58,-.37],
+    ['fan_tree',-147.25,-3.35,1.52,.18], ['slender_tree',-145.85,-4.85,1.25,.35],
+    ['nest_tree',-145.43,-7.25,1.38,-.36], ['bank_tree',-147.36,-8.21,1.52,-.47],
   ]) placeSharedTree(tree,x,z,scale,yaw,.16);
 
   // Anchor new shoots and reeds to the curved shoreline. Keep the middle of
-  // the moat clear, and leave the tributary mouth and the bridge approaches open.
+  // the moat clear, and leave the seam mouth and the bridge approaches open.
   if (stock) {
     for (const [bank, side, stations] of [
-      [moatEastBank, 1, [-7.82, -6.62, -5.36, -2.70, -1.33]],
-      [moatWestBank, -1, [-5.42, -4.30, -3.21, -2.08, -.94]],
+      [moatEastBank, 1, [-7.82, -6.40, -5.05, -0.95, 0.95]],
+      [moatWestBank, -1, [-5.42, -4.10, -2.65, -0.85, 0.95]],
     ]) {
       stations.forEach((z, i) => {
         const x = bank(z);
@@ -616,12 +602,12 @@ export function buildMoatEast({
     });
   }
 
-  // Break up the long open foreground of the moat with two uneven
+  // Break up the open foreground south of the bridge with two uneven
   // groups of trees. Follow the banks, leaving the bridge ramps clear.
   for(const [z,side,offset,scale,yaw] of [
-    [5.32,-1,2.98,.76,.48],[6.12,-1,1.36,.82,-.21],
-    [7.28,-1,.7,1.32,.82],[8.42,-1,2.54,1.12,-.62],
-    [5.73,1,.48,1.18,.3],[7.62,1,.66,1.35,-.75],[8.68,1,1.62,1.14,.55],
+    [6.65,-1,2.65,.78,.48],[7.45,-1,1.30,.85,-.21],
+    [8.35,-1,.75,1.25,.82],[8.95,-1,2.35,1.08,-.62],
+    [6.95,1,.55,1.15,.3],[8.15,1,.70,1.28,-.75],[8.95,1,1.55,1.10,.55],
   ]){
     const bank=side<0?moatWestBank:moatEastBank;
     placeBankTree(bank(z)+side*offset,z,scale,yaw);
@@ -630,12 +616,12 @@ export function buildMoatEast({
   // Low cut-paper shrubs & spring flower bushes softening the curved moat banks
   if (treeAssets && treeAssets.getObjectByName('song_shrub')) {
     for (const [kind, sx, sz, sc, ang] of [
-      ['song_shrub',       -137.10, -0.75, 0.92,  0.3],
-      ['song_flower_bush', -136.55, -2.55, 0.88, -0.4],
-      ['song_shrub',       -142.45, -1.15, 0.95,  0.8],
-      ['song_shrub',       -136.15,  3.55, 0.90, -0.6],
-      ['song_flower_bush', -141.75,  3.60, 0.88,  0.5],
-      ['song_shrub',       -139.20, -5.35, 0.95,  1.1],
+      ['song_shrub',       -135.40,  1.25, 0.92,  0.3],
+      ['song_flower_bush', -133.90, -0.85, 0.88, -0.4],
+      ['song_shrub',       -142.85,  0.35, 0.95,  0.8],
+      ['song_shrub',       -136.15,  5.55, 0.90, -0.6],
+      ['song_flower_bush', -141.75,  5.60, 0.88,  0.5],
+      ['song_shrub',       -136.20, -5.65, 0.95,  1.1],
     ]) {
       if (dryLand(sx, sz) >= 0.30 && Math.abs(sx - wallCenterX(sz)) >= 2.2) {
         plantCutPaperTree(stage, treeAssets, materials, kind, sx, sz, sc, ang);
@@ -647,9 +633,9 @@ export function buildMoatEast({
   // 5. Articulated Bridge & East-Approach Walkers (tracking terrain.heightAt(x, z))
   // ===============================================================================================
   const walkers = [
-    ['porter_pole',  -137.2, -142.6,  0.24, 0.44, 0.5, 0.94],
-    ['scholar_blue', -133.0, -138.6, -0.61, 0.40, 2.1, 0.95],
-    ['woman_teal',   -134.2, -141.8, -0.16, 0.38, 3.9, 0.93],
+    ['porter_pole',  -137.2, -142.6,  0.28, 0.44, 0.5, 0.94],
+    ['scholar_blue', -133.0, -138.6, -0.46, 0.40, 2.1, 0.95],
+    ['woman_teal',   -134.2, -141.8, -0.04, 0.38, 3.9, 0.93],
     ['fan_stroller', -132.8, -136.6,  0.48, 0.42, 5.2, 0.95],
   ].map(([role, x0, x1, zOffset, speed, phase, scale]) =>
     addBridgeWalker({
@@ -676,7 +662,6 @@ export function buildMoatEast({
     root,
     bridgeGroup,
     eastStallGroup,
-    westStalls,
     update,
   };
 }

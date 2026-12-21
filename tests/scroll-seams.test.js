@@ -163,22 +163,20 @@ test('码头主街穿过屋后，临水铺面连片，泊船与两岸留有余�
   }
 });
 
-test('修车铺南北街绕牛车和作坊折返，西岸摊前小路通到平桥',async()=>{
+test('修车铺南北街绕牛车和作坊折返，护城河水湾直抵小桥口且城楼两侧保留候行人群',async()=>{
   const {path,stage,scenery}=await assemble(true);
   stage.setOverview(true);
   scenery.updateMatrixWorld(true);
   const x=market.crossStreetX;
   assert(x(.44)-x(5.4)>2 && x(.44)-x(-3.5)>1.4 && x(-8)-x(-3.5)>1.4);
-  for(const [lane,from,to] of [[x,-9.4,9.4],[gate.westLaneX,-6.85,1.1]]){
-    for(let z=from;z<=to;z+=.04){
-      assert.equal(path.surfaceAt(lane(z),z),'path');
-      assert(path.isWalkable(lane(z),z),'街心被挡 '+[lane(z),z]);
-    }
+  for(let z=-9.4;z<=9.4;z+=.04){
+    assert.equal(path.surfaceAt(x(z),z),'path');
+    assert(path.isWalkable(x(z),z),'街心被挡 '+[x(z),z]);
   }
-  for(let u=gate.GATE_SEAM_X;u>gate.moatEastBank(-4);u-=.05){
-    assert.equal(path.surfaceAt(u,gate.feederZ(u)),'water');
-    assert(!path.isWalkable(u,gate.feederZ(u)));
-  }
+  // Moat bay meets Ch04's 2nd ditch bridge outlet directly at GATE_SEAM_X (no long feeder ditch).
+  assert.ok(gate.moatEastBank(market.DITCH_Z) >= gate.GATE_SEAM_X - 0.1);
+  assert.equal(path.surfaceAt(gate.GATE_SEAM_X - 0.5, market.DITCH_Z),'water');
+  assert(!path.isWalkable(gate.GATE_SEAM_X - 0.5, market.DITCH_Z));
   const houses=['moat_north_house_a_group','moat_north_house_b_group'];
   for(const name of houses){
     const house=scenery.getObjectByName(name);
@@ -188,7 +186,7 @@ test('修车铺南北街绕牛车和作坊折返，西岸摊前小路通到平�
   const sides=[0,0];
   stage.forEachPiece(({group,kind})=>{
     const {x,z}=group.position;
-    if(kind!=='townsfolk' || z < -2 || z > 3.3)return;
+    if(kind!=='townsfolk' || z < -2 || z > 5.2)return;
     if(x > -152.9 && x < -149.6)sides[0]++;
     if(x > -146.4 && x < -142.2)sides[1]++;
   });
@@ -224,27 +222,24 @@ test('挑夫背向画面走上北岸，篮筐避开桥柱，遇到小书生先�
   assert(p.z<market.DITCH_Z-.95 && path.isWalkable(start.x,start.z));
 });
 
-test('平桥西口能看见城楼屋脊和门洞，过门后恢复主街方向',async t=>{
+test('过平桥与城门楼时默认镜头不自动切换视角',async t=>{
   const {stage}=await assemble();
   globalThis.window=new EventTarget();
-  const player={position:new Vector3(-143.3,.012,1.42),velocity:new Vector3()};
+  const player={position:new Vector3(-143.3,.012,gate.road(-143.3)),velocity:new Vector3()};
   const follow=createFollowCamera({aspect:1000/650,world:stage}),{camera}=follow;
   const view=scrollCamera(new EventTarget(),follow,{resetInput(){}},null,{matches:false},()=>0,scrollFrame);
   t.after(()=>{view.dispose();delete globalThis.window});
   view.update(0,player);
   follow.snap(player);
-  for(let i=0;i<90;i++)view.update(1/30,player);
-  for(const at of [player.position.clone(),new Vector3(-148.2,6.04,-.65),new Vector3(-146.4,0,.6)]){
-    at.project(camera);
-    assert(Math.abs(at.x)<.98 && Math.abs(at.y)<.98);
-  }
   const direction=new Vector3();
-  assert(camera.getWorldDirection(direction).x<-.4);
+  for(let i=0;i<90;i++)view.update(1/30,player);
+  assert(Math.abs(camera.getWorldDirection(direction).x)<.05,'平桥西口不偏转视角');
   for(let i=0;i<180;i++){
     player.position.x-=.04;
+    player.position.z=gate.road(player.position.x);
     view.update(1/30,player);
+    assert(Math.abs(camera.getWorldDirection(direction).x)<.05,'穿城门过程不偏转视角');
   }
-  assert(Math.abs(camera.getWorldDirection(direction).x)<.05);
 });
 
 test('六章合装后五处接缝均可双向穿行，斜点地面与键盘共用禁行区',async()=>{
@@ -573,7 +568,7 @@ test('负重骆驼等书生让路再跟进，碰撞随行，全景和抵达后�
   const step=n=>{for(let i=0;i<n;i++)train.update(1/30,i/30,reader)};
   step(60);
   assert.equal(camel.position.x,start.x);
-  reader.z=.74;
+  reader.z=gate.road(start.x);
   step(60);
   assert.ok(camel.position.x>start.x);
   const midway=camel.position.clone();
@@ -584,7 +579,7 @@ test('负重骆驼等书生让路再跟进，碰撞随行，全景和抵达后�
   for(let i=0;i<170;i++){
     step(1);
     const {x,z}=camel.position;
-    assert.ok(path.clearance(x,z)<0 && path.isWalkable(x,.74));
+    assert.ok(path.clearance(x,z)<0 && path.isWalkable(x,gate.road(x)));
     let contact=0;
     for(const id of ['fl','fr','bl','br']){
       const leg=camel.getObjectByName('bactrian_camel_plume_leg_'+id);
