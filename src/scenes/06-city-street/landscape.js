@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {mulberry32} from '../../paper/core/rng.js';
-import {streetPaper, STREET_LEFT, STREET_SEAM_X, crossing, road} from './terrain.js';
+import {streetPaper, STREET_LEFT, STREET_SEAM_X, crossStreet, road} from './terrain.js';
 
 const sheet = {px:3072, py:2048, height:80/3};
 
@@ -57,21 +57,37 @@ function streetMap() {
   const street = [];
   for(let x=STREET_SEAM_X+.35; x>STREET_LEFT-1; x-=.22) street.push([x,road(x)]);
   const lanes = [
-    [street, 3.15, 2.60],
-    [[[crossing-.21,-9.9],[crossing,-4.2],[crossing,1.2],[crossing+.18,8]],3.01,2.56],
-    [[[-181.9,-1.36],[-176.25,-1.03],[-171,-1],[-160,-.87],[-159,.51]],1.8,1.55],
-    [[[-179,3.8],[-175,2.5],[-169,2.27],[-159,2.67]],1.73,1.49],
+    [street, 2.35, 2.08],
+    // Local aprons at the well and storyteller stop short of the lanes.
+    [[[-177.65,-.45],[-175,-.12],[-172.98,-.62],[-171.54,-.27]],1.64,1.41],
+    [[[-165.38,-.66],[-163.57,-.52],[-161.86,-.68],[-159,.51]],1.83,1.58],
+    [[[-179,2.27],[-176.37,1.57],[-173.72,2.17],[-170.84,2.23]],1.44,1.18],
+    [[[-167.38,2.37],[-164.15,2.76],[-161.11,2.09],[-159,2.67]],1.62,1.34],
     [[[-176,-6],[-175.2,-3.6],[-174,0]],1.62,1.39],
   ];
   ctx.lineCap='round';
   ctx.lineJoin='round';
   for(const rim of [true,false]){
+    const edge=side=>crossStreet.map(([x,z,r])=>[x+side*(r+(rim ? .12 : 0)),z]);
+    ctx.fillStyle=rim?'#cbb890':'#e5dac0';
+    ctx.beginPath();
+    for(const [x,z] of [...edge(-1),...edge(1).reverse()])ctx.lineTo(x,z);
+    ctx.fill();
     for(const [points,outer,inner] of lanes){
       ctx.strokeStyle=rim?'#cbb890':'#e5dac0';
       ctx.lineWidth=rim?outer:inner;
       ctx.beginPath();
       for(const [x,z] of points)ctx.lineTo(x,z);
       ctx.stroke();
+    }
+  }
+  // Broken tracks continue behind the wheels into the south street.
+  for(const side of [-1,1]){
+    for(let i=0;i<60;i++){
+      const t=rand(),z=4.31+t*4.82;
+      const x=-170.55-.36*(1-Math.exp(-t*9))+.425*side;
+      ctx.fillStyle='#986f4014';
+      ctx.fillRect(x+rand()*.062,z,.016+rand()*.025,.05+rand()*.23);
     }
   }
   for(let i=0;i<5200;i++){

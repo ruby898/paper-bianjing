@@ -72,30 +72,28 @@ export function buildWheelwrightCarts({gltfScene, stock = null, sharedAssets, to
   const hangingBaskets = wheelwrightGroup.getObjectByName('wheelwright_shop_baskets');
 
   // 2. Storytelling Crowd (说书围观人群) neatly along the WEST curb of the NE street (leaving roadway wide open!)
-  const storytellerCrowd = placeAsset('storyteller_crowd', 'townsfolk', T_JUNCTION_X - 1.35, -4.45, -0.24);
-  path.addCircle(T_JUNCTION_X - 1.35, -4.45, 0.88);
+  const storytellerCrowd = placeAsset('storyteller_crowd', 'townsfolk', T_JUNCTION_X - 1.75, -5.81, -0.24);
+  path.addCircle(T_JUNCTION_X - 1.75, -5.81, 0.88);
 
   // 3. Lined Song shops set cleanly along the WEST & far-NE curbs so the open street corridor is unmistakable!
-  const branchLaneNorth = placeAsset('branch_lane_north', 'townsfolk', T_JUNCTION_X + 1.25, -6.75, -0.26);
-  path.addBox(T_JUNCTION_X + 1.25, -6.75, 1.25, 0.85, -0.26);
+  const branchLaneNorth = placeAsset('branch_lane_north', 'townsfolk', T_JUNCTION_X - 0.85, -7.49, -0.26);
+  path.addBox(T_JUNCTION_X - 0.85, -7.49, 1.25, 0.85, -0.26);
   // The two north-facing replicas become separate shop types along the side lane.
   if (stock) {
-    placeStock(stock,'silk_front',{stage,materials,x:T_JUNCTION_X-2.15,z:-6.65,yaw:-.28,scale:1.32,kind:'house'});
-    placeStock(stock,'lamps',{stage,materials,x:T_JUNCTION_X-3.25,z:-6.23,yaw:-.28,scale:.74});
-  } else placeAsset('sw_open_shop', 'house', T_JUNCTION_X - 2.15, -6.65, -0.28);
-  path.addBox(T_JUNCTION_X - 2.15, -6.65, 1.25, 0.80, -0.28);
+    placeStock(stock,'silk_front',{stage,materials,x:T_JUNCTION_X-3.55,z:-6.83,yaw:-.28,scale:1.32,kind:'house'});
+    placeStock(stock,'lamps',{stage,materials,x:T_JUNCTION_X-4.65,z:-6.41,yaw:-.28,scale:.74});
+  } else placeAsset('sw_open_shop', 'house', T_JUNCTION_X - 3.55, -6.83, -0.28);
+  path.addBox(T_JUNCTION_X - 3.55, -6.83, 1.25, 0.80, -0.28);
   if (stock) {
-    placeStock(stock,'mat_warehouse',{stage,materials,x:T_JUNCTION_X-1.15,z:-8.55,yaw:-.26,kind:'house'});
-  } else placeAsset('sw_open_shop', 'house', T_JUNCTION_X - 1.15, -8.55, -0.26);
-  path.addBox(T_JUNCTION_X - 1.15, -8.55, 1.25, 0.80, -0.26);
-  // Soft invisible lane stopper deep in branch lane so player stays in T-junction view zone
-  path.addBox(T_JUNCTION_X + 0.55, -5.05, 1.35, 0.35, -0.26);
+    placeStock(stock,'mat_warehouse',{stage,materials,x:T_JUNCTION_X-2.68,z:-8.78,yaw:-.26,kind:'house'});
+  } else placeAsset('sw_open_shop', 'house', T_JUNCTION_X - 2.68, -8.78, -0.26);
+  path.addBox(T_JUNCTION_X - 2.68, -8.78, 1.25, 0.80, -0.26);
 
   // 4. Iconic branch-lane pedestrians: foodbox carrier & pole walker (posed cleanly in place)
-  const foodboxCarrier = placeAsset('foodbox_carrier', 'townsfolk', T_JUNCTION_X - 0.25, -2.35, -Math.PI * 0.45);
-  path.addCircle(T_JUNCTION_X - 0.25, -2.35, 0.22);
-  const poleWalker = placeAsset('pole_walker', 'townsfolk', T_JUNCTION_X + 0.25, -3.85, Math.PI * 0.52);
-  path.addCircle(T_JUNCTION_X + 0.25, -3.85, 0.20);
+  const foodboxCarrier = placeAsset('foodbox_carrier', 'townsfolk', T_JUNCTION_X - 1.05, -2.24, -Math.PI * 0.45);
+  path.addCircle(T_JUNCTION_X - 1.05, -2.24, 0.22);
+  const poleWalker = placeAsset('pole_walker', 'townsfolk', T_JUNCTION_X + 0.27, -4.31, Math.PI * 0.52);
+  path.addCircle(T_JUNCTION_X + 0.27, -4.31, 0.20);
 
   // 5. A-grade NW Heavy Grey-Tile House & Blue Pleated Cloth Awning Tavern (蓝布凉棚酒肆)
   const blueAwningGroup = placeAsset('blue_awning_tavern', 'inn', -116.85, -3.55, -0.04);
@@ -109,7 +107,7 @@ export function buildWheelwrightCarts({gltfScene, stock = null, sharedAssets, to
 
   // Backdrop lush canopy trees behind NW house transitioning smoothly toward 04-07 giant willow
   placeSharedTree('old_willow', -118.6, -5.35, 1.15, 0.32, 0.30);
-  placeSharedTree('bank_tree', -115.4, -5.85, 0.92, -0.40, 0.24);
+  placeSharedTree('bank_tree', -118.42, -6.91, 0.92, -0.40, 0.24);
 
   // ---- Shared North-Curb Vehicles & Horse/Donkey Group (using refined Blender vehicles.glb!) ----
   const parkedTasselCart = placeSharedVehicle('parked_tassel_cart', 'parked_tassel_cart', 'bale', -117.85, -1.02, -0.04);
@@ -127,13 +125,15 @@ export function buildWheelwrightCarts({gltfScene, stock = null, sharedAssets, to
   const horseHead = horseDonkeyGroup.getObjectByName('horse_donkey_group_horse_head');
 
   // ---- 04-06 South Side & Diagonal Heavy Double-Ox Tassel Cart (sculpted oxen + articulated attendants!)
-  const oxCartGroup = placeSharedVehicle('tassel_ox_cart', 'double_ox_tassel_cart', 'bale', -115.25, 3.65, 0.42);
-  path.addBox(-115.25, 3.65, 1.55, 0.62, 0.42);
+  const oxCartGroup = placeSharedVehicle('tassel_ox_cart', 'double_ox_tassel_cart', 'bale', -115.69, 3.79, 0.42);
+  // Follow the cart bed and the narrower yoke separately at the bend.
+  path.addBox(-115.84, 3.86, .75, .47, .42);
+  path.addBox(-114.28, 3.16, .84, .24, .42);
   const leadOxHead = oxCartGroup.getObjectByName('double_ox_tassel_cart_lead_ox_head');
   const cartCrew = [
-    addPosedTownsfolk({townsfolkAssets, materials, stage, scenery: root, path, role: 'laborer_short', x: -114.15, z: 2.95, yaw: 0.85, radius: 0.16, phase: 0.4}),
-    addPosedTownsfolk({townsfolkAssets, materials, stage, scenery: root, path, role: 'boat_tracker', x: -114.85, z: 4.35, yaw: 1.05, radius: 0.16, phase: 1.8}),
-    addPosedTownsfolk({townsfolkAssets, materials, stage, scenery: root, path, role: 'porter_pole',   x: -116.35, z: 4.45, yaw: 1.15, radius: 0.16, phase: 3.1}),
+    addPosedTownsfolk({townsfolkAssets, materials, stage, scenery: root, path, role: 'laborer_short', x: -114.65, z: 2.82, yaw: 0.85, radius: 0.16, phase: 0.4}),
+    addPosedTownsfolk({townsfolkAssets, materials, stage, scenery: root, path, role: 'boat_tracker', x: -115.13, z: 4.38, yaw: 1.05, radius: 0.16, phase: 1.8}),
+    addPosedTownsfolk({townsfolkAssets, materials, stage, scenery: root, path, role: 'porter_pole',   x: -116.16, z: 4.68, yaw: 1.15, radius: 0.16, phase: 3.1}),
     sedanAttendant,
   ].filter(Boolean);
 

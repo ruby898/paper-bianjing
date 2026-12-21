@@ -17,7 +17,8 @@ export function plantCountry(stock,stage,assets,materials,kind,x,z,scale,yaw){
 
 export function furnishFarm(stock,stage,materials,shed){
   for(const [id,x,z,yaw,,,scale] of yardProps){
-    placeStock(stock,id,{stage,materials,x,z,yaw,scale,kind:id==='load_donkey'?'donkey':'bale'});
+    const kind=id==='grazing_pony'?'horse':id==='load_donkey'?'donkey':'bale';
+    placeStock(stock,id,{stage,materials,x,z,yaw,scale,kind});
   }
   // Planted rows follow the four beds printed in landscape.js. Keep the raised borders open.
   for(const x of [-34.8,-33.61]){

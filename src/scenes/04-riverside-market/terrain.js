@@ -74,14 +74,16 @@ const seamRoadZ=bridgeRoad(MARKET_SEAM_X); // ~5.95
 
 const roadPts=[
   [MARKET_SEAM_X,seamRoadZ],
-  [-95.4,5.65],   // 04-01 Shiqian Jiaodian front plaza
-  [-99.4,5.10],   // 04-02 narrower riverside street south of two-story pavilion
-  [-103.6,3.95],  // hugging the deep semicircular river bend
+  [-95.4,5.62],   // 04-01 Shiqian Jiaodian front plaza
+  [-99.4,4.99],   // 04-02 narrower riverside street south of two-story pavilion
+  [-103.6,3.81],  // hugging the deep semicircular river bend
   [-108.0,2.10],  // 04-04 main street in front of open teahouse
-  [-112.0,1.15],  // entering 04-05/04-06 T-junction
-  [-116.0,0.85],  // 04-05/04-06 between parked tassel cart & moving ox cart
-  [-122.0,0.65],  // 04-07 wide open square before fortune-teller & mansion gate
-  [-128.2,0.70],  // 04-08 between westbound sedans & eastbound bamboo-mat ox cart
+  [-112.0,1.06],  // entering 04-05/04-06 T-junction
+  [-116.0,1.08],  // 04-05/04-06 between parked tassel cart & moving ox cart
+  [-119.3,0.78],
+  [-122.0,0.49],  // 04-07 wide open square before fortune-teller & mansion gate
+  [-125.3,0.61],
+  [-128.2,0.91],  // 04-08 between westbound sedans & eastbound bamboo-mat ox cart
   [MARKET_LEFT,0.75], // seamless handoff to Chapter 05 city gate avenue
 ];
 
@@ -102,6 +104,14 @@ export const ditchBridges=[
 ].map(b=>({...b,c:Math.cos(b.yaw),s:Math.sin(b.yaw)}));
 const halfDeck=.64,halfSpan=.48,plank=.16;
 const deck=Array.from({length:7},(_,i)=>.012+.03+.14*Math.sin(Math.PI*i/6));
+
+// From the ox carts, swing around the wheelwright's yard and back past the shops.
+const crossStreet=[
+  [9.7,-115.7],[7.4,-115.25],[5.4,-114.93],[4.48,-114.18],[3.7,-113.32],
+  [2.4,-112.67],[.44,-112.28],[-.7,-112.66],[-2.2,-113.54],
+  [-3.5,-113.92],[-4.55,-113.76],[-6.6,-112.58],[-8,-112.2],[-9.7,-111.92],
+];
+export function crossStreetX(z){return sampleCurve(crossStreet,z);}
 
 export function ditchCenter(x){
   const u=x-DITCH_WEST_X;
@@ -219,7 +229,7 @@ export function createMarketPath(){
   function surfaceAt(x,z){
     if(deckAt(x,z)!==null)return 'bridge';
     if(dryLand(x,z)<0 || ditchClearance(x,z)<0)return 'water';
-    return nearRoad(x,z)?'path':'grass';
+    return nearRoad(x,z)||Math.abs(x-crossStreetX(z))<.8?'path':'grass';
   }
 
   function pick(x,z){

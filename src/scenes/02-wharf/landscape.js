@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {mulberry32} from '../../paper/core/rng.js';
 import {REFLECT} from '../../paper/render/water.js';
-import {SEAM_X,WHARF_LEFT,wharfPaper,road,northBank,southBank} from './terrain.js';
+import {SEAM_X,WHARF_LEFT,wharfPaper,road,northBank,southBank,riverMouthX} from './terrain.js';
 
 const sheet={
   left:WHARF_LEFT-8,
@@ -15,7 +15,7 @@ const sheet={
 function drawRiverWater(ctx,rand){
   function riverPath(depth){
     ctx.beginPath();
-    const xStart=-36.6+Math.max(0,-depth)*1.1;
+    const xStart=Math.min(SEAM_X,riverMouthX+Math.max(0,-depth));
     ctx.moveTo(xStart,9.95);
     for(let x=xStart;x>=WHARF_LEFT-.6;x-=.25){
       const shelf=1+.22*Math.sin(x*1.8)+.12*Math.cos(x*4.3);
@@ -39,7 +39,7 @@ function drawRiverWater(ctx,rand){
   ctx.clip();
   // Hand-drawn current ripples matching creek.js tones and density.
   for(let i=0;i<520;i++){
-    const x=WHARF_LEFT+rand()*(SEAM_X-WHARF_LEFT-1.4);
+    const x=WHARF_LEFT+rand()*(riverMouthX-WHARF_LEFT);
     const nb=northBank(x)+.35;
     const sb=x<-62.5 ? southBank(x)-.35 : 9.6;
     if(sb<=nb)continue;
@@ -128,19 +128,15 @@ function wharfPageMap(openLeft=false){
   ctx.lineCap='round';
   ctx.lineJoin='round';
 
-    // Connect Chapter 01's lower-left trail smoothly into the east bank willow corner.
+  // Short working paths run from the street to individual landings.
   const sideTrails=[
-    [[SEAM_X+.1,7.8],[-36.1,7.6],[-37.1,6.8]],
-    // Back market street seamlessly meeting Chapter 01's farm lane at SEAM_X.
-    [[SEAM_X+.1,-1.8],[-37.4,-1.4],[-40.0,-1.8],[-44.2,-3.1],[-48.8,-4.5],
-     [-54.8,-5.5],[-61.2,-5.7],[-65.8,-6.1],[-70.4,-6.3]],
-    // Narrow seam lane separating Chapter 01 oxen (-33.4) from the 02-01 eastern tea shed & tethered horse (-36.4).
-    [[-35.65,road(-35.65)],[-35.70,-2.6],[-35.85,-4.8],[-36.10,-6.6]],
-    // Cross alleys linking main dock road and back market street.
-    [[-40.5,road(-40.5)],[-40.6,-1.9]],
-    [[-48.6,road(-48.6)],[-48.8,-4.5]],
-    [[-56.8,road(-56.8)],[-56.8,-5.6]],
-    [[-64.2,road(-64.2)],[-64.2,-5.9]],
+    [[SEAM_X,-2.22],[-37.42,-1.68],[-38.24,-.88],[-38.73,road(-38.73)]],
+    [[-38.18,road(-38.18)],[-39.54,1.05],[-40.7,.75],[-42.4,.92],[-42.18,2.38]],
+    [[-46.99,road(-46.99)],[-46.9,-1.4],[-47.04,-.02]],
+    [[-50.48,road(-50.48)],[-50.5,-1.26],[-50.48,.04]],
+    [[-56.88,road(-56.88)],[-57.23,-.33]],
+    [[-63.7,road(-63.7)],[-63.05,-2.17],[-63.42,-1.62]],
+    [[-61.21,road(-61.21)],[-62.07,-4.66],[-62.8,-6.24],[-65.8,-6.1],[-68.5,-6.34]],
   ];
   for(const tr of sideTrails){
     for(const [w,col] of [[.64,'#b6ae7d'],[.54,'#d7c79e'],[.42,'#e0d3b0']]){
@@ -151,18 +147,9 @@ function wharfPageMap(openLeft=false){
       ctx.stroke();
     }
   }
-  // Wide bustling 02-01 diagonal market street (河口闹市斜街) framed between riverside tavern & continuous open shops!
-  const marketStreet=[[-39.2,-.2],[-41.4,-1.5],[-44.2,-2.75],[-47.4,-4.05],[-50.8,-4.95]];
-  for(const [w,col] of [[1.38,'#b6ae7d'],[1.22,'#dccca9'],[1.04,'#e5d8b8']]){
-    ctx.beginPath();
-    for(const [x,z] of marketStreet)ctx.lineTo(x,z);
-    ctx.strokeStyle=col;
-    ctx.lineWidth=w;
-    ctx.stroke();
-  }
   // Wide 02-02/02-03 North-South market street (南北向斜街：彩楼东侧与水榭/茶棚西侧之间，马车与扛包脚夫穿行)
-  const nsStreet=[[-57.5,-.3],[-56.8,-4.2],[-55.5,-9.4]];
-  for(const [w,col] of [[2.35,'#b6ae7d'],[2.10,'#dccca9'],[1.82,'#e5d8b8']]){
+  const nsStreet=[[-57.5,-.3],[-57.14,-4.2],[-57.15,-6.53],[-56.16,-9.4]];
+  for(const [w,col] of [[2.85,'#b6ae7d'],[2.65,'#dccca9'],[2.38,'#e5d8b8']]){
     ctx.beginPath();
     for(const [x,z] of nsStreet)ctx.lineTo(x,z);
     ctx.strokeStyle=col;
@@ -170,7 +157,7 @@ function wharfPageMap(openLeft=false){
     ctx.stroke();
   }
 
-  // Main north-bank road & towpath with pebble grain matching Chapter 01.
+  // Use the same street centreline for the painted surface and steering.
   for(let i=0;i<8;i++){
     ctx.beginPath();
     for(let x=SEAM_X+.2;x>=WHARF_LEFT;x-=.12){

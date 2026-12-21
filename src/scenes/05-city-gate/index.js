@@ -16,8 +16,8 @@ export function createCityGatePoints({moatEast, gateTower, innerCamels}) {
   return [
     {
       id: 'gate-moat-bridge',
-      objects: [moatEast.bridgeGroup, moatEast.eastStallGroup].filter(Boolean),
-      anchors: [anchor(-139.55, 1.65), anchor(-135.4, 0.4)],
+      objects: [moatEast.bridgeGroup, moatEast.eastStallGroup, moatEast.westStalls?.[0]].filter(Boolean),
+      anchors: [anchor(-139.55, 1.65), anchor(-135.4, 0.4), anchor(-143.15, .95)],
     },
     {
       id: 'gate-tower',

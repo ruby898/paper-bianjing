@@ -143,13 +143,16 @@ export function buildEastNorth({stock=null,gltfScene,sharedAssets,townsfolkAsset
     addStock(stock,'round_lantern',front,materials,{x:1.68,y:.506,z:.08,scale:.94});
   }
   // Eastern bridgehead waterside shop & northwestern tiled hall framing the market square
-  placeBuilding('ne_open_shop','house',-77.85,-7.15,-.02,1.45,.58);
-  placeBuilding('ne_open_shop','house',-84.75,-6.60,.12,1.45,.58);
+  placeBuilding('ne_open_shop','house',-77.58,-7.48,-.21,1.45,.58);
+  placeBuilding('ne_open_shop','house',-84.75,-6.95,.24,1.45,.58);
 
   // Continuous north-bank waterside houses, shops, fences, willows & moored barge west of Rainbow Bridge
   // all the way to the Chapter 04 seam (-92.2) (03-00-overview.png top-left 沿岸人家).
-  placeBuilding('nb_teahouse_row','inn',-87.85,-6.45,.04,1.82,.60);
-  placeBuilding('ne_open_shop','house',-90.85,-6.65,-.03,1.45,.58);
+  placeBuilding('nb_teahouse_row','inn',-88.13,-6.59,-.06,1.82,.60);
+  placeBuilding('ne_open_shop','house',-91.01,-7.51,-.34,1.45,.58);
+  // The rear eaves step back from the tea row at the bridge approach.
+  placeBuilding('ne_open_shop','house',-81.78,-8.56,.16,1.45,.58);
+  placeBuilding('ne_open_shop','house',-86.74,-8.52,-.15,1.45,.58);
   placeBuilding('ne_bamboo_fence','fence',-86.45,-5.85,.08,1.15,.16);
   function parasol(x,z,yaw,scale,id){
     if(!stock)return placeFoldable('nb_umbrella_stall','bale',x,z,yaw,scale);

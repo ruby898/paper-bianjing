@@ -61,15 +61,23 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
   }
 
   // ---- 02-01: Bustling diagonal market street (两排敞开连廊商铺与临水酒肆夹出闹市斜街) --------
-  const riverTavern=placeBuilding('river_tavern','inn',-44.6,-1.96,-.24,1.45,.62);
-  // Cover the east pergola awning of river_tavern with its own collision box.
-  path.addBox(-44.6+1.965*Math.cos(-.24),-1.96-1.965*Math.sin(-.24),.68,.48,-.24);
-  place('oil_paper',-41.65,-.55,-.24,1.22)||placeFoldable('umbrella','bale',-41.65,-.55,-.24);
-  path.addCircle(-41.65,-.55,.22);
+  // Align the waterfront row to the changing bank, leaving two short
+  // loading alleys rather than a second road between the roofs and boats.
+  function frontage(name,x,setback,w,h){
+    const yaw=-Math.atan2(northBank(x+1)-northBank(x-1),2);
+    return placeBuilding(name,name==='river_tavern'?'inn':'house',x,northBank(x)-setback,yaw,w,h);
+  }
+  const riverTavern=frontage('river_tavern',-45.32,1.06,1.45,.62);
+  const {x:tx,z:tz}=riverTavern.position,angle=riverTavern.rotation.y;
+  path.addBox(tx+1.965*Math.cos(angle),tz-1.965*Math.sin(angle),.68,.48,angle);
+  place('oil_paper',-42.04,.06,-.24,1.22)||placeFoldable('umbrella','bale',-42.04,.06,-.24);
+  path.addCircle(-42.04,.06,.22);
+  frontage('open_shop',-48.63,1.06,1.32,.6);
+  const warehouse=frontage('warehouse',-52.24,1.02,1.42,.68);
+  frontage('street_shop',-55.02,.93,1.08,.56);
   if(stock){
-    for(const dx of [-.83,0,.83])place('piles',-44.9+dx*Math.cos(.18),1.52+dx*Math.sin(.18),-.18,1,{kind:'fence'});
-    path.addBox(-44.9,1.52,1.25,.16,-.18);
-  }else placeBuilding('revetment','fence',-44.9,1.52,-.18,1.25,.16);
+    for(const x of [-44.07,-44.9,-45.73])place('piles',x,northBank(x)-.08,-.18,1,{kind:'fence',box:[.41,.09]});
+  }else placeBuilding('revetment','fence',-44.9,northBank(-44.9)-.08,-.18,1.25,.09);
 
   // Continuous north-side open-front colonnaded shops seamlessly adjoining the twin thatched tea sheds!
   placeBuilding('tea_shed','inn',-37.65,-3.65,-.12,1.18,.58);
@@ -85,15 +93,24 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
   placeBuilding('street_shop','house',-43.2,-7.65,-.20,1.08,.56);
   placeBuilding('street_shop','house',-46.3,-8.15,-.18,1.08,.56);
 
+  // A short return behind the gate closes the court without blocking the lane.
+  placeBuilding('street_shop_tall','house',-49.48,-8.06,.15,1.18,.60);
+  placeBuilding('tea_shed','inn',-54.56,-7.97,-1.30,1.18,.58);
+
   // Outdoor dining tables & benches under/in front of the riverside tavern & thatched tea shed (门口饭桌长凳).
-  for(const [x,z,yaw,service] of [
-    [-42.75,-.34,-.24,'wide_dish'],[-44.10,-.58,-.24,'wine_ewer'],[-45.45,-.92,-.24,'bamboo_tray'],
-    [-39.32,-1.68,-.20,'tea_cup'],[-40.50,-1.96,-.20,'eating_set'],
-  ]){
+  function diningTable(x,z,yaw,service){
     const table=placeBuilding('dining_table','bale',x,z,yaw,.32,.26);
-    // Opposite the printed bowl. The crockery folds down with the table.
     addStock(stock,service,table.getObjectByName('dtbl_set'),materials,{x:-.15,y:.302,z:.12,scale:.72});
+    return table;
   }
+  // From the new through street the tavern itself is beyond reading range.
+  const tavernTables=[
+    diningTable(-43.05,-.13,-.24,'wide_dish'),
+    diningTable(-44.35,-.38,-.24,'wine_ewer'),
+    diningTable(-45.65,-.63,-.24,'bamboo_tray'),
+  ];
+  diningTable(-39.32,-1.68,-.20,'tea_cup');
+  diningTable(-40.50,-1.96,-.20,'eating_set');
 
   // Standing shop signboards (立式「王家纸马」木招牌), fortune-teller stall (算命卦摊), wheelbarrow (独轮车) & wine-jar stalls.
   placeBuilding('shop_sign','fence',-50.32,-5.92,-.28,.16,.14).userData.foldAnchor=shopC;
@@ -104,20 +121,24 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
   placeBuilding('market_stall','bale',-45.25,-4.20,-.34,.45,.20);
   placeBuilding('market_stall','bale',-48.25,-5.24,-.32,.45,.20,'pottery_shelf');
   place('hitch',-48.48,-4.23,.04,1,{radius:.075});
-  place('wine_vat',-46.10,-1.84,.2,.92,{radius:.16});
+  place('wine_vat',-46.25,-.54,.2,.92,{radius:.16});
 
-  // Grain piles on the unloading plaza + boss sitting ON grain sack pointing at porters + greeting pair!
-  const grainA=placeBuilding('grain_pile','bale',-40.20,2.15,.2,.42,.28);
-  const grainB=placeBuilding('grain_pile','bale',-41.60,1.98,-.18,.42,.28);
-  placeBuilding('grain_pile','bale',-40.88,1.46,.08,.42,.28);
+  // Low stacks follow the landing, leaving the tallyman and runners visible.
+  const grainA=placeBuilding('grain_pile','bale',-40.23,1.98,.36,.37,.4);
+  const grainB=placeBuilding('grain_pile','bale',-41.29,2.22,1.61,.37,.4);
+  if(stock){
+    for(const [x,z,yaw,scale] of [[-40.95,1.42,-.31,1.05],[-40.58,1.32,.36,1.19],[-40.19,1.29,.8,.98]]){
+      place('grain_sack',x,z,yaw,scale,{radius:.145*scale});
+    }
+  }else placeBuilding('grain_pile','bale',-40.66,1.17,1.46,.37,.4);
   const bossObj=foldActor(cloneAsset(gltfScene,'unloading_boss',materials),'patron');
-  bossObj.position.set(-41.95,.012,1.55);
-  bossObj.rotation.y=Math.PI+.15;
-  path.addCircle(-41.95,1.55,.26);
+  bossObj.position.set(-41.81,.012,1.47);
+  bossObj.rotation.y=Math.PI+.44;
+  path.addCircle(-41.81,1.47,.26);
   const greetObj=foldActor(cloneAsset(gltfScene,'greeting_pair',materials),'townsfolk');
-  greetObj.position.set(-40.65,.012,-.58);
+  greetObj.position.set(-40.65,.012,.06);
   greetObj.rotation.y=.12;
-  path.addCircle(-40.65,-.58,.30);
+  path.addCircle(-40.65,.06,.30);
   for(const [x,z,yaw] of [[-43.7,-6.4,.22],[-50.4,-6.3,.1],[-60.7,-4.9,.15]]){
     if(stock)place('wattle',x,z,yaw,1.35,{kind:'fence'});
     else if(sharedAssets && sharedAssets.getObjectByName('wattle')){
@@ -126,7 +147,7 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
   }
 
   // ---- 02-02 & 02-03: North-South Market Street (南北向斜街：东侧彩楼货栈、西侧水榭与错落茶棚铺面)
-  const warehouse=placeBuilding('warehouse','house',-51.8,-4.55,.12,1.42,.68);
+  placeBuilding('street_shop','house',-51.55,-5.25,-.24,1.08,.56);
   const cailou=placeBuilding('cailou','house',-54.1,-5.85,-1.25,.86,.30);
   placeBuilding('street_shop_tall','house',-52.6,-7.85,-1.25,1.18,.60);
   placeBuilding('umbrella','bale',-54.15,-3.55,-1.25,.32,.32,'market_parasol');
@@ -137,13 +158,19 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
     addStock(stock,'oil_jar',top,materials,{x:.24,y:.41,scale:.95});
   }
 
-  // Wide North-South street center (x ~ -56.0 .. -58.2) with mule-drawn cargo cart!
-  const wagon=placeBuilding('cargo_cart','bale',-56.8,-5.95,-1.25,.55,.32,'slatted_wagon',.8);
-  if(stock){
-    const bed=wagon.getObjectByName('slatted_wagon');
-    addStock(stock,'travel_chest',bed,materials,{x:-.28,y:.4});
-    addStock(stock,'grain_bin',bed,materials,{x:.22,y:.4,scale:.87});
-  }
+  // Axle centres step back along the diagonal street. Both horses face
+  // the lower left, with the three sack carriers crossing in front.
+  const carts=[[-56.65,-5.98,-2.59],[-56.79,-7.69,-2.32]];
+  const wagons=carts.map(([x,z,yaw],i)=>{
+    const wagon=placeBuilding('cargo_cart','bale',x,z,yaw,.53,.34,'slatted_wagon',.94);
+    if(stock){
+      const bed=wagon.getObjectByName('slatted_wagon');
+      addStock(stock,i?'grain_bin':'travel_chest',bed,materials,{x:-.26,y:.4,scale:.94});
+      addStock(stock,i?'wrapped_cargo':'grain_bin',bed,materials,{x:.21,y:.4,scale:1.02});
+      if(i)addStock(stock,'grain_sack',bed,materials,{x:.22,y:.57,scale:.95});
+    }
+    return wagon;
+  });
 
   // West side of the North-South street: staggered north-south rows from water_pavilion -> tea_shed -> open_shop -> tall shop!
   const pavilion=placeBuilding('water_pavilion','inn',-62.2,-1.94,-.18,.92,.44);
@@ -163,7 +190,7 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
   const ladder=place('ladder',-69.39,-6.82,.06,1.25,{radius:.12});
   if(ladder)ladder.getObjectByName('ladder').rotation.x=-.1;
   place('yard_bamboo',-66.89,-7.47,.35,1.45);
-  place('old_stump',-46.99,1.08,.12,.71,{radius:.1});
+  place('old_stump',-47.07,1.25,.12,.71,{radius:.1});
   // Gnarled riverside willows framing the curving tracker towpath (原画 02-03 纤道岸柳)
   for(const [name,x,z,sz,ang] of [
     ['old_willow',-64.4,-2.45,.92,-.25],
@@ -171,18 +198,18 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
   ])placeShared(name,x,z,sz,ang,.22);
 
   // Roadside resting benches placed strictly in open frontage clear of all walls!
-  for(const [x,z,yaw] of [[-41.32,-2.65,-.20],[-50.3,-3.65,.12],[-57.4,-5.45,.10],[-63.8,-4.35,.12]]){
+  for(const [x,z,yaw] of [[-41.32,-2.65,-.20],[-50.3,-3.65,.12],[-58.97,-5.84,1.3],[-63.8,-4.35,.12]]){
     placeBuilding('road_bench','bale',x,z,yaw,.46,.18);
   }
   for(const [name,id,x,z,sz,ang] of [
-    ['bale','wrapped_cargo',-46.1,-2.25,.85,.3],['bale','grain_sack',-53.4,-5.05,.9,.15],['bale','bedroll',-68.1,-6.25,.88,.1],
+    ['bale','wrapped_cargo',-46.25,-1.02,.85,.3],['bale','grain_sack',-53.4,-5.05,.9,.15],['bale','bedroll',-68.1,-6.25,.88,.1],
     ['pail','pitcher_stove',-40.8,-2.75,.95,.2],['pail','pail_staves',-45.95,-1.55,.95,.5],['pail','woven_basket',-52.8,-3.95,.95,1.1],
   ])place(id,x,z,ang,sz)||placeShared(name,x,z,sz,ang,0);
 
   // Song-style swaying wine flags / shop banners (彩布酒旗), synced to rise/fold with their host building.
   const flags=[];
   for(const [x,z,yaw,phase,host] of [
-    [-41.55,-1.18,-.20,0,riverTavern],
+    [-42.62,-.69,-.20,0,riverTavern],
     [-53.8,-6.75,.08,1.3,cailou],
     [-55.5,-6.95,.10,2.7,cailou],
     [-61.6,-4.35,.12,4.1,shopWest],
@@ -198,7 +225,7 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
   // Subtle roadside wildflowers strictly on dry land (east seam, willow roots, tea shed rear, south bank).
   for(const [x,z,sz] of [
     [-35.9,1.25,.62],[-36.4,3.75,.68],[-37.2,2.45,.58],[-38.1,3.55,.66],
-    [-39.0,-3.75,.60],[-40.6,-5.85,.64],[-46.6,.45,.62],[-49.2,.35,.58],
+    [-39.0,-3.75,.60],[-40.6,-5.85,.64],[-46.76,.24,.62],[-50.26,.21,.58],
     [-65.4,-4.05,.62],[-66.2,-4.75,.58],[-68.2,-5.25,.60],
     [-64.5,8.75,.65],[-67.4,8.25,.68],[-69.4,7.95,.62],
   ])placeShared('flowers',x,z,sz,x*1.7,0);
@@ -206,13 +233,12 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
   // ---- Reused Chapter 01 Trees, Willows, Reeds & Continuous North Margin Woodland --------------
   // Key landmark willows along the banks & market corners.
   for(const [kind,x,z,size,ang,r] of [
-    ['old_willow',-35.55,-4.35,.94,-.28,.26],
-    ['old_willow',-37.3,4.9,1.05,.3,.28],
-    ['old_willow',-38.4,3.1,.92,-.5,.26],
-    ['willow',-36.5,7.9,.95,-.4,.24],
-    ['old_willow',-46.7,1.15,.98,-.4,.26],
-    ['bank_tree',-49.3,.95,.95,.2,.24],
-    ['old_willow',-65.8,-4.35,1.05,.25,.28],
+    ['old_willow',-36.16,5.04,1.36,.3,.28],
+    ['old_willow',-37.51,3.87,1.25,-.5,.26],
+    ['willow',-35.75,6.72,.95,-.4,.24],
+    ['old_willow',-46.92,.55,1.12,-.4,.26],
+    ['bank_tree',-50.29,.62,.95,.2,.24],
+    ['old_willow',-65.8,-4.63,1.05,.25,.28],
     ['willow',-68.6,-5.85,.95,-.3,.24],
     // South bank landmark willows (no player collision needed across river).
     ['old_willow',-68.4,7.85,1.15,-.5,0],
@@ -228,14 +254,16 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
     if(path.interiorClearance(px,pz)<.20)continue;
     const kind=rand()<.28?'flowers':'copse';
     const sz=.44+rand()*.36;
-    placeShared(kind,px,pz,sz,rand()*6.28,0);
+    const yaw=rand()*6.28;
+    if(px<=-57.9 || px>=-55.65)placeShared(kind,px,pz,sz,yaw,0);
   }
   for(let x=SEAM_X-.8;x>=WHARF_LEFT+.8;x-=1.3){
     // Occasional taller accent tree in open pockets behind the shops.
     if(rand()<.28){
       const px=x+(rand()-.5)*.6;
       const pz=road(px)-2.4-rand()*3.8;
-      if(pz>-7.9 && path.interiorClearance(px,pz)>.36 && Math.abs(pz-road(px))>1.3){
+      // Keep the cart lane, its three porter tracks and the market stalls open.
+      if((px> -41 || px< -62) && pz>-7.9 && path.interiorClearance(px,pz)>.36 && Math.abs(pz-road(px))>1.3){
         const kind=rand()<.45?'flowers':(rand()<.55?'bank_tree':'fan_tree');
         const sz=kind==='flowers'?.55+rand()*.25:.62+rand()*.26;
         placeShared(kind,px,pz,sz,rand()*6.28,kind==='flowers'?0:.14*sz);
@@ -301,38 +329,51 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
   }
 
   // 02-01 docked barges + gangplank
-  const dockBoat1=addBoat('barge_dock',-42.65,4.45,.22,0);
-  addBoat('barge_dock',-40.85,6.85,.38,1.4,.022,{
+  addBoat('skiff_open',-37.29,6.62,-.74,2.95,.022,{hull:'crossing_skiff',scale:.82});
+  const dockBoat1=addBoat('barge_dock',-42.65,4.45,.22,0,.006);
+  addBoat('barge_dock',-39.52,5.64,.28,1.4,.022,{
     hull:'sculling_ferry',scale:1.14,crew:[[-.78,.18,-.11],[.29,.18,.1]],
   });
+  // Step over the raked bow, clear of the gunwale. The shore end stays
+  // fixed while the deck end follows the moored boat's small roll.
+  const landing=new T.Vector3(-39.88,.023,2.65);
+  const bow=new T.Vector3(1.68,.428,-.135),span=new T.Vector3();
   const plankRig=stock?new T.Group():cloneAsset(gltfScene,'gangplank',materials);
-  addStock(stock,'gangway',plankRig,materials,{yaw:Math.PI/2,scale:1.27});
+  const board=addStock(stock,'gangway',plankRig,materials,{yaw:Math.PI/2});
+  if(board)board.scale.x=1.11;
   const plank=foldActor(plankRig,'bale',.02);
-  // The +X end runs out from the bank to the raised foredeck.
-  plank.position.set(-41.95,stock ? .205 : .14,3.02);
-  plank.rotation.y=-1.28;
-  plank.rotation.z=stock ? .224 : -.08;
+  plank.userData.foldAnchor=dockBoat1.obj;
+  function alignGangway(){
+    span.copy(bow).applyQuaternion(dockBoat1.obj.quaternion).add(dockBoat1.obj.position).sub(landing);
+    const length=span.length();
+    plank.position.copy(landing).addScaledVector(span,.5);
+    plank.rotation.y=Math.atan2(-span.z,span.x);
+    plank.rotation.z=Math.asin(span.y/length);
+    if(board)board.scale.z=length/1.3;
+    else plankRig.scale.x=length/1.64;
+  }
+  alignGangway();
 
   // 02-02 dense moored cargo barges (properly spaced so no hulls/rudders overlap) + tall-masted barge
-  const cargoBoat=addBoat('barge_dock',-48.0,3.55,.16,.7);
-  const cargoBoat2=addBoat('barge_dock',-51.9,2.95,.13,1.9);
-  const cargoBoat3=addBoat('barge_dock',-55.2,1.85,.12,3.1);
-  addBoat('barge_dock',-49.6,5.35,.18,4.0,.022,{
+  const cargoBoat=addBoat('barge_dock',-48.0,2.89,.16,.7);
+  const cargoBoat2=addBoat('barge_dock',-51.9,2.34,.13,1.9);
+  const cargoBoat3=addBoat('barge_dock',-55.62,1.58,.05,3.1);
+  addBoat('barge_dock',-49.6,4.62,.25,4.0,.022,{
     hull:'towed_lighter',scale:1.12,crew:[[1.02,.219,.1],[.37,.219,-.1]],
   });
-  addBoat('barge_dock',-53.4,4.55,.15,2.5,.022,{
+  addBoat('barge_dock',-53.4,3.87,.07,2.5,.022,{
     hull:'mat_barge',scale:.94,crew:[[-1.15,.83,.02],[1.19,.228,-.24]],
   });
   // Exact 3-boat triangle matching original scroll 02-03/02-04:
   // 1) Large moored cargo barge directly in front of water_pavilion, under the passing towline:
-  addBoat('barge_dock',-63.2,0.85,.08,2.1);
+  addBoat('barge_dock',-63.2,0.34,.08,2.1);
   // 2) Tall-masted barge towed by the five trackers, tightly positioned so the towline is ~half as long & stays in one frame!
   const mastBoat=addBoat('barge_mast',-59.0,2.85,.10,1.1,.018);
 
   // Shore mooring posts + live short mooring ropes tying docked barges to the north bank!
   const moorings=[];
   const moorMat=new T.MeshBasicMaterial({color:0x5a4230,side:T.DoubleSide});
-  for(const [boat,px] of [[dockBoat1,-41.3],[cargoBoat,-47.3],[cargoBoat2,-50.6],[cargoBoat3,-53.9]]){
+  for(const [boat,px] of [[dockBoat1,-42.16],[cargoBoat,-47.3],[cargoBoat2,-50.6],[cargoBoat3,-53.9]]){
     const pz=northBank(px)-.22;
     const postRig=cloneAsset(gltfScene,'mooring_post',materials);
     const postObj=foldActor(postRig,'fence',.02);
@@ -340,6 +381,7 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
     path.addCircle(px,pz,.14);
     const postTie=postRig.getObjectByName('mooring_post_tie');
     const bowTie=boat.obj.getObjectByName('barge_dock_bow_tie');
+    if(boat===dockBoat1)bowTie.position.set(1.23,.45,-.50);
     if(postTie && bowTie){
       const segs=6;
       const posArr=new Float32Array(segs*12*3);
@@ -374,20 +416,27 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
     path.addCircle(-36.42,-3.38,.38);
     beasts.push({actor:teaDonkey,base:donkeyBase,phase:.4,clock:0});
 
-    // Align the draft mule precisely between the twin shafts of cargo_cart (-56.8, -5.95, yaw=-1.25).
-    const cartYaw=-1.25, cx=-56.8+.84*Math.cos(cartYaw), cz=-5.95-.84*Math.sin(cartYaw);
+    for(const [i,[x,z,yaw]] of carts.entries()){
+      const reach=stock?1.24:.9;
+      const cx=x+reach*Math.cos(yaw),cz=z-reach*Math.sin(yaw);
+      if(stock){
+        place('bridled_horse',cx,cz,yaw,1.08,{kind:'horse'}).userData.foldAnchor=wagons[i];
+      }else{
+        const horse=donkey(sharedAssets,materials,'loose',true);
+        const base=foldActor(horse.root,'horse',.043);
+        base.position.set(cx,.012,cz);
+        base.userData.foldAnchor=wagons[i];
+        base.rotation.y=Math.PI/2+yaw;
+        beasts.push({actor:horse,base,phase:2.1,clock:0});
+      }
+      // Block the space between the shafts as well as the animal.
+      const mid=(reach+.5+.45)/2;
+      path.addBox(x+mid*Math.cos(yaw),z-mid*Math.sin(yaw),mid-.44,.21,yaw);
+    }
     if(stock){
-      place('draft_mule',cx,cz,cartYaw,1.05,{kind:'horse',radius:.38});
-      place('bridled_horse',-48.85,-4.18,-2.97,1,{kind:'horse',radius:.38});
+      place('draft_mule',-48.85,-4.18,-2.97,1.05,{kind:'horse',radius:.38});
     }else{
-      const cartHorse=donkey(sharedAssets,materials,'loose',true);
-      const horseBase=foldActor(cartHorse.root,'horse',.043);
-      horseBase.position.set(cx,.012,cz);
-      horseBase.rotation.y=Math.PI/2+cartYaw;
-      path.addCircle(cx,cz,.38);
-      beasts.push({actor:cartHorse,base:horseBase,phase:2.1,clock:0});
-
-      // Led saddled horse on the upper 02-01 diagonal street (牵马人旁坐骑).
+      // Led animal by the upper street.
       const ledHorse=donkey(sharedAssets,materials,'saddle',true);
       const ledBase=foldActor(ledHorse.root,'horse',.043);
       ledBase.position.set(-48.85,.012,-4.18);
@@ -400,7 +449,7 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
   // ---- Seated Patrons, Diners & Fortune-Teller (aligned cleanly on benches, no table clipping!) -
   const seated=[];
   for(const [x,z,yaw,phase] of [
-    // 02-01 fortune-teller (unloading boss already sits on the grain sack at -41.95, 1.55)
+    // 02-01 fortune-teller beside the shops
     [-47.65,-4.82,-.20,1.6],
     // 02-01 eastern & western thatched tea sheds + front outdoor table benches (offset +0.36 along rotated bench normal)
     [-37.05,-3.22,.15,.9],
@@ -414,14 +463,14 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
     [-39.32-.36*Math.sin(-.20),-1.68-.36*Math.cos(-.20),-.20,2.0],
     [-40.50-.36*Math.sin(-.20),-1.96-.36*Math.cos(-.20),-.20,3.7],
     // 02-01 riverside tavern interior & outdoor dining table benches (north-side -0.36 bench clears main road!)
-    [-43.55,-1.63,-.15,1.4],
-    [-44.05,-1.73,.1,2.8],
-    [-44.55,-1.80,-.2,3.5],
-    [-45.05,-1.90,.15,4.6],
-    [-45.55,-2.00,-.1,5.7],
-    [-42.75-.36*Math.sin(-.24),-.34-.36*Math.cos(-.24),-.24,0.8],
-    [-44.10-.36*Math.sin(-.24),-.58-.36*Math.cos(-.24),-.24,2.2],
-    [-45.45-.36*Math.sin(-.24),-.92-.36*Math.cos(-.24),-.24,4.4],
+    [-44.08,1.32,-.15,1.4],
+    [-44.57,1.23,.1,2.8],
+    [-45.06,1.14,-.2,3.5],
+    [-45.55,1.04,.15,4.6],
+    [-46.04,.94,-.1,5.7],
+    [-43.05-.36*Math.sin(-.24),-.13-.36*Math.cos(-.24),-.24,0.8],
+    [-44.35-.36*Math.sin(-.24),-.38-.36*Math.cos(-.24),-.24,2.2],
+    [-45.65-.36*Math.sin(-.24),-.63-.36*Math.cos(-.24),-.24,4.4],
     // 02-02 & 02-03 tea shed & riverside shop patrons + 02-04 south-bank bench diners & river watcher
     [-58.8,-3.5,.2,.7],
     [-59.4,-3.55,-.15,2.4],
@@ -442,7 +491,7 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
 
   // Standing bystander beside greeting pair, horse groom, fortune-stall customer (02-01) & south-bank willow chatters (02-04).
   for(const [x,z,yaw,phase] of [
-    [-41.32,-.56,.45,1.2],
+    [-41.32,-.05,.45,1.2],
     [-47.65,-4.28,2.9,1.1],
     [-49.55,-4.02,-.3,2.5],
     [-66.5,7.85,.6,0.9],
@@ -461,28 +510,28 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
   const walkers=[];
   for(const [asset,x0,z0,x1,z1,speed,phase] of [
     // Porters unloading sacks along 02-01 gangplank/plaza (clear of grain piles & main road) & 02-02 warehouses
-    ['porter',-42.58,2.11,-42.48,1.66,.32,0],
-    ['porter',-42.53,1.12,-43.42,.92,.28,2.1],
-    ['porter',-39.35,2.45,-39.65,1.72,.26,4.0],
-    ['porter',-48.6,.35,-50.42,-2.41,.26,1.7],
-    ['porter',-55.9,-1.45,-56.5,-3.95,.28,3.1],
-    ['porter',-57.2,-1.55,-57.5,-4.05,.25,4.4],
-    ['porter',-56.5,-1.85,-57.0,-4.35,.24,1.1],
-    ['peddler',-55.6,-7.15,-55.1,-8.85,.20,2.2],
+    ['porter',-42.37,2.19,-42.36,1.52,.32,0],
+    ['porter',-42.07,1.02,-41.23,.7,.28,2.1],
+    ['porter',-39.56,2.76,-39.4,1.55,.26,4.0],
+    ['porter',-50.36,-.28,-50.43,-1.92,.26,1.7],
+    ['porter',-56.17,-2.54,-57.56,-3.15,.28,1.03],
+    ['porter',-56.92,-3.87,-58.02,-4.27,.25,1.97],
+    ['porter',-56.42,-3.18,-57.90,-3.82,.24,1.39],
+    ['peddler',-55.84,-7.44,-56.13,-8.94,.20,2.2],
     // Far-background farmer carrying shoulder pole along the northern field path behind the oxen & tea shed!
     ['peddler',-35.8,-7.25,-39.5,-7.45,.18,1.4],
     // Peddlers carrying shoulder poles along the 02-01 diagonal street centerline & 02-02 market
-    ['peddler',-41.2,-2.12,-42.98,-2.67,.22,.8],
-    ['peddler',-45.10,-3.42,-47.8,-3.95,.20,3.4],
-    ['peddler',-51.8,-2.05,-54.9,-2.46,.20,2.7],
+    ['peddler',-41.12,-2.13,-42.84,-2.67,.22,.8],
+    ['peddler',-44.95,-3.32,-47.08,-3.97,.20,3.4],
+    ['peddler',-51.23,-1.89,-53.81,-1.86,.20,1.32],
     // Strolling townsfolk along the river-mouth plaza, market lanes & stilt pavilion
-    ['townsfolk',-38.4,.5,-40.95,-.15,.20,.4],
-    ['townsfolk',-41.6,-1.45,-38.8,-1.05,.18,2.1],
-    ['townsfolk',-43.2,.35,-46.8,.15,.19,1.5],
-    ['townsfolk',-49.5,-2.85,-53.18,-3.15,.19,1.2],
-    ['townsfolk',-57.96,-2.65,-59.87,-2.91,.17,3.8],
-    ['townsfolk',-63.2,-3.55,-66.8,-3.64,.18,5.1],
-    ['townsfolk',-66.2,-5.0,-69.6,-5.15,.17,.9],
+    ['townsfolk',-38.52,.98,-40.13,.17,.20,.4],
+    ['townsfolk',-39.21,-.95,-37.35,-1.58,.18,2.1],
+    ['townsfolk',-43.72,-1.48,-46.57,-1.75,.19,1.5],
+    ['townsfolk',-49.41,-2.12,-47.63,-2.09,.19,1.2],
+    ['townsfolk',-58.37,-2.31,-59.42,-2.85,.17,3.8],
+    ['townsfolk',-63.22,-2.66,-63.9,-2.58,.18,5.1],
+    ['townsfolk',-66.6,-5.19,-68.01,-5.35,.17,.9],
   ]){
     const rig=cloneAsset(gltfScene,asset,materials);
     const obj=foldActor(rig,asset);
@@ -640,6 +689,8 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
       b.obj.rotation.x=Math.cos(time*.9+b.phase)*b.amp*.55*active;
     }
 
+    alignGangway();
+
     if(bird){
       const t=time*.83*foldOpenness(swallow);
       bird.position.set(Math.sin(t)*1.6,.37+.17*Math.cos(2*t),.46*Math.sin(2*t));
@@ -709,7 +760,7 @@ export function buildWharf({stock=null,gltfScene,sharedAssets,materials,stage,sc
   update(0,0);
 
   const points=[
-    {id:'wharf-tea',objects:[teaShed,riverTavern,grainA,grainB,dockBoat1.obj],anchors:[teaShed,riverTavern,grainA]},
+    {id:'wharf-tea',objects:[teaShed,riverTavern,...tavernTables,grainA,grainB,dockBoat1.obj],anchors:[teaShed,riverTavern,...tavernTables,grainA]},
     {id:'wharf-barge',objects:[warehouse,cailou,cargoBoat.obj,mastBoat.obj],anchors:[warehouse,cargoBoat.obj]},
     {id:'wharf-tracker',objects:[pavilion,...trackers.map(t=>t.obj),rope],anchors:[pavilion,trackers[2].obj]},
     {id:'wharf-scull',objects:[scullBoat.obj],anchors:[scullBoat.obj]},

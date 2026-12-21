@@ -67,10 +67,17 @@ class Leaf(GestureCard):
         self.name=name
         self.signs=[]
 
-    def sign(self,text,x,y,z,w,h,ink=umber,cloth=paper):
+    def sign(self,text,x,y,z,w,h,ink=umber,cloth=paper,tilt=0):
+        start=len(self.vertices)
         block(self,x,y-h/2,z,w+.046,h+.046,.048,ink)
         block(self,x,y-h/2,z+.026,w,h,.01,cloth)
-        self.signs.append((text,x,y,z+.033,w,h,ink,cloth))
+        # Rotate both layers of card and their lettering around the same centre.
+        if tilt:
+            for i in range(start,len(self.vertices)):
+                u,v,t=self.vertices[i]
+                self.vertices[i]=(u,-z+(v+z)*cos(tilt)-(t-y)*sin(tilt),
+                                  y+(v+z)*sin(tilt)+(t-y)*cos(tilt))
+        self.signs.append((text,x,y,z,w,h,ink,cloth,tilt))
 
     def finish(self):
         root=group(self.name)
@@ -80,10 +87,11 @@ class Leaf(GestureCard):
         body['foldAngle']=pi/2
         body['flatHeight']=.065
         body['wobble']=.15
-        for i,(text,x,y,z,w,h,ink,cloth) in enumerate(self.signs):
+        for i,(text,x,y,z,w,h,ink,cloth,tilt) in enumerate(self.signs):
             socket=group(self.name+'_ink_'+str(i))
             socket.parent=body
-            socket.location=(x,-z,y)
+            socket.location=(x,-z-.033*cos(tilt),y-.033*sin(tilt))
+            socket.rotation_euler.x=tilt
             socket['inscription']=text
             socket['width']=w
             socket['height']=h
@@ -294,7 +302,7 @@ def shops():
     for side in (-1,1):
         block(c,.19*side,0,0,.051,1.59,.075,wood)
         block(c,.19*side,0,0,.113,.172,.293,tile)
-    c.sign('久住王員外家',0,.91,0,.323,1.266)
+    c.sign('久住王員外家',0,.826,.014,.323,1.166)
     roof(c,0,0,.554,.263,1.6,.119)
     c.finish()
 
@@ -349,33 +357,117 @@ def shops():
 
     c=Leaf('pawn_canopy')
     house(c,2.22,1.41,3,shut=True)
+    # Split bamboo mats lashed to rafters. Keep the outer bay open to the lane.
     for x in (-1.086,1.086):
-        rod(c,(x,0,1.683),(x,.981,1.683),.028,wood)
-    for i in range(23):
-        x=-1.15+i*.1
-        rod(c,(x,1.121,.65),(x,.965,1.731),.021,oak)
-        c.panel([(x,1.12,.65),(x+.1,1.12,.65),(x+.1,.963,1.731),(x,.963,1.731)],edge)
-    block(c,0,.91,1.673,2.373,.055,.05,wood)
-    desk(c,-.21,1.263,1.32,.009)
-    for x in (-.37,.141):
-        add_person(c,x,0,.949,yaw=-1.409,coat=blue if x<0 else rust,gesture='speak')
-        block(c,x,.32,1.31,.251,.012,.187,paper)
-    for i in range(5):
-        block(c,-.745+i*.027,.32,1.33,.018,.018,.161,umber)
-    for i in range(3):
-        block(c,.651,.134*i,.912,.322,.133,.41,wood,oak)
-        block(c,.651,.134*i+.037,1.121,.056,.042,.01,gold)
-    for z in (.85,1.24):
-        block(c,-.895,.012,z,.153,.192,.164,oak)
-    for x,col in ((-.42,ochre),(.178,jade)):
-        add_person(c,x,0,1.621,1.62,col,pose='sit',gesture='speak')
-        block(c,x,0,1.621,.167,.192,.164,wood,oak)
-    block(c,.888,0,1.721,.038,1.179,.041,umber)
-    c.sign('解',.888,1.219,1.737,.331,.41)
+        rod(c,(x,0,1.86),(x,1.148,1.86),.027,wood)
+        for side in (-1,1):
+            rod(c,(x,.86,1.86),(x+side*.16,1.112,1.86),.014,oak)
+    for i in range(36):
+        x=-1.188+i*.066
+        col=[tan,'cfad76','dbbc83','d5b377'][i%4]
+        c.panel([(x,1.236,.64),(x+.066,1.236,.64),(x+.066,1.122,1.96),(x,1.122,1.96)],col)
+        rod(c,(x,1.239,.64),(x,1.125,1.96),.006,oak,n=4)
+    for i in range(6):
+        z=.71+i*.236
+        block(c,0,1.238-(z-.64)*.086,z,2.398,.012,.016,wood)
+    block(c,0,1.069,1.86,2.39,.052,.052,wood)
+    desk(c,0,1.356,1.52,0)
+    for x in (-.49,0,.48):
+        block(c,x,.311,1.34,.247,.008,.172,paper)
+        for k in range(3):
+            block(c,x+.075-k*.033,.32,1.339,.009,.003,.102,umber)
+    vessel(c,-.23,.312,1.37,.048,.093,jade)
+    for i in range(4):
+        rod(c,(-.23,.396,1.37),(-.266+i*.024,.51,1.38),.006,umber)
+    # Two clerks, three seated visitors and four listeners on the short sides.
+    for x,z,a,col,sit in [
+        (-.31,1.016,-1.32,blue,False),(.29,1.018,-1.74,rust,False),
+        (-.49,1.71,1.28,ochre,True),(-.04,1.73,1.62,jade,True),(.43,1.72,1.87,paper,True),
+        (-.83,.998,-.42,red,False),(-.93,1.414,.1,sage,True),
+        (.79,1.011,-2.64,ochre,False),(.937,1.391,-3.09,blue,True),
+    ]:
+        add_person(c,x,0,z,a,col,pose='sit' if sit else 'stand',gesture='speak' if x<0 else None)
+        if sit:
+            block(c,x,0,z,.184,.191,.183,wood,oak)
     c.finish()
 
     c=Leaf('courtyard_roof')
     house(c,2.75,1.941,3,shut=True)
+    c.finish()
+
+
+def south_corner():
+    # A leaning frame at the edge of the shop, with a square white paper inset.
+    c=Leaf('jie_board')
+    angle=-.34
+    def face(x,h,lift=0):
+        return (x,h*cos(angle)-lift*sin(angle),.24+h*sin(angle)+lift*cos(angle))
+    for x in (-.101,.439):
+        rod(c,face(x,0),face(x,1.16),.022,wood,n=4)
+        rod(c,(x,0,-.238),face(x,1.07),.019,umber,n=4)
+    for h in (.07,.94,1.09):
+        rod(c,face(-.126,h),face(.466,h),.02,oak,n=4)
+    c.panel([face(x,h) for x,h in ((-.1,.079),(.44,.079),(.44,1.082),(-.1,1.082))],'b88851')
+    c.sign('解',*face(.17,.779,.033),.314,.31,tilt=angle)
+    # Tapered staves, three dark hoops and a recessed lid.
+    for j in range(14):
+        def stave(i,h,r):
+            a=i*tau/14
+            return (-.358+r*cos(a),h,r*sin(a))
+        for h,r,top,t in [(0,.174,.31,.205),(.31,.205,.567,.169)]:
+            c.panel([stave(j,h,r),stave(j,top,t),stave(j+1,top,t),stave(j+1,h,r)],
+                    (oak,'c18c56','a67546')[j%3])
+    for h,r in [(.055,.185),(.289,.209),(.511,.183)]:
+        rod(c,(-.358,h,0),(-.358,h+.023,0),r,slate,n=14)
+    rod(c,(-.358,.546,0),(-.358,.567,0),.172,wood,n=14)
+    for j in range(-2,3):
+        block(c,-.358+j*.059,.567,0,.055,.01,.292-.049*abs(j),oak)
+    c.finish()
+
+    c=Leaf('li_stall')
+    desk(c,-.087,.085,.919,0)
+    add_person(c,-.177,0,-.192,-1.362,blue,gesture='offer')
+    # A low, shallow parasol above a counter and narrow shop board.
+    rod(c,(.117,0,-.211),(.117,1.217,-.211),.024,wood)
+    for i in range(16):
+        def rim(j,r,h):
+            a=j*tau/16
+            return (.117+r*cos(a),h,-.211+r*sin(a))
+        col=('91603c','a77547','b28251','9a6c40')[i%4]
+        c.panel([(.117,1.217,-.211),rim(i,.698,1.033),rim(i+1,.698,1.033)],col)
+        rod(c,(.117,1.22,-.211),rim(i,.7,1.033),.008,umber)
+        rod(c,rim(i,.698,1.033),rim(i+1,.698,1.033),.014,edge)
+        if i%2==0:
+            rod(c,(.117,.818,-.211),rim(i,.46,1.084),.009,oak)
+    rod(c,(.117,1.21,-.211),(.117,1.293,-.211),.071,wood,.016)
+    for i,col in enumerate((jade,tan,rust)):
+        vessel(c,-.415+.18*i,.312,.062,.067,.132+.024*(i%2),col)
+    for i in range(3):
+        rod(c,(.114+.093*i,.311,.136),(.114+.093*i,.352,.136),.026,paper,.045,10)
+    block(c,-.577,0,.275,.064,1.187,.053,wood)
+    block(c,-.577,0,.275,.221,.082,.183,slate)
+    c.sign('李家輸賣',-.577,.674,.322,.22,.888)
+    # White-robed man to the left of the counter, indicating the crossing.
+    def local(x,y,z):
+        return (-1.02+x,y,.746+z)
+    draw_body(c,local,paper,slate,hat='cap',turn=-.44,
+              head_card=c.joint('look',local(0,.46,0)))
+    for side,elbow,hand in [
+        (-1,(-.184,.413,.032),(-.303,.405,.054)),
+        (1,(.092,.336,.035),(.032,.298,.111)),
+    ]:
+        rod(c,local(side*.074,.433,0),local(*elbow),.036,paper,.028)
+        sleeve(c,local,elbow,hand,paper)
+    c.finish()
+
+    # One lead runs continuously from the donkey's cheek to the handler's palm.
+    c=Leaf('held_donkey')
+    beast(c,0,0,0,0,'9a7056','694739',1,'donkey',saddle=True)
+    add_person(c,.074,0,.268,.69,paper,gesture='greet')
+    add_person(c,.514,0,-.236,-2.19,ochre)
+    hand=(.514+.052*cos(-2.19)-.08*sin(-2.19),.269,-.236-.052*sin(-2.19)-.08*cos(-2.19))
+    rod(c,(.435,.532,-.035),(.462,.313,-.099),.007,umber)
+    rod(c,(.462,.313,-.099),hand,.007,umber)
     c.finish()
 
 
@@ -807,6 +899,7 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sunyang()
     shops()
+    south_corner()
     clinic()
     well()
     gate()
@@ -817,7 +910,7 @@ def main():
     noodle_stand()
     export_glb(OUT)
     verify_glb(OUT,['sunyang_hall','sunyang_wing','wang_lodging','wang_post',
-                    'silk_shop','yang_shop','liu_incense','pawn_canopy','courtyard_roof',
+                    'silk_shop','yang_shop','liu_incense','pawn_canopy','jie_board','li_stall','held_donkey','courtyard_roof',
                     'zhao_clinic','four_mouth_well','west_residence','barrel_cart',
                     'alley_rider','board_porter','umbrella_stall','old_elm','street_kitchen',
                     'four_horse_cart','street_wheelbarrow','street_storyteller',

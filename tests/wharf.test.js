@@ -145,11 +145,11 @@ test('小书生在第二章不会穿过纤夫、脚夫和坐姿人物',()=>{
       assert.ok(d>=.28,`小书生不应穿过纤夫 (d=${d.toFixed(3)})`);
     }
   }
-  // Walk toward the seated tallyman at (-41.1, 1.35) and tethered donkey at (-38.45, -2.35).
-  player.teleport(-40.1,1.35,-1,0);
+  // Approach the seated tallyman from the open side of the grain piles.
+  player.teleport(-41.81,.65,0,1);
   for(let i=0;i<150;i++){
-    player.update(1/60,{x:-1,z:0});
-    const d=Math.hypot(player.position.x-(-41.1),player.position.z-1.35);
+    player.update(1/60,{x:0,z:1});
+    const d=Math.hypot(player.position.x-(-41.81),player.position.z-1.47);
     assert.ok(d>=.28,`小书生不应穿过坐姿掌柜 (d=${d.toFixed(3)})`);
   }
   // Walk toward the tethered donkey right beside the eastern tea shed at (-36.42, -3.38).

@@ -4,7 +4,7 @@ import {REFLECT} from '../../paper/render/water.js';
 import {
   MARKET_SEAM_X,MARKET_LEFT,RIVER_EXIT_X,marketPaper,
   northBank,southBank,road,
-  T_JUNCTION_X,ditchCenter,ditchHalfWidth,DITCH_EAST_X,DITCH_WEST_X,DITCH_BRIDGE_X,DITCH_BRIDGE_WEST_X,
+  crossStreetX,ditchCenter,ditchHalfWidth,DITCH_EAST_X,DITCH_WEST_X,DITCH_BRIDGE_X,DITCH_BRIDGE_WEST_X,
 } from './terrain.js';
 
 const sheet={
@@ -55,6 +55,11 @@ function drawRiverBend(ctx,rand){
   ctx.restore();
 }
 
+export const ditchInk=[
+  [.15,'#a6956c'],[.09,'#8e754f'],[.03,'#cbb992'],
+  [0,'#7faea1'],[-.06,'#679a91'],[-.12,'#5b8f89'],
+];
+
 function drawDrainageDitch(ctx){
   // Organic, irregular hand-painted Song drainage ditch (不规则自然曲折浅水沟与木护坡)
   ctx.save();
@@ -77,10 +82,7 @@ function drawDrainageDitch(ctx){
     ctx.closePath();
   }
 
-  for(const [pad,col] of [
-    [.15,'#a6956c'],[.09,'#8e754f'],[.03,'#cbb992'],
-    [0,'#7faea1'],[-.06,'#679a91'],[-.12,'#5b8f89'],
-  ]){
+  for(const [pad,col] of ditchInk){
     ditchPoly(pad);
     ctx.fillStyle=col;
     ctx.fill();
@@ -164,21 +166,28 @@ function marketPageMap(openLeft=false){
 
   // Draw ALL road outer edges FIRST, then ALL inner road fills SECOND so T-junctions & plazas
   // merge seamlessly with ZERO rounded brown rings cutting across the pavement!
-  // East riverside half (x >= -108.5) is a narrower authentic Song street; west pure-land half widens.
-  const eastRoadPts=[], westRoadPts=[];
-  for(let x=MARKET_SEAM_X+.4;x>=-109.0;x-=.5)eastRoadPts.push([x,road(x)]);
-  for(let x=-108.5;x>=MARKET_LEFT-.4;x-=.5)westRoadPts.push([x,road(x)]);
+  // Tighter along the river and between the carts. Broader stretches
+  // are reserved for the workshop junction and the mansion forecourt.
+  function stretch(from,to,width){
+    const pts=[];
+    for(let x=from;x>to;x-=.2)pts.push([x,road(x)]);
+    pts.push([to,road(to)]);
+    return {pts,w0:width+.24,w1:width,col:'#e5dac0'};
+  }
   const roads=[
-    // Narrower authentic Song E-W street (no longer overly wide!)
-    {pts:eastRoadPts,w0:2.75,w1:2.25,col:'#e5dac0'},
-    {pts:westRoadPts,w0:2.90,w1:2.35,col:'#e5dac0'},
-    // 04-05 / 04-06 Continuous SW->NE Cross-Street running straight from SOUTH border -> ox-cart -> junction -> wheelwright -> NORTH border!
-    {pts:[[T_JUNCTION_X-3.8,9.6],[T_JUNCTION_X-2.3,4.2],[T_JUNCTION_X,road(T_JUNCTION_X)],[T_JUNCTION_X+0.85,-2.4],[T_JUNCTION_X+1.75,-6.0],[T_JUNCTION_X+2.55,-9.6]],w0:2.70,w1:2.20,col:'#e4d9bf'},
+    stretch(MARKET_SEAM_X+.4,-96.1,1.91),
+    stretch(-96.1,-108.8,1.32),
+    stretch(-108.8,-115.8,1.76),
+    stretch(-115.8,-125.6,1.54),
+    stretch(-125.6,MARKET_LEFT-.4,1.85),
+    {pts:Array.from({length:97},(_,i)=>{
+      const z=9.6-i*.2;
+      return [crossStreetX(z),z];
+    }),w0:1.85,w1:1.58,col:'#e4d9bf'},
     // 04-07 Mansion gate forecourt apron & open square widening
-    {pts:[[-120.0,0.5],[-122.8,-1.1],[-125.4,0.5]],w0:3.2,w1:2.65,col:'#e4d8be'},
+    {pts:[[-120.0,0.5],[-122.8,-1.1],[-125.4,0.5]],w0:2.4,w1:2.06,col:'#e4d8be'},
     {pts:[[-122.4,-1.2],[-122.4,-4.4]],w0:2.1,w1:1.65,col:'#e3d8be'},
-    // 04-08 NW city-wall cross-road passing cleanly over the 2nd small arch bridge (x = -129.6)
-    {pts:[[-129.6,3.4],[-129.6,0.7],[-129.6,-2.65],[-130.6,-6.2],[-131.6,-9.4]],w0:2.1,w1:1.65,col:'#e3d8be'},
+    {pts:[[DITCH_BRIDGE_WEST_X,3.4],[DITCH_BRIDGE_WEST_X,.7],[DITCH_BRIDGE_WEST_X,-2.65],[-129.8,-5.45]],w0:1.85,w1:1.55,col:'#e3d8be'},
   ];
   ctx.save();
   ctx.lineCap='round';ctx.lineJoin='round';

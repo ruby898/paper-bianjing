@@ -372,6 +372,20 @@ export function buildInnerCamels({
     }),
   ).filter(Boolean);
 
+  // The crowd splits around the camel train. Keep the northern walking pair clear.
+  for (const [role, x, z, yaw] of [
+    ['official_green', -150.32, -1.44, -1.28], ['scribe_scroll', -150.85, -1.38, 1.96],
+    ['merchant_cap', -150.97, -1.85, .82], ['shop_clerk', -151.66, -1.54, -.52],
+    ['citizen_ochre', -152.09, -1.27, 2.58], ['woman_teal', -152.28, -1.76, .44],
+    ['elder_cane', -149.88, 2.37, -.94], ['citizen_sage', -150.35, 2.72, 1.92],
+    ['child_boy', -150.04, 2.97, -2.56], ['fan_stroller', -150.72, 2.32, .96],
+    ['porter_pole', -151.28, 3.12, 1.6], ['woman_ochre', -152.05, 2.6, -1.8],
+    ['child_girl', -152.42, 2.42, .84], ['merchant_hat', -152.64, 3.03, 2.47],
+  ]) {
+    posedFolks.push(addPosedTownsfolk({townsfolkAssets, materials, stage, scenery: root, path,
+      role, x, z, yaw, radius: .14, scale: .95, phase: posedFolks.length * 1.61}));
+  }
+
   const activePosed = posedFolks.filter(Boolean);
 
   function update(dt = 0, motionTime = 0, playerPos) {

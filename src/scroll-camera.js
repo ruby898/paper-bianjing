@@ -44,7 +44,7 @@ function pageFrame(camera,paper){
   const corners=Array.from({length:4},()=>new T.Vector3());
   const clamp=T.MathUtils.clamp;
   const pan=(low,high)=>low>high ? (low+high)/2 : clamp(0,low,high);
-  return (focus,feet)=>{
+  return (focus,feet,gate=0)=>{
     const {left,right,top,bottom}=paper;
     const side=Math.min(feet.x-left,right-feet.x);
     const edge=Math.min(side,feet.z-top,bottom-feet.z);
@@ -56,7 +56,7 @@ function pageFrame(camera,paper){
     const pitch=Math.asin(eye.y/distance);
     const farReach=distance*tanY/Math.max(.01,Math.sin(pitch)-Math.cos(pitch)*tanY);
     const oblique=T.MathUtils.smoothstep(farReach,bottom-top-6,bottom-top+9);
-    const rim=Math.max(oblique,1-T.MathUtils.smoothstep(edge,.55,3+wide*4));
+    const rim=Math.max(oblique*(1-gate),1-T.MathUtils.smoothstep(edge,.55,3+wide*4));
     if(rim>0){
       // Face the sheet squarely at its corners, keeping the chosen distance.
       const yaw=Math.atan2(eye.x,eye.z)*(1-rim);
@@ -99,7 +99,9 @@ function pageFrame(camera,paper){
       low=Math.max(low,(south-z)/rate);
       high=Math.min(high,(north-z)/rate);
     }
-    const up=clamp(pan(low,high),minY,maxY);
+    // At the gate the tall roof occupies the upper frame. Let the far
+    // rays land on the blank mount instead of panning down to the ground.
+    const up=clamp(pan(low,high)*(1-gate),minY,maxY);
     camera.translateY(up);
 
     // The camera has no roll, so a horizontal pan preserves the new height.
@@ -162,7 +164,7 @@ export function scrollCamera(canvas,follow,controls,audio,reduced,pitchDip,paper
   const keepInside=pageFrame(camera,paper);
   const reveal=revealWindow(camera,paper);
   follow.setAssistFrame(reveal.frameEye);
-  const turn=easedAngle(), lower=easedAngle();
+  const turn=easedAngle(), lower=easedAngle(), gateView=easedAngle();
   let walkingTime=0;
   let westEdge;
   const center=new T.Vector3((paper.left+paper.right)/2,0,0);
@@ -305,21 +307,35 @@ export function scrollCamera(canvas,follow,controls,audio,reduced,pitchDip,paper
     const moving=T.MathUtils.smoothstep(walkingTime,.15,.45)*T.MathUtils.smoothstep(Math.abs(vx),.12,.84);
     const yaw=turn(-Math.sign(vx)*1.5*moving,dt,reduced.matches);
     const {x,z}=player.position;
+    // Look up the east face from the bridge, then return to the walking axis
+    // before the scholar crosses the threshold. Manual V views keep their poses.
+    const approach=T.MathUtils.smoothstep(-x,136.8,142.3)
+      * (1-T.MathUtils.smoothstep(-x,144.4,148.3))
+      * (1-T.MathUtils.smoothstep(Math.abs(z-1.35),1.55,4.6));
+    const gate=gateView(views.index===0 ? approach : 0,dt,reduced.matches)
+      * (1-T.MathUtils.smoothstep(zoom,1.08,1.7))
+      * T.MathUtils.smoothstep(pose?.distance??CONFIG.camera.distance,9,13.4);
     const dip=lower(pitchDip(x,z)*moving+(views.index===0?localDip(x,z):0),dt,reduced.matches);
-    const pitch=(pose?.pitchDeg??CONFIG.camera.pitchDeg)-dip;
+    const pitch=(pose?.pitchDeg??CONFIG.camera.pitchDeg)-dip-20*gate;
+    const frame=framing(camera.aspect,pose,zoom);
+    const fov=pose?.fov??CONFIG.camera.fov;
+    frame.distance*=1+.62*gate;
+    frame.screenUp+=.55*gate;
     // A low manual angle can project the hat past the top edge even
     // with both feet on the page. Lift only within the last few rows.
     const lift=1-T.MathUtils.smoothstep(player.position.z-paper.top,2.5,5.25);
     // Above the arched deck, sight over the upstream rail and crowd.
     const deckLift=T.MathUtils.smoothstep(player.position.y,.03,.28);
     follow.setPose({
-      ...pose,...framing(camera.aspect,pose,zoom),
-      yawDeg:(pose?.yawDeg??CONFIG.camera.yawDeg)+yaw,
-      pitchDeg:pitch+Math.max(Math.max(0,39-pitch)*lift, Math.max(0,44-pitch)*deckLift),
+      ...pose,...frame,
+      fov:fov-3.5*gate,
+      yawDeg:(pose?.yawDeg??CONFIG.camera.yawDeg)+yaw+34*gate,
+      targetHeight:2.55*gate,
+      pitchDeg:pitch+Math.max(Math.max(0,39-pitch)*lift, Math.max(0,44-pitch)*deckLift*(1-gate)),
       driftAmp:reduced.matches?0:CONFIG.camera.driftAmp,
     });
     follow.update(dt,player);
-    westEdge=keepInside(follow.target,player.position);
+    westEdge=keepInside(follow.target,player.position,gate);
     const changing=views.changing || Math.abs(target-zoom)>.01;
     reveal.update(follow.target,player.position,changing?VIEWS[views.index].cam:null,target);
   }

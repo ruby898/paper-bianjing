@@ -288,21 +288,26 @@ export function buildEastCailou({gltfScene, stock = null, sharedAssets, townsfol
     // Far north courtyard roofs behind north-bank waterside houses (spaced generously)
     ['courtyard_west', -94.0,  -8.15, -0.06, 0.92],
     ['courtyard_east', -98.8,  -8.25, -0.16, 0.90],
-    // Far south courtyard houses with wide garden gaps between them (strictly inside border!)
-    ['courtyard_east', -94.8,   8.05,  0.10, 0.92],
-    ['courtyard_west', -99.8,   7.95, -0.06, 0.92],
-    ['courtyard_east', -104.2,  7.75, -0.14, 0.90],
+    // Ridges follow the lane up to the teahouse. Side wings turn into
+    // the courtyards, so the near bank reads as joined roof groups.
+    ['courtyard_east', -94.8, 8.24, .10, .92],
+    ['courtyard_west', -96.36, 8.38, 1.32, .76],
+    ['courtyard_east', -98.91, 7.89, -.16, .93],
+    ['courtyard_west', -101.22, 7.08, -.32, 1.04],
+    ['courtyard_east', -103.39, 6.04, -.43, .87],
+    ['courtyard_west', -103.42, 8.16, 1.34, .89],
+    ['courtyard_east', -100.25, 8.91, .05, .81],
   ]) {
     if (dryLand(mx, mz) >= 0.35) {
       placeProp(asset, 'house', mx, mz, myaw, 0, msc);
-      path.addBox(mx, mz, 0.88, 0.46, myaw);
+      path.addBox(mx, mz, 1.05*msc, .54*msc, myaw);
     }
   }
   for (const [kind, tx, tz, sz, ang] of [
     // Trees placed strictly in open courtyard gaps between houses (never inside roofs!)
     ['willow',     -96.4,  -8.15, 0.88,  0.22],
-    ['old_willow', -97.3,   8.05, 0.90, -0.30],
-    ['bank_tree',  -102.0,  7.95, 0.88,  0.20],
+    ['old_willow', -97.41,  7.46, 0.86, -0.30],
+    ['bank_tree',  -102.22, 8.32, 0.88,  0.20],
   ]) {
     if (dryLand(tx, tz) >= 0.35) {
       if (stock && kind === 'bank_tree') {

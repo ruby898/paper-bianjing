@@ -10,22 +10,21 @@ function ramp(t){
   return k*k*(3-2*k);
 }
 
-// Smoothly continue the countryside main road from SEAM_X into the north-bank wharf road and towpath.
-const seamRoadZ=eastRoad(SEAM_X);
-export function road(x){
-  const u=Math.max(0,SEAM_X-x); // 0 at seam .. 41.4 at WHARF_LEFT
-  // Descend from seamRoadZ (~2.53) to north-bank plaza (~0.2), warehouse lane (~-2.4), and towpath (~-4.4).
-  const a=seamRoadZ*(1-ramp(u/7.5)) + .2*ramp(u/7.5);
-  const b=-2.45*ramp((u-9)/11);
-  const c=-1.85*ramp((u-23)/11);
-  const d=-1.15*ramp((u-29)/6.0); // curve north around the recessed river cove approaching 03-01
-  return a+b+c+d+.14*Math.sin(u*.42);
-}
+// The through street runs between the inland shops and the backs of the
+// waterside buildings. Only west of the landing does it join the towpath.
+const street=[
+  [SEAM_X,eastRoad(SEAM_X)],[-36.35,1.98],[-38.45,.28],[-40.6,-1.12],
+  [-42.65,-1.96],[-45.45,-2.52],[-48.65,-2.97],[-51.7,-2.59],
+  [-54.75,-2.44],[-57.65,-.99],[-59.85,-1.68],[-62.2,-3.19],
+  [-64.3,-3.35],[-66.6,-4.13],[-68.6,-4.73],[WHARF_LEFT,-5.34],
+];
+export function road(x){return sampleCurve(street,x);}
 
-// Bian River north bank: enters diagonally from the southeast willow corner (x = -36.8, z = 9.8)
-// and sweeps northwest past the tea shed, warehouse dock, and stilt pavilion towpath.
+// The willow landing starts at the paper edge. The water mask, ripples
+// and walking clearance all start at this same point.
+export const riverMouthX=SEAM_X-.08;
 const northPts=[
-  [-36.6,9.85],[-38.2,6.4],[-40.5,3.4],[-43.8,2.15],[-48.0,1.45],
+  [riverMouthX,9.85],[-35.94,7.33],[-36.92,5.51],[-38.65,4.23],[-40.5,3.4],[-43.8,2.15],[-48.0,1.45],
   [-53.5,.55],[-59.2,-.45],[-64.2,-1.55],[-67.5,-2.65],[-70.4,-4.15],
 ];
 

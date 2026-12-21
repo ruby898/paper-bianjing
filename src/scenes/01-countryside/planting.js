@@ -13,7 +13,7 @@ export const houses=[
 
 // Keep the original sampling mask independent of the extension.
 const oldHouses=houses.slice();
-houses.push([-29.93,-.26,.08],[-27.77,-.36,-.10],[3.15,-5.55,-.14,false,.82]);
+houses.push([-29.97,-.38,.24],[-27.98,-.78,-.22,false,.87],[3.15,-5.55,-.14,false,.82]);
 // Preserve the clearing between the bridge and the roadside shop.
 const clearings=[...oldHouses,[-5.13,-2.54],[-11.51,-3.42]];
 // Keep the original meadow mask when sampling. A change in one village
@@ -102,8 +102,8 @@ export const well=[-31.55,-1.42];
 export const farmHut=[-32.82,-5.75,.04,1.01];
 export const cattle=[[-33.39,-4.27,.96],[-32.31,-4.63,-.78]];
 export const stoneLog=[-31.29,-4.79,-.61];
-export const walls=[[-29.85,.92,.06,2.02],[-27.84,.82,.045,1.96]];
-export const hedges=[[-30.86,.58,1.58,.72],[-26.82,.46,1.48,.80],[-26.74,-.56,1.54,.86]];
+export const walls=[[-29.85,.83,.11,2.02],[-27.91,.59,.15,1.93]];
+export const hedges=[[-30.86,.58,1.58,.72],[-26.97,.12,1.48,.68],[-26.92,-.61,1.54,.78]];
 // Tagged by type for both reading and collision. Positive z is the near side.
 const oldWillows=[
   [-18.94,-1.38,.86,.18],[-19.43,road(-19.43)+2.78,.93,.32],
@@ -112,8 +112,10 @@ const oldWillows=[
   [-24.35,road(-24.35)-.97,.83,2.86],[-25.45,road(-25.45)+2.27,.68,3.47],
   [-19.85,-4.76,.78,-.45],[-23.07,-6.31,.63,2.94],
   [-28.32,-6.02,.61,.28],[-29.93,-6.31,.72,3.08],
-  [-33.99,-4.82,.87,-.38],[-31.61,-5.76,.76,3.24],
-  [-33.32,1.74,.68,-.25],[-25.28,-1.81,.59,-.31],
+  [-31.61,-5.76,.76,3.24],
+  [-32.87,1.34,.75,-.25],[-25.28,-1.81,.83,-.31],
+  [-34.71,4.62,1.34,.26],[-33.89,5.41,1.05,2.41],
+  [-27.66,-1.97,.8,.28],[-24.79,-3.04,.81,-.26],
 ];
 
 // Only the margins are populated procedurally. Keep a stable layout regardless
@@ -189,11 +191,18 @@ for(const tree of [
   ['bank_tree',-14.68,2.66,.83,.29],['willow',-16.59,3.02,.8,-.27],
   ['copse',-15.38,-6.23,.72,-.41],['copse',-14.84,-6.01,.75,-.12],
 ])plants.push(tree);
+// From the calf towards the tea shed, the trunks recede behind one another.
+export const farmTrees=[
+  ['slender_tree',-34.03,-4.13,1.13,-.32],
+  ['bank_tree',-34.52,-5.10,1.06,.38],
+  ['slender_tree',-35.04,-6.14,.98,.61],
+];
+plants.push(...farmTrees);
 for(const site of oldWillows)plants.push(['old_willow',...site]);
 for(const [x,z,s,yaw] of [
   [-20.68,-2.59,.91,.69],[-22.51,-2.41,.57,-.98],
   [-23.94,-2.96,.68,.37],
-  [-34.46,-6.56,.72,.15],[-30.9,1.22,.71,.37],
+  [-30.9,1.22,.71,.37],
   [-31.29,5.18,.65,.29],[-26.87,4.26,.67,-.52],
   [-20.28,6.81,.72,.47],[-32.13,6.67,1,.7],[-18.3,3.18,.81,.38],
 ])plants.push(['slender_tree',x,z,s,yaw]);
@@ -213,6 +222,7 @@ export function arrange(cut){
 
 export const yardProps=[
   // [asset, x, z, yaw, width radius, depth radius, scale]
+  ['grazing_pony',-34.91,-3.85,-2.76,.5,.14,1.13],
   ['load_donkey',-7.46,-2.15,2.93,.33,.19,.84],
   ['millstone',-13.31,-3.24,.31,.23,.19,.8],
 ];

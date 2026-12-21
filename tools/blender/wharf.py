@@ -690,6 +690,38 @@ def build_barge(name, length=3.45, width=1.02, has_mast=False, has_oar=False):
             r.location = (rx, ry, -.20)
 
 
+def tied_bale(card, center, size, cloth, pitch=0, yaw=0):
+    # Cut octagonal folds at the corners and pinch the cloth at both lashings.
+    x, y, z = center
+    length, height, depth = size
+
+    def vertex(u, v, w):
+        a, b, d = u * length / 2, v * height / 2, w * depth / 2
+        a, b = a*cos(pitch) - b*sin(pitch), a*sin(pitch) + b*cos(pitch)
+        return (x + a*cos(yaw) + d*sin(yaw), y + b, z - a*sin(yaw) + d*cos(yaw))
+
+    corners = [(-.55, 1), (.59, 1), (.96, .67), (1, -.54),
+               (.63, -1), (-.6, -1), (-1, -.65), (-1, .62)]
+    last = None
+    for u, r, shade in [(-1, .63, sack_dark), (-.84, .96, cloth),
+                        (-.58, 1, cloth), (-.50, .95, '805531'),
+                        (0, 1.04, cloth), (.50, .95, cloth),
+                        (.58, 1, '805531'), (.84, .94, cloth), (1, .58, cloth)]:
+        ring = [vertex(u, v*r, w*r) for v, w in corners]
+        if last is None:
+            card.panel(ring[::-1], sack_dark)
+        else:
+            for j in range(8):
+                card.panel([last[j-1], last[j], ring[j], ring[j-1]], shade)
+        last = ring
+    card.panel(last, sack_dark)
+    # Pleats converge at the folded ends.
+    for sign in (-1, 1):
+        for v in (-.46, .46):
+            card.panel([vertex(sign, v, -.44), vertex(sign, v*.68, .4),
+                        vertex(sign*1.09, 0, 0)], cloth)
+
+
 # ---- 9. Slotted-Card Figures (按 actors.py 标准制作的人物纸偶：躯干+衣袖+双面头+双腿) ---------
 def make_slotted_figure(name, coat_col, lean=.0, carry_sack=False, carry_pole=False, sitting=False, standing=False, rope_hook=False):
     root = group(name)
@@ -704,13 +736,8 @@ def make_slotted_figure(name, coat_col, lean=.0, carry_sack=False, carry_pole=Fa
     face['facing']=pi
 
     if carry_sack:
-        # Slim tied hemp grain sack resting snugly on the back below the head.
-        sx, sy, sw, sh, sd = .102 - lean * .4, .30, .065, .135, .072
-        body.panel([(sx - sw, sy, -sd), (sx + sw, sy, -sd), (sx + sw, sy, sd), (sx - sw, sy, sd)], sack_dark)
-        body.panel([(sx - sw, sy + sh, -sd), (sx + sw, sy + sh, -sd), (sx + sw, sy + sh, sd), (sx - sw, sy + sh, sd)], sack_col)
-        for s in (-1, 1):
-            body.panel([(sx - sw, sy, s * sd), (sx + sw, sy, s * sd), (sx + sw, sy + sh, s * sd), (sx - sw, sy + sh, s * sd)], sack_col)
-            body.panel([(sx + s * sw, sy, -sd), (sx + s * sw, sy, sd), (sx + s * sw, sy + sh, sd), (sx + s * sw, sy + sh, -sd)], sack_dark)
+        # The leading end clears the head while both hands brace the lower strap.
+        tied_bale(body, (.046, .45, 0), (.36, .176, .216), 'c9ac7a', pitch=-1.09)
     if carry_pole:
         pole=Card()
         pole.profile(stroke([(-.46,-.04),(0,0),(.46,-.04)],.022),bamboo,.016)
@@ -737,7 +764,7 @@ def make_slotted_figure(name, coat_col, lean=.0, carry_sack=False, carry_pole=Fa
     # 2. Two Separate Sleeves / Arms (raises up to steady sack, forward to pull rope, or hangs naturally)
     for side, sy in (('l', .082), ('r', -.082)):
         arm = Card()
-        wrist=(.079,-.064,0) if carry_sack else (-.118,-.049,0) if rope_hook else (-.021,-.142,0)
+        wrist=(.11,-.065,-sy*.32) if carry_sack else (-.118,-.049,0) if rope_hook else (-.021,-.142,0)
         if carry_pole and side=='r':
             wrist=(-.132,.032,0)
         sleeve(arm,lambda x,y,z:(x,y,z),(0,0,0),wrist,coat_col)
@@ -878,19 +905,16 @@ def build_props_and_trees():
     ob.parent = gp
     ob.rotation_euler.x = pi / 2
 
-    # Grain sack pile (fuller 3D mound of stacked grain sacks for 02-01 unloading plaza)
+    # Low rows of tied goods with a few bundles laid crosswise on top.
     pile = group('grain_pile')
     h = hinges(pile, 'grain_')
-    for idx, (z, col) in enumerate(((.24, sack_col), (.08, 'bfa678'), (-.08, sack_col), (-.24, sack_dark))):
+    for idx, (x, z, yaw) in enumerate([(-.21, .01, 1.62), (.206, -.01, 1.51)]):
         c = Card()
-        c.profile(oval(-.24, .14, .17, .14), col, .034)
-        c.profile(oval(0, .14, .17, .14), sack_dark, .034)
-        c.profile(oval(.24, .14, .17, .14), col, .034)
-        c.profile(oval(-.12, .29, .17, .13), 'd6c298', .034)
-        c.profile(oval(.14, .29, .16, .13), col, .034)
-        if idx in (1, 2):
-            c.profile(oval(0, .42, .16, .12), 'dfd0aa', .034)
-        h(c, f'layer{idx}', 0, z, 0, delay=.08 + idx * .04)
+        for j, shade in enumerate(('b79764', 'd4b581', 'c7a471')):
+            tied_bale(c, ((j-1)*.022, .083, (j-1)*.197), (.346, .16, .193), shade, yaw=.042*(j-1))
+        if not idx:
+            tied_bale(c, (.01, .236, -.04), (.385, .145, .214), 'dec495', yaw=1.49)
+        h(c, f'layer{idx}', x, z, yaw, delay=.08 + idx * .04)
 
     # Open-frame riverfront timber balustrade / revetment (镂空木护岸栏杆，取代实心深棕锯条)
     rev = group('revetment')
@@ -1048,28 +1072,17 @@ def build_props_and_trees():
     # 02-01 Unloading boss sitting ON a grain sack, arm stretched out pointing at porters (坐粮袋指点老板)
     boss = group('unloading_boss')
     c = Card()
-    # Plump grain sack seat (crossed cards for 3D fullness from every view)
-    c.profile(oval(0, .14, .22, .14), sack_col, .055)
-    c.profile(oval(-.18, .12, .14, .11), sack_dark, .048)
-    first = len(c.vertices)
-    c.profile(oval(0, .14, .18, .13), sack_col, .045)
-    c.turn(first, pi / 2, 0)
-    # Seated bearded boss leaning forward in brown robe (slotted cross-cards + waist sash)
-    c.profile([(-.08, .22), (.08, .22), (.05, .48), (-.10, .48)], '7d583c', .022)
-    for s in (-1, 1):
-        print_line(c, (-.08, .31), (.07, .31), .024, bark, .015 * s)
-    c.profile(oval(-.04, .55, .055, .062), skin, .020)
-    c.profile([(-.10, .56), (.02, .56), (.03, .61), (-.09, .61)], hair, .022, edge_color=hair_edge)
-    first = len(c.vertices)
-    c.profile([(-.075, .22), (.075, .22), (.065, .48), (-.065, .48)], '7d583c', .018)
-    c.profile(oval(0, .55, .050, .058), skin, .018)
-    c.profile([(-.052, .56), (.052, .56), (.054, .61), (-.054, .61)], hair, .020, edge_color=hair_edge)
-    c.turn(first, pi / 2, -.02)
-    # Extended pointing arm reaching forward (-X) toward the grain porters!
-    c.profile([(-.04, .42), (-.26, .45), (-.26, .40), (-.04, .36)], '7d583c', .018)
-    c.profile(oval(-.28, .425, .024, .022), skin, .018)
-    # Seated legs tucked on sack
-    c.profile([(-.14, .22), (.02, .22), (-.06, .04), (-.16, .04)], '483e39', .020)
+    tied_bale(c, (.034, .094, 0), (.35, .18, .25), 'b79564')
+    draw_body(c, lambda x,y,z: (-z,y,x), '855239', '483e39',
+              seated=True, shoulder=.437, lean=.048, hat='cap', bearded=True)
+    sleeve(c, lambda x,y,z: (x,y,z), (-.036,.414,-.079), (-.265,.44,-.088), '855239')
+    sleeve(c, lambda x,y,z: (x,y,z), (-.036,.414,.079), (-.112,.286,.086), '855239')
+    for side in (-1, 1):
+        first = len(c.vertices)
+        trouser_leg(c, .205, True)
+        for i in range(first, len(c.vertices)):
+            x, y, z = c.vertices[i]
+            c.vertices[i] = (x-.042, y+side*.042, z+.205)
     ob = c.export('unloading_boss_body')
     ob.parent = boss
 
@@ -1121,7 +1134,7 @@ build_barge('barge_mast', length=3.80, width=1.08, has_mast=True)
 build_barge('barge_scull', length=3.20, width=.94, has_oar=True)
 build_props_and_trees()
 
-make_slotted_figure('porter', '5c7c7b', lean=.07, carry_sack=True)
+make_slotted_figure('porter', '5c7c7b', lean=.126, carry_sack=True)
 make_slotted_figure('tracker', 'b88b54', lean=.12, rope_hook=True)
 make_slotted_figure('peddler', '6d7c63', lean=.03, carry_pole=True)
 make_slotted_figure('patron', '8a6045', sitting=True)

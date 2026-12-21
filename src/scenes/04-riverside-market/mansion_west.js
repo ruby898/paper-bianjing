@@ -1,3 +1,5 @@
+import {yieldToReader} from '../../paper/actors/rhythm.js';
+import {spawnTownsfolk} from '../../paper/actors/townsfolk.js';
 import {carriedSedan} from '../../paper/actors/sedan.js';
 import {addStock, placeStock} from '../../paper/actors/stock.js';
 import * as T from 'three';
@@ -13,6 +15,46 @@ import {
   MARKET_LEFT,
   road,
 } from './terrain.js';
+
+// A single northbound crossing. Keep the shoulder, hand and carrying pole together
+// while the feet follow the boards. Nothing resets when the reader turns back.
+function bridgePorter({townsfolkAssets,materials,stock,stage,root,path},bridge,yaw) {
+  if (!townsfolkAssets?.getObjectByName('porter_pole')) return null;
+  const actor = spawnTownsfolk(townsfolkAssets, materials, 'porter_pole', {scale: .96});
+  const person = actor.root;
+  const pole = person.getObjectByName('porter_pole_bamboo');
+  pole.scale.set(1.3, 1.25, 1.86);
+  for (const load of pole.children) {
+    // Cancel the bamboo's length scaling on the baskets, keeping both rims round.
+    load.scale.set(1 / pole.scale.x, 1.34, 1 / pole.scale.z);
+    const basket = addStock(stock, 'woven_basket', load, materials, {y: -.219, scale: .72});
+    if (basket) basket.scale.y /= pole.scale.y * load.scale.y;
+  }
+  person.rotation.y = Math.PI + yaw;
+  person.userData.foldAnchor = bridge;
+  const radius = .14;
+  let distance = 0;
+  function update(dt, time, reader) {
+    const open = foldOpenness(person);
+    const pos = person.position;
+    const nearby = reader && Math.hypot(reader.x - pos.x, reader.z - pos.z) < 3.7;
+    const active = nearby && open > .98 && !person.userData.foldStage?.overview;
+    const free = active ? yieldToReader(pos,reader,0,-1,radius) : 0;
+    const pace = free * T.MathUtils.smoothstep(1.38 - distance, 0, .25);
+    distance = Math.min(1.38, distance + dt * .31 * pace);
+    const z = DITCH_Z + .21 - distance;
+    const x = DITCH_BRIDGE_WEST_X + .285 + (z - DITCH_Z) * Math.tan(yaw);
+    pos.set(x, path?.heightAt?.(x,z) ?? .012, z);
+    actor.pose(1.4 + distance * Math.PI * 2 / .66, pace, time, open);
+    actor.body.rotation.y += .39;
+    actor.head.rotation.y -= .32;
+  }
+  update(0,0,null);
+  root.add(person);
+  stage.add(person, 'townsfolk', false);
+  path.addDynamicCircle(() => person.position, radius);
+  return update;
+}
 
 function cloneAsset(source, name, materials) {
   const src = source.getObjectByName(name);
@@ -91,29 +133,29 @@ export function buildMansionWest({gltfScene, stock = null, sharedAssets, townsfo
   const mansionHorse = mansionGate.rig.getObjectByName('mansion_gate_horse');
   const mansionSleeper = mansionGate.rig.getObjectByName('mansion_gate_sleeper');
 
+  let westBridgeWalker;
   for(const {x,yaw} of ditchBridges){
-    const {rig}=placeAsset('ditch_bridge','bale',x,DITCH_Z,{
+    const {rig,obj}=placeAsset('ditch_bridge','bale',x,DITCH_Z,{
       yaw,flatHeight:.018,delay:x===DITCH_BRIDGE_WEST_X ? .08 : .06,
     });
+    if(x===DITCH_BRIDGE_WEST_X){
+      westBridgeWalker=bridgePorter({townsfolkAssets,materials,stock,stage,root,path},obj,yaw);
+    }
     if(stock){
       const planks=rig.getObjectByName('ditch_bridge_body');
       planks.geometry=stock.getObjectByName('foot_planks').geometry;
       planks.userData.prototypeId='foot_planks';
     }
   }
-  const westBridgeWalker = addPosedTownsfolk({
-    townsfolkAssets, materials, stage, scenery: root, path,
-    role: 'porter_pole', x: DITCH_BRIDGE_WEST_X + 0.89, z: DITCH_Z - 0.56, yaw: Math.PI * 0.92, radius: 0.16, phase: 1.4,
-  });
   // ---- 04-07: Enclosed Courtyard Ring Opposite Mansion Gate (官府对面合院一圈瓦房 + 院中大树) ----
   // Street-facing north wing of the courtyard compound
-  placeAsset('south_flag_shops', 'house', -122.5, 5.15, {
-    yaw: 0.0,
+  placeAsset('south_flag_shops', 'house', -122.67, 4.39, {
+    yaw: -0.09,
     delay: 0.04,
     box: [2.85, 0.85],
   });
 
-  const wineFlagAsset = placeAsset('wine_flag', 'bale', -122.5, 4.05, {
+  const wineFlagAsset = placeAsset('wine_flag', 'bale', -122.57, 3.26, {
     yaw: 0.05,
     delay: 0.10,
     circle: 0.22,
@@ -122,7 +164,7 @@ export function buildMansionWest({gltfScene, stock = null, sharedAssets, townsfo
   const wineFlagBanner = wineFlagAsset.rig.getObjectByName('wine_flag_banner');
 
   // ---- 04-08: North-Lane Westbound Dual-Sedan Procession (refined black_sedan + articulated bearers!)
-  // Keep the west bridge landing clear, including the horse's nose and swishing tail.
+  // Keep the bank path clear, including the horse's nose and swishing tail.
   const sedanX = -125.93;
   const horseX = sedanX - 2.32;
   const chairs=[];
@@ -252,18 +294,21 @@ export function buildMansionWest({gltfScene, stock = null, sharedAssets, townsfo
     box: [0.62, 0.38],
   });
 
-  placeAsset('west_edge_awning', 'inn', -131.55, -1.25, {
-    yaw: 0.0,
+  placeAsset('west_edge_awning', 'inn', -131.12, -1.42, {
+    yaw: 0.33,
     delay: 0.11,
     box: [0.58, 0.44],
   });
 
   // ---- 04-08: NW City-Wall Pig Alley, NE Ancient Willows & SW/SE Foreground -------------------
-  const nwPigAlley = placeAsset('nw_pig_alley', 'house', -130.4, -5.25, {
+  const nwPigAlley = placeAsset('nw_pig_alley', 'house', -130.12, -5.63, {
     yaw: 0.0,
     delay: 0.06,
     box: [1.55, 1.15],
   });
+  // The back lane faces the second bridge, behind the drovers' court.
+  placeStock(stock,'yard_cottage',{stage,materials,path,x:-130.38,z:-8.42,
+    yaw:-.07,scale:1.25,kind:'house',box:[.95,.61]});
   let alleyPigs = nwPigAlley.rig.getObjectByName('nw_pig_alley_pigs');
   if (stock) {
     // Preserve the original animated group pivot and the standoff from the willow.
@@ -284,8 +329,8 @@ export function buildMansionWest({gltfScene, stock = null, sharedAssets, townsfo
     yaw: 0, delay: .05, box: [1.45,.55],
   });
 
-  placeAsset('south_west_foreground', 'house', -128.9, 5.65, {
-    yaw: 0.0,
+  placeAsset('south_west_foreground', 'house', -128.97, 5.53, {
+    yaw: 0.13,
     delay: 0.04,
     box: [2.85, 0.95],
   });
@@ -370,7 +415,7 @@ export function buildMansionWest({gltfScene, stock = null, sharedAssets, townsfo
     const sedanActive = foldOpenness(sedansGroup);
     for(const chair of chairs)chair.pose(motionTime,sedanActive);
     for (const p of sedanEntourage) p.update(dt, motionTime);
-    if (westBridgeWalker) westBridgeWalker.update(dt, motionTime, playerPos);
+    westBridgeWalker?.(dt, motionTime, playerPos);
     if (sedanLeadHorse) {
       const hActive = foldOpenness(sedanLeadHorse.root);
       sedanLeadHorse.pose(0, 0, motionTime * hActive);

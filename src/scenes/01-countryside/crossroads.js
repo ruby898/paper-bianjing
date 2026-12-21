@@ -193,7 +193,7 @@ export function crossroads(stage,assets,materials,scenery,village,stock){
   }
 
   const near=party('near',Array.from({length:11},(_,i)=>{
-    const x=-32.02+i*.68;
+    const x=-33.04+i*.68;
     return [x,road(x)-.29+.42*Math.sin((x+29.8)*.91)];
   }),[
     [.48,walk('farmer'),.88],[1.36,mount('rider'),.94],[2.47,walk('guide',true),.86],

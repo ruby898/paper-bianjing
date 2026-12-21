@@ -781,6 +781,9 @@ test('整页覆盖边框，柳林、农事、岔路、轿队都能读画，两�
   assert.ok(grove.objects.length>=8 && farm.objects.length>=6);
   assert.ok(near.objects.filter(o=>o.getObjectByName('saddle_body')).length===2);
   const chair=far.objects.find(o=>o.getObjectByName('branch_litter'));
+  const guide=near.objects[2].position;
+  assert.ok(near.objects[0].position.x-paper.left<3.5,'近路行旅起步时已靠近码头河口');
+  assert.ok(chair.position.z<guide.z && guide.distanceTo(chair.position)<9,'远路轿队与近路行旅同处一段岔路');
   assert.equal(chair.getObjectsByProperty('name','bearer').filter(o=>o.isGroup).length,2);
   update(.05,0,player.position);
   assert.equal(near.travel+far.travel,0);

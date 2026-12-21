@@ -48,10 +48,10 @@ function sampleCurveDesc(pts, x) {
 // Receives the Ch04 drainage ditch at (GATE_SEAM_X, DITCH_Z = -2.65), widens into a gentle curved
 // basin north of the bridge, and sweeps in a graceful NW arc toward the north flank of the city wall.
 const moatEastPts = [
-  [-10.2, -146.2],
-  [-7.2,  -142.4],
-  [-4.6,  -139.2],
-  [-2.2,  -137.5],
+  [-10.2, -140.5],
+  [-7.2,  -138.34],
+  [-4.6,  -137.52],
+  [-2.2,  -137.26],
   [ 0.4,  -137.7],
   [ 2.4,  -137.4],
   [ 6.0,  -136.5],
@@ -59,10 +59,10 @@ const moatEastPts = [
 ];
 
 const moatWestPts = [
-  [-10.2, -150.2],
-  [-7.2,  -147.2],
-  [-4.6,  -144.6],
-  [-2.2,  -142.9],
+  [-10.2, -145.5],
+  [-7.2,  -143.45],
+  [-4.6,  -142.75],
+  [-2.2,  -142.35],
   [ 0.4,  -142.0],
   [ 2.4,  -141.5],
   [ 6.0,  -140.7],
@@ -71,6 +71,7 @@ const moatWestPts = [
 
 export function moatEastBank(z) { return sampleCurve(moatEastPts, z); }
 export function moatWestBank(z) { return sampleCurve(moatWestPts, z); }
+export function westLaneX(z) { return moatWestBank(z) - 2.17; }
 
 // ---- Flat Timber Moat Bridge Contract (护城河平桥) ---------------------------------------------
 export const MOAT_BRIDGE_CENTER = {x: -139.55, z: 1.65};
@@ -119,12 +120,20 @@ export function wallCenterX(z) {
   return GATE_CENTER.x + GATE_WALL_SLOPE * (z - GATE_CENTER.z);
 }
 
+// The feeder, its painted banks and the walkable shore share the same outline.
+export function feederZ(x) {
+  return DITCH_Z - 1.22 * ramp((GATE_SEAM_X - x) / 4.4);
+}
+
+export function feederHalfWidth(x) {
+  return .22 + .58 * ramp((GATE_SEAM_X - x - 2.75) / 2.8);
+}
+
 export function dryLand(x, z) {
-  // East-west feeder ditch joining Ch04 drainage ditch to the moat east bank
-  if (x <= GATE_SEAM_X + 0.1 && x >= moatEastBank(z) - 0.2 && Math.abs(z - DITCH_Z) < 0.24) {
-    return -(0.24 - Math.abs(z - DITCH_Z));
+  let dEast = x - moatEastBank(z);
+  if (x <= GATE_SEAM_X + .1 && dEast >= -.2) {
+    dEast = Math.min(dEast, Math.abs(z - feederZ(x)) - feederHalfWidth(x));
   }
-  const dEast = x - moatEastBank(z);
   const dWest = moatWestBank(z) - x;
   return Math.max(dEast, dWest);
 }
@@ -216,7 +225,8 @@ export function createCityGatePath() {
   function surfaceAt(x, z) {
     if (onMoatBridge(x, z, 0)) return 'bridge';
     if (dryLand(x, z) < 0) return 'water';
-    return nearRoad(x, z) ? 'path' : 'grass';
+    const alongShops = z >= -6.9 && z <= 1.1 && Math.abs(x - westLaneX(z)) <= .63;
+    return nearRoad(x, z) || alongShops ? 'path' : 'grass';
   }
 
   function pick(x, z) {

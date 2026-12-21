@@ -1,13 +1,14 @@
 import * as T from 'three';
 import {mulberry32} from '../../paper/core/rng.js';
+import {ditchInk} from '../04-riverside-market/landscape.js';
 import {REFLECT} from '../../paper/render/water.js';
-import {DITCH_Z} from '../04-riverside-market/terrain.js';
 import {
   GATE_SEAM_X,
   GATE_LEFT,
   gatePaper,
+  feederZ, feederHalfWidth,
   moatEastBank,
-  moatWestBank,
+  moatWestBank, westLaneX,
   road,
   wallCenterX,
 } from './terrain.js';
@@ -36,25 +37,18 @@ function drawMoatWater(ctx, rand) {
 
   // Feeder ditch connecting Ch04's western drainage ditch with a soft flared organic mouth into the moat bay
   const feederEastX = GATE_SEAM_X + 0.25;
-  const feederWestX = moatEastBank(DITCH_Z) - 0.55;
+  const feederWestX = moatEastBank(feederZ(GATE_SEAM_X - 5)) - 0.55;
   function feederPoly(pad) {
     ctx.beginPath();
-    const steps = 20;
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const x = feederWestX + (feederEastX - feederWestX) * t;
-      const flare = 0.58 * Math.pow(1 - t, 2.4);
-      const hw = 0.22 + flare + pad;
-      const cz = DITCH_Z - 0.14 * (1 - t) + 0.08 * Math.sin(t * Math.PI);
-      i ? ctx.lineTo(x, cz - hw) : ctx.moveTo(x, cz - hw);
-    }
-    for (let i = steps; i >= 0; i--) {
-      const t = i / steps;
-      const x = feederWestX + (feederEastX - feederWestX) * t;
-      const flare = 0.58 * Math.pow(1 - t, 2.4);
-      const hw = 0.22 + flare + pad;
-      const cz = DITCH_Z - 0.14 * (1 - t) + 0.08 * Math.sin(t * Math.PI);
-      ctx.lineTo(x, cz + hw);
+    const steps = 36;
+    for (const side of [-1, 1]) {
+      for (let i = 0; i <= steps; i++) {
+        const t = side < 0 ? i / steps : 1 - i / steps;
+        const x = feederWestX + (feederEastX - feederWestX) * t;
+        const z = feederZ(x) + side * Math.max(0, feederHalfWidth(x) + pad);
+        if (side < 0 && !i) ctx.moveTo(x, z);
+        else ctx.lineTo(x, z);
+      }
     }
     ctx.closePath();
   }
@@ -67,7 +61,14 @@ function drawMoatWater(ctx, rand) {
     moatPath(depth);
     ctx.fillStyle = ink;
     ctx.fill();
-    feederPoly(-depth * 0.65);
+  }
+  // Match both the bank widths and pigment at the chapter seam.
+  for (const [pad, ink] of ditchInk) {
+    const wash = ctx.createLinearGradient(feederWestX, 0, feederWestX + 1.15, 0);
+    wash.addColorStop(0, ink + '00');
+    wash.addColorStop(.65, ink);
+    feederPoly(pad);
+    ctx.fillStyle = wash;
     ctx.fill();
   }
 
@@ -144,6 +145,11 @@ function gatePageMap(openLeft = false) {
   for (let x = GATE_SEAM_X + 0.4; x >= GATE_LEFT - 0.4; x -= 0.4) mainPts.push([x, road(x)]);
   const roads = [
     {pts: mainPts, w0: 3.15, w1: 2.60, col: '#e5dac0'},
+    {pts: Array.from({length: 41}, (_, i) => {
+      const z = 1.1 - i * .2;
+      return [westLaneX(z), z];
+    }), w0: 1.52, w1: 1.25, col: '#e4d8be'},
+    {pts: [[-133,.65],[-133.65,-1.35],[-135.6,-2.55]], w0: 1.55, w1: 1.31, col: '#e4d8be'},
     // Inner-city north tax-office forecourt apron
     {pts: [[-151.2, 0.75], [-153.2, -1.6], [-155.8, -1.6]], w0: 2.8, w1: 2.3, col: '#e3d8be'},
   ];

@@ -120,8 +120,37 @@ test('码头实装共享船具及摊货，后排新船不搁浅，纤夫与七�
     const ramp=ctx.scenery.getObjectByName('gangway');
     const shore=ramp.localToWorld(new Vector3(0,0,-.65));
     const deck=ramp.localToWorld(new Vector3(0,0,.65));
+    assert(shore.x>deck.x+1 && shore.z<deck.z-1,'跳板从船头斜向画面右上方');
+    assert(shore.distanceTo(new Vector3(-39.88,.023,2.65))<.001,'岸端固定');
+    const bow=wharf.boats.find(b=>b.name==='barge_dock').obj;
+    assert(bow.worldToLocal(deck.clone()).distanceTo(new Vector3(1.68,.428,-.135))<.001,'船端随船头起伏');
     assert(wharfLand(shore.x,shore.z)>0 && shore.y>0 && shore.y<.06);
-    assert(wharfLand(deck.x,deck.z)<0 && deck.y>.35 && deck.y<.44);
+    assert(wharfLand(deck.x,deck.z)<0 && deck.y>.43 && deck.y<.49);
+  }
+});
+
+test('斜街两辆马车前后错开，三名脚夫从车前扛包上坡',async()=>{
+  const ctx=await packFixture(wharfPacks,createWharfPath());
+  const gltfScene=dressWharf(await load('scenes/02-wharf/paper.glb'),ctx.stock);
+  const {walkers}=buildWharf({...ctx,gltfScene});
+  ctx.stage.setOverview(true);
+  ctx.scenery.updateMatrixWorld(true);
+  const carts=ctx.scenery.getObjectsByProperty('name','slatted_wagon');
+  const horses=ctx.scenery.getObjectsByProperty('name','bridled_horse');
+  assert.equal(carts.length,2);
+  const positions=carts.map(cart=>cart.getWorldPosition(new Vector3()));
+  assert(Math.abs(positions[0].z-positions[1].z)>1.4);
+  for(const cart of carts){
+    const team=horses.map(h=>cart.worldToLocal(h.getWorldPosition(new Vector3())));
+    assert.equal(team.filter(v=>v.x>1 && v.x<1.5 && Math.abs(v.z)<.02).length,1,'一车一马，马在双辕之间');
+  }
+  const crew=walkers.filter(w=>w.asset==='porter' && w.x0<-55 && w.x0>-59);
+  assert.equal(crew.length,3);
+  for(const w of crew){
+    assert(w.x1<w.x0 && w.z1<w.z0 && w.z1>Math.max(...positions.map(p=>p.z)));
+    const body=w.obj.getObjectByName('porter_body');
+    body.geometry.computeBoundingBox();
+    assert(body.geometry.boundingBox.max.y>.56,'货捆露出肩头');
   }
 });
 

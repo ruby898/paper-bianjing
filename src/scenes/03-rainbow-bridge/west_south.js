@@ -85,15 +85,19 @@ export function buildWestSouth({stock = null, gltfScene, sharedAssets, townsfolk
   } else {
     placeBuilding('sw_umbrella_booth', 'inn', -79.2, 6.95, -0.16, 1.15, 0.52);
   }
-  placeBuilding('sw_tile_hall', 'house', -80.4, 8.95, -0.14, 1.48, 0.76);
-  placeBuilding('sb_open_tavern', 'inn', -72.8, 8.95, -0.18, 1.72, 0.78);
+  placeBuilding('sw_tile_hall', 'house', -80.66, 8.75, -0.32, 1.48, 0.76);
+  placeBuilding('sb_open_tavern', 'inn', -72.94, 8.65, -0.26, 1.72, 0.78);
+
+  // Fold the lane back at the tavern, keeping the river steps clear.
+  placeBuilding('sw_umbrella_booth', 'inn', -78.42, 8.35, 1.24, 1.15, .52);
+  placeBuilding('sw_umbrella_booth', 'inn', -88.82, 8.94, .19, 1.15, .52);
 
   // Iconic gnarled old willows & bank trees framing the south-east waterfront & rooftops.
   for (const [kind, x, z, size, ang, r] of [
     ['old_willow', -72.8, 7.25, 1.24, -0.35, 0.30],
     ['old_willow', -71.3, 8.05, 1.06, 0.28, 0.28],
     ['willow',     -74.9, 7.25, 0.96, -0.22, 0.24],
-    ['bank_tree',  -77.8, 8.95, 0.98, 0.45, 0.24],
+    ['bank_tree',  -76.61, 9.12, 0.98, 0.45, 0.24],
     ['old_willow', -78.55, 5.95, 0.53, -0.42, 0.17],
     ['willow',     -82.6, 8.15, 0.94, 0.32, 0.24],
     ['old_willow', -83.8, 7.35, 0.80, 0.18, 0.22],

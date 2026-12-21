@@ -174,9 +174,9 @@ export function buildRiverbendTeahouse({gltfScene, stock = null, sharedAssets, t
   // 5 layered low-profile south foreground grey-tile roofs (all ridge y <= 1.72, never blocking scholar)
   placeBuilding(teahouseGroup, 'south_roof_main',     'house', -107.4, 4.95, -0.16, 2.32, 0.92);
   placeBuilding(teahouseGroup, 'south_roof_west',     'house', -110.6, 4.45, -0.08, 1.20, 0.82);
-  placeBuilding(teahouseGroup, 'south_roof_mid',      'house', -108.8, 6.25, -0.12, 1.40, 0.94);
-  placeBuilding(teahouseGroup, 'south_roof_east',     'house', -105.3, 6.05, -0.20, 1.42, 0.90);
-  placeBuilding(teahouseGroup, 'south_roof_sw_gable', 'house', -110.7, 6.95,  0.06, 1.05, 0.96);
+  placeBuilding(teahouseGroup, 'south_roof_mid',      'house', -108.08, 7.12, -0.19, 1.40, 0.94);
+  placeBuilding(teahouseGroup, 'south_roof_east',     'house', -105.3, 6.83, -0.06, 1.42, 0.90);
+  placeBuilding(teahouseGroup, 'south_roof_sw_gable', 'house', -110.46, 6.65,  0.19, 1.05, 0.96);
 
   // ---- North-West & South Margin Extensions (疏朗庭院树与远景村舍，不压边不叠屋) --------------
   if (stock) {
@@ -184,7 +184,7 @@ export function buildRiverbendTeahouse({gltfScene, stock = null, sharedAssets, t
   } else placeBuilding(fleetGroup, 'nw_cottage_a', 'house', -110.7, -8.15, -0.25, 0.82, 0.56);
   for (const [kind, x, z, size, ang] of [
     ['willow',     -109.0, -8.05, 0.86,  0.20],
-    ['bank_tree',  -106.5,  7.95, 0.88, -0.25],
+    ['bank_tree',  -106.5,  8.46, 0.88, -0.25],
     ['old_willow', -110.1,  8.15, 0.90,  0.18],
   ]) {
     placeShared(kind, x, z, size, ang, 0.22);
