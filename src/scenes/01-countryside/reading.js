@@ -35,7 +35,7 @@ export function sceneNotes({canvas,panel,scene,camera,player,procession,inn,yard
     event.stopImmediatePropagation();
   }
   window.addEventListener('keydown',event=>{
-    if(event.metaKey||event.altKey||event.ctrlKey)return;
+    if(event.metaKey||event.altKey||event.ctrlKey||event.code==='KeyM')return;
     if(panel.hidden && (event.code!=='KeyE'||view.overview))return;
     consume(event);
     if(!panel.hidden){

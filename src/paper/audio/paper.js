@@ -14,6 +14,7 @@
 //   then bus -> early-reflection convolver (table + small room) -> soft-knee limiter -> master.
 //   The live engine includes voice stealing, rate limiting and density ducking.
 import { CONFIG } from '../core/config.js';
+import { createSoundtrack } from './soundtrack.js';
 import { bus } from '../core/events.js';
 import { mulberry32, hash2 } from '../core/rng.js';
 import { distanceFor } from '../core/state.js';
@@ -530,9 +531,15 @@ function buildEngine(ctx) {
   busNode.channelCountMode = 'explicit';
   busNode.connect(conv);
 
-  if (A.ambience.gain > 0) {
+  // Only the overture plays during the film. Prepare the loop here so the
+  // transition to walking doesn't have to synthesise a stereo buffer.
+  const ambience = A.ambience.gain > 0 ? makeAmbience(ctx) : null;
+  let ambienceStarted = false;
+  function startAmbience() {
+    if (!ambience || ambienceStarted) return;
+    ambienceStarted = true;
     const amb = count(ctx.createBufferSource());
-    amb.buffer = makeAmbience(ctx);
+    amb.buffer = ambience;
     amb.loop = true;
     const g = count(ctx.createGain());
     const t0 = ctx.currentTime;
@@ -709,7 +716,7 @@ function buildEngine(ctx) {
   }
 
   return {
-    ctx, master, trigger, stats, drain,
+    ctx, master, musicInput: pre, trigger, stats, drain, startAmbience,
     pending: () => queue.length,
     activeVoices(t) { let a = 0; for (const s of slots) if (!s.released && s.end > t) a++; return a; },
   };
@@ -720,6 +727,7 @@ function buildEngine(ctx) {
 // ------------------------------------------------------------------------------------------------
 export function createPaperAudio({ muted = false } = {}) {
   const A = CONFIG.audio;
+  let music = null;
   let ctx = null;
   let engine = null;
   let isMuted = !!muted;
@@ -733,6 +741,7 @@ export function createPaperAudio({ muted = false } = {}) {
     try {
       try { ctx = new AC({ sampleRate: A.sampleRate, latencyHint: 'interactive' }); } catch { ctx = new AC(); }
       engine = buildEngine(ctx);
+      if (A.music.gain > 0) music = createSoundtrack(ctx, engine.musicInput, A.music);
     } catch {
       // Audio may be unavailable even when the constructor is exposed.
       ctx?.close?.().catch(() => {});
@@ -774,6 +783,12 @@ export function createPaperAudio({ muted = false } = {}) {
       ensure();
       if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
     },
+    prepareOpening() { music?.prepare(); },
+    openingAt(time) { music?.openingAt(time); },
+    walk(chapter) {
+      engine?.startAmbience();
+      music?.walk(chapter);
+    },
     setMuted(m) {
       isMuted = !!m;
       if (!isMuted && gestureSeen) { ensure(); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); }
@@ -788,7 +803,14 @@ export function createPaperAudio({ muted = false } = {}) {
     stats() {
       return { live: engine ? { ...engine.stats, voices: engine.activeVoices(ctx.currentTime), state: ctx.state, sampleRate: ctx.sampleRate, time: ctx.currentTime } : null };
     },
-    dispose() { offFold?.(); offStep(); offFirst(); if (drainTimer) clearTimeout(drainTimer); if (ctx) ctx.close().catch(() => {}); ctx = null; engine = null; },
+    dispose() {
+      music?.dispose();
+      music = null;
+      offFold?.(); offStep(); offFirst();
+      if (drainTimer) clearTimeout(drainTimer);
+      if (ctx) ctx.close().catch(() => {});
+      ctx = null; engine = null;
+    },
   };
   return api;
 }

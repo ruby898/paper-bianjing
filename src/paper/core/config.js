@@ -10,7 +10,7 @@ export const TILE_SIZE = shared.TILE_SIZE;
 export const CONFIG = {
   ...shared, palette, player, world, book, QUALITY,
   // Folding is visual only. Keep the traveller's surface-specific footsteps.
-  audio:{...audio,flap:{...audio.flap,gain:0}},
+  audio:{...audio,flap:{...audio.flap,gain:0},music:{gain:1,overture:.75}},
   // Let the crease slow before it locks. A large roof should settle with
   // a small flex, and land without a sharp kick when the page closes.
   spring:{...spring,stiffness:48,damping:6.6,dampingLarge:.9,

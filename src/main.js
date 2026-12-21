@@ -227,6 +227,7 @@ async function start(){
       state.time+=dt;
       state.frame++;
       player.update(dt,controls.getInput(dt));
+      audio.walk(scroll.chapterAt(p.x));
       Object.assign(state.traveller,{x:p.x,y:p.y,z:p.z,dirX:player.moveDir.x,dirZ:player.moveDir.z,speed:player.speed});
       const e=camera.matrixWorld.elements;
       Object.assign(state.listener,{x:p.x,z:p.z,rightX:e[0],rightZ:e[2]});
@@ -289,7 +290,10 @@ async function start(){
     if(lost || document.hidden){
       loop.stop();
       controls.resetInput();
-    }else loop.start();
+    }else{
+      if(audio.context?.state==='suspended')audio.context.resume().catch(()=>{});
+      loop.start();
+    }
   }
   document.addEventListener('visibilitychange',syncPlayback);
   canvas.addEventListener('webglcontextlost',event=>{
@@ -324,6 +328,7 @@ async function start(){
 
 start().catch(error=>{
   console.error(error);
+  audio.dispose();
   if(document.querySelector('#opening'))opening?.finish(false);
   hint.hidden=false;
   hint.dataset.failed='true';

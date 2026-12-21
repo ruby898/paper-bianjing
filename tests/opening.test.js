@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {aim,captionAnchors,captionX,descentAt,duration,openingFrame,panoramaAt,paperLift,riseAt,settledAt} from '../src/opening-timeline.js';
+import {aim,captionAnchors,captionX,descentAt,duration,openingFrame,panoramaAt,panoramaTitleAt,paperLift,riseAt,settledAt} from '../src/opening-timeline.js';
 import {scrollFrame} from '../src/scroll-layout.js';
 import {paperStage} from '../src/scenes/01-countryside/stage.js';
 
@@ -81,6 +81,23 @@ test('手卷合拢时移到中央，向左展到第六章，再留出全幅停�
   }
 });
 
+test('章名退场后才显题名，落款与印章依次出现，停足三秒后随镜头离场',()=>{
+  assert.equal(panoramaTitleAt(settledAt),null);
+  const first=panoramaTitleAt(panoramaAt-.5);
+  assert.ok(first.ink>0 && first.ink<1);
+  assert.equal(first.credit,0);
+  const signing=panoramaTitleAt(panoramaAt+.32);
+  assert.equal(signing.ink,1);
+  assert.ok(signing.credit>0 && signing.credit<1);
+  assert.equal(signing.seal,0);
+  for(let t=descentAt-3;t<=descentAt;t+=.1){
+    assert.deepEqual(panoramaTitleAt(t),{ink:1,credit:1,seal:1,exit:0});
+  }
+  assert.ok(panoramaTitleAt(descentAt+.42).exit>0);
+  assert.equal(panoramaTitleAt(descentAt+1),null);
+  assert.equal(panoramaTitleAt(duration),null);
+});
+
 test('同一位置依次立屋、树和人物，最迟一组在全景停留前落稳',()=>{
   for(let x=scrollFrame.right;x>=scrollFrame.left;x-=2){
     const house=riseAt(x,'house'),tree=riseAt(x,'willow'),walker=riseAt(x,'townsfolk');
@@ -135,7 +152,7 @@ test('云散后镜头严格回到漫游机位，焦点可以偏离画面中央',
 test('六章依次从卷轴下露出，再立景，最后一章完成前维持近景比例',()=>{
   const centers=[-12.3,-52.9,-81.3,-112.2,-144.7,-169.7];
   const cues=centers.map(x=>riseAt(x,'house'));
-  assert.equal(duration,32);
+  assert.equal(duration,35);
   for(const [i,t] of cues.entries()){
     if(i)assert.ok(t-cues[i-1]>1.8);
     for(const aspect of [.46,1.6,2.3]){
@@ -146,5 +163,5 @@ test('六章依次从卷轴下露出，再立景，最后一章完成前维持�
     }
   }
   assert.equal(openingFrame(settledAt,1.6).back,0);
-  assert.ok(descentAt-panoramaAt>=1.2);
+  assert.equal(descentAt-panoramaAt,4.25);
 });

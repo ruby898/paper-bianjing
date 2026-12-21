@@ -10,12 +10,25 @@ const stops=[[1.2,right],[5.6,-35.4],[9.5,-70.4],[13,-92.2],
   [17.1,-132.2],[20.55,-157.2],[24.3,left]];
 const travelSpan=.89;
 const travelWidth=(right-stops[1][1])/travelSpan;
-export const settledAt=26.55, panoramaAt=28.25, descentAt=29.5;
+export const settledAt=26.55, panoramaAt=28.25, descentAt=32.5;
 export const duration=descentAt+2.5;
 export const mix=(a,b,p)=>a+(b-a)*p;
 export function ease(time,start,end){
   const t=Math.min(1,Math.max(0,(time-start)/(end-start)));
   return t*t*(3-2*t);
+}
+
+// Use the film clock for the inscription as well, so blur and skip cannot
+// leave an independent text animation running over the game.
+export function panoramaTitleAt(time){
+  const exit=ease(time,descentAt,descentAt+.86);
+  if(time<=panoramaAt-1 || exit===1)return null;
+  return {
+    ink:ease(time,panoramaAt-1,panoramaAt+.3),
+    credit:ease(time,panoramaAt-.14,panoramaAt+.56),
+    seal:ease(time,panoramaAt+.38,panoramaAt+.72),
+    exit,
+  };
 }
 
 // Ink on the upper edge of the sheet. Use the same perspective as the

@@ -22,16 +22,26 @@
 #opening [hidden] {display:none}
 .painting {
   --strip:max(56dvh,24vw);
+  /* The 12288 × 575 reproduction includes ~260 px of mounting at each end.
+     Hide ~126 px of each border where the two copies meet. */
+  --trim:calc(.22 * var(--strip));
+  --full:calc(21.37 * var(--strip));
+  --period:calc(var(--full) - 2 * var(--trim));
   position:absolute; bottom:calc(-.12 * var(--strip)); width:100%; height:var(--strip);
-  background:url('/opening/qingming.jpg') repeat-x;
-  background-size:calc(var(--strip)*21.37) 100%;
-  animation:read-scroll 560s linear infinite;
+  overflow:hidden;
   mix-blend-mode:multiply; opacity:.89; filter:contrast(1.24) brightness(1.22);
   mask-image:linear-gradient(transparent 0%,#0001 18%,#000c 55%,#000e 90%);
 }
+.painting::before,.painting::after {
+  content:""; position:absolute; inset-block:0;
+  left:calc(36vw - var(--strip) * 11.04 + var(--trim)); width:var(--period);
+  background:url('/opening/qingming.jpg') center / var(--full) 100% no-repeat;
+  animation:read-scroll 548.47s linear infinite;
+}
+.painting::before {margin-left:calc(-1 * var(--period))}
 @keyframes read-scroll {
-  from {background-position:calc(36vw - var(--strip)*11.04) center}
-  to {background-position:calc(36vw + var(--strip)*10.33) center}
+  from {transform:translateX(0)}
+  to {transform:translateX(100%)}
 }
 .silk-frame {position:absolute; inset:var(--rim); border:1px solid var(--rule); outline:1px solid #926f3542; outline-offset:4px}
 .silk-frame i {position:absolute; width:26px; height:26px; border:solid var(--rule); border-width:0 1px 1px 0}
@@ -129,6 +139,35 @@
   width:1px; height:1.12em; transform:translateY(-50%); background:var(--rule);
 }
 .chapter-caption .brief {display:none}
+.panorama-title {
+  --top:var(--rim);
+  position:absolute; top:var(--top); width:100%;
+  height:calc(50% - var(--height) * .425 - var(--top));
+  display:flex; align-items:center; justify-content:center;
+  font-size:min(12.6vw,12dvh,calc((50dvh - var(--mount) * .425 - var(--top)) * .45));
+  mask-image:linear-gradient(transparent,#000 10%,#000 95%,transparent);
+  pointer-events:none; white-space:nowrap; mix-blend-mode:multiply;
+}
+.panorama-ink {
+  text-align:center;
+  transform:translateY(calc(-95% * var(--end))) scale(calc(1 + .13 * var(--end)));
+}
+.panorama-name {
+  position:relative; display:flex; gap:.14em;
+  font:400 1em/1.1 "Xingkai SC","STXingkai",var(--kai);
+  color:#2f2117;
+}
+.panorama-name b {
+  position:absolute; left:calc(100% + .42em); bottom:.68em;
+  font:600 .17em/1 var(--kai); letter-spacing:.02em;
+  padding:.12em .1em; color:#fff0d5; background:var(--red);
+  outline:1px solid var(--red); outline-offset:1px;
+  border-radius:.14em .22em .12em .24em; transform:rotate(-4deg);
+}
+.panorama-credit {
+  margin-top:.76em; padding-left:.27em;
+  font-size:max(13px,.27em); line-height:1.2; letter-spacing:.27em; color:#64482d;
+}
 /* Keep each inscription on a single line even when both end scenes share a phone. */
 @media(max-width:859px) {
   .chapter-caption {font-size:clamp(13px,3.68vw,21px)}
@@ -145,7 +184,8 @@
 }
 @media(max-aspect-ratio: 6/5) {
   .chapter-caption {top:calc(50% - 20.4vw - max(6dvh,38px))}
-  #opening.playing .opening-actions {top:4.5dvh;bottom:auto}
+  #opening.playing .opening-actions {top:4.5dvh;bottom:auto;right:max(9%,44px)}
+  .panorama-title {--top:calc(4.5dvh + 40px)}
 }
 @media(max-height:440px) and (min-aspect-ratio: 6/5) {
   .chapter-caption {font-size:min(3.68vw,17px)}
@@ -188,6 +228,7 @@
   .invitation {font-size:15px; bottom:-22%}
 }
 @media(prefers-reduced-motion:reduce) {
-  .painting {animation:none;background-position:52% center}
+  .painting::before {display:none}
+  .painting::after {animation:none;left:0;width:100%;background-position:52% center}
   #unseal:hover .cord {animation:none}
 }
