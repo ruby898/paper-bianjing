@@ -1,3 +1,5 @@
+import { variations } from './variations.js';
+
 // 《柳岸慢行》 — original score for 纸上汴京. Each row is one 6/8 bar.
 // Lower and upper voices, one slot per eighth note. Dots let the last note ring.
 const score = [
@@ -63,6 +65,8 @@ const score = [
 const semitones = {C:0, 'C#':1, D:2, E:4, 'F#':6, G:7, A:9, B:11};
 const eighth = 60 / (52 * 3);
 const sampleRate = 32000;
+// Leave headroom for denser passages on the bridge and in the last chapter.
+const melodyGain = [.19, .17, .154, .167, .20, .154];
 
 // Render a softly struck string. The short upper modes fade into a beating pair
 // of fundamentals. A low soundboard resonance colours the first 90 ms.
@@ -93,7 +97,12 @@ function pianoKey(ctx, midi) {
   return buffer;
 }
 
-export function createMusic(ctx, output, volume) {
+export function barFor(chapter, bar) {
+  const original = score[bar];
+  return chapter === 0 ? original : [original[0], variations[chapter-1][bar]];
+}
+
+export function createMusic(ctx, output, volume, chapter) {
   const piano = ctx.createGain();
   piano.gain.value = 0;
   piano.gain.linearRampToValueAtTime(volume, ctx.currentTime + 2);
@@ -132,15 +141,18 @@ export function createMusic(ctx, output, volume) {
   function schedule() {
     if (ctx.state !== 'running') return;
     const now = ctx.currentTime;
-    while (next < now + 1) {
+    // Background timer ticks may be a second apart. Queue ahead there,
+    // keeping the shorter foreground window for chapter changes.
+    const lookahead = globalThis.document?.hidden ? 1.6 : .38;
+    while (next < now + lookahead) {
       const phraseEnd = bar % 8 === 3;
       const pulse = eighth * (phraseEnd ? 1.07 : 1);
-      for (const [hand, line] of score[bar].entries()) {
+      for (const [hand, line] of barFor(chapter, bar).entries()) {
         line.split(' ').forEach((pitch, slot) => {
           if (pitch === '.') return;
           const when = next + pulse * slot + (hand ? .023 : 0);
           if (when < now) return;
-          const weight = hand ? .19 : slot === 0 ? .134 : .095;
+          const weight = hand ? melodyGain[chapter] : slot === 0 ? .134 : .095;
           play(pitch, when, weight * (slot % 3 === 0 ? 1 : .82));
         });
       }
@@ -149,6 +161,14 @@ export function createMusic(ctx, output, volume) {
     }
   }
   const timer = setInterval(schedule, 150);
+  globalThis.document?.addEventListener('visibilitychange',schedule);
   schedule();
-  return {dispose() { clearInterval(timer); piano.disconnect(); }};
+  return {
+    setChapter(index) { chapter = index; },
+    dispose() {
+      clearInterval(timer);
+      globalThis.document?.removeEventListener('visibilitychange',schedule);
+      piano.disconnect();
+    },
+  };
 }

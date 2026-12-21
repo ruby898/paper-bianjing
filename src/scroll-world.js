@@ -134,6 +134,7 @@ export function createScrollWorld({seamX,paper,basePath,loadNext,loaders}){
   return {
     paper:scrollPaper,
     path,
+    chapterAt:x=>segments.indexOf(segmentAt(x)),
     attachSegment,
     ensureLoaded,
     update,

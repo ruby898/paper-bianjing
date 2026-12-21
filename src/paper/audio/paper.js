@@ -14,7 +14,7 @@
 //   then bus -> early-reflection convolver (table + small room) -> soft-knee limiter -> master.
 //   The live engine includes voice stealing, rate limiting and density ducking.
 import { CONFIG } from '../core/config.js';
-import { createMusic } from './music.js';
+import { createSoundtrack } from './soundtrack.js';
 import { bus } from '../core/events.js';
 import { mulberry32, hash2 } from '../core/rng.js';
 import { distanceFor } from '../core/state.js';
@@ -531,9 +531,15 @@ function buildEngine(ctx) {
   busNode.channelCountMode = 'explicit';
   busNode.connect(conv);
 
-  if (A.ambience.gain > 0) {
+  // Only the overture plays during the film. Prepare the loop here so the
+  // transition to walking doesn't have to synthesise a stereo buffer.
+  const ambience = A.ambience.gain > 0 ? makeAmbience(ctx) : null;
+  let ambienceStarted = false;
+  function startAmbience() {
+    if (!ambience || ambienceStarted) return;
+    ambienceStarted = true;
     const amb = count(ctx.createBufferSource());
-    amb.buffer = makeAmbience(ctx);
+    amb.buffer = ambience;
     amb.loop = true;
     const g = count(ctx.createGain());
     const t0 = ctx.currentTime;
@@ -710,7 +716,7 @@ function buildEngine(ctx) {
   }
 
   return {
-    ctx, master, musicInput: pre, trigger, stats, drain,
+    ctx, master, musicInput: pre, trigger, stats, drain, startAmbience,
     pending: () => queue.length,
     activeVoices(t) { let a = 0; for (const s of slots) if (!s.released && s.end > t) a++; return a; },
   };
@@ -735,7 +741,7 @@ export function createPaperAudio({ muted = false } = {}) {
     try {
       try { ctx = new AC({ sampleRate: A.sampleRate, latencyHint: 'interactive' }); } catch { ctx = new AC(); }
       engine = buildEngine(ctx);
-      if (A.music.gain > 0) music = createMusic(ctx, engine.musicInput, A.music.gain);
+      if (A.music.gain > 0) music = createSoundtrack(ctx, engine.musicInput, A.music);
     } catch {
       // Audio may be unavailable even when the constructor is exposed.
       ctx?.close?.().catch(() => {});
@@ -776,6 +782,12 @@ export function createPaperAudio({ muted = false } = {}) {
       gestureSeen = true;
       ensure();
       if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+    },
+    prepareOpening() { music?.prepare(); },
+    openingAt(time) { music?.openingAt(time); },
+    walk(chapter) {
+      engine?.startAmbience();
+      music?.walk(chapter);
     },
     setMuted(m) {
       isMuted = !!m;

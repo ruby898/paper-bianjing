@@ -1,6 +1,19 @@
-import {aim,captionX,descentAt,duration,ease,mix,openingFrame,paperLift,riseAt,settledAt} from './opening-timeline.js';
+import {aim,captionX,descentAt,duration,ease,mix,openingFrame,panoramaTitleAt,paperLift,riseAt,settledAt} from './opening-timeline.js';
 
-const nextFrame=()=>new Promise(requestAnimationFrame);
+// Browsers can stop painting a hidden tab. Keep loading and music cues
+// moving at low frequency, then paint immediately when frames resume.
+function nextFrame(){
+  return new Promise(resolve=>{
+    const frame=requestAnimationFrame(()=>{
+      clearTimeout(timer);
+      resolve();
+    });
+    const timer=setTimeout(()=>{
+      cancelAnimationFrame(frame);
+      resolve();
+    },250);
+  });
+}
 const seenKey='bianjing.seenOpening';
 
 // Install before the first GLB request so the cover works on a cold cache.
@@ -11,6 +24,8 @@ export function createOpening(canvas,audio,reduced){
   const aperture=find('.unfurled'), retry=find('.binding button'), status=find('[role=status]');
   const knot=find('.cord'), wrap=find('.brocade'), fog=find('.vapour'), actions=find('.opening-actions');
   const painting=find('.painting');
+  const title=find('.panorama-title'), letters=title.querySelectorAll('.panorama-name span');
+  const credit=find('.panorama-credit'), seal=find('.panorama-name b');
   const pattern=find('#caption-pattern'), strip=find('.caption-strip');
   const captions=Array.from(document.querySelectorAll('#overview-labels .chapter-tag'),(tag,index)=>{
     const caption=pattern.content.firstElementChild.cloneNode(true);
@@ -44,6 +59,7 @@ export function createOpening(canvas,audio,reduced){
     requested=true;
     bypass=direct||reduced.matches;
     audio.unlock();
+    if(!bypass)audio.prepareOpening();
     roll.disabled=true;
     progress();
     if(!bypass)skip.focus({preventScroll:true});
@@ -88,6 +104,21 @@ export function createOpening(canvas,audio,reduced){
     if(!bypass)progress();
   }
 
+  function showTitle(t,finalHeight){
+    const phase=panoramaTitleAt(t);
+    title.hidden=!phase;
+    if(!phase)return;
+    title.style.setProperty('--mount',finalHeight+'px');
+    title.style.opacity=1-phase.exit;
+    for(let i=0;i<letters.length;i++){
+      const ink=ease(phase.ink,i*.112,i*.112+.55);
+      letters[i].style.opacity=ink;
+      letters[i].style.filter=ink===1?'none':'blur('+(1-ink)*.064+'em)';
+    }
+    credit.style.opacity=phase.credit;
+    seal.style.opacity=phase.seal;
+  }
+
   function bind(t,f){
     const w=innerWidth,h=innerHeight;
     const centered=Math.min(h*.79,w*1.28);
@@ -99,6 +130,7 @@ export function createOpening(canvas,audio,reduced){
     root.style.setProperty('--height',height+'px');
     root.style.setProperty('--gap',w*mix(f.span/2,.55,end)+'px');
     root.style.setProperty('--end',end);
+    showTitle(t,finalHeight);
     roll.style.left=mix(startX,.5,f.center)*100+'%';
     roll.style.top=mix(startY,.5,f.center)*100+'%';
     roll.style.transform='translate(-50%,-50%) rotate('+6*(1-f.center)+'deg)';
@@ -124,25 +156,25 @@ export function createOpening(canvas,audio,reduced){
     const home=camera.clone(),focus=view.focus.clone();
     const original=player.group.quaternion.clone();
     const gl=canvas.getContext('webgl2');
-    let last=0,time=0,suspended=false;
-    const pause=()=>{last=0;suspended=true};
-    const resume=()=>{last=0;suspended=false};
-    window.addEventListener('blur',pause,options);
-    window.addEventListener('focus',resume,options);
-    document.addEventListener('visibilitychange',()=>{last=0},options);
     root.classList.add('playing');
     aperture.append(canvas);
+    const start=performance.now();
+    let lastPaint=0;
     try{
-      while(!bypass && time<duration && !reduced.matches){
-        const now=await nextFrame();
-        if(bypass)break;
-        if(document.hidden||suspended||gl.isContextLost()){
-          last=0;
+      while(lastPaint<duration){
+        await nextFrame();
+        if(bypass||reduced.matches)break;
+        const time=Math.min(duration,(performance.now()-start)/1000);
+        if(time<descentAt+.8)audio.openingAt(time);
+        else audio.walk(0);
+        // Skip invisible draws. At the end wait for the first visible frame
+        // before handing over input and showing the short-lived walk hint.
+        if(document.hidden||gl.isContextLost()){
+          if(time===duration)await new Promise(requestAnimationFrame);
           continue;
         }
-        const dt=last?Math.min(.1,(now-last)/1000):0;
-        last=now;
-        time+=dt;
+        const dt=time-lastPaint;
+        lastPaint=time;
         if(camera.aspect!==home.aspect){
           view.update(0,player);
           home.copy(camera);
