@@ -19,20 +19,18 @@ function byPoint(paths){
   }));
 }
 const originals=byPoint(import.meta.glob('/doc/references/original/**/*.png',{query:'?url'}));
-const stills=byPoint(import.meta.glob('/doc/scenes/*/implementation/*.png',{query:'?url'}));
 const ids=Object.keys(originals);
 const $=selector=>document.querySelector(selector);
 const frame=$('iframe');
 const pressed=(el,value)=>el.setAttribute('aria-pressed',String(value));
 const chapterOf=id=>Number(id.slice(0,2));
-let id,mode='pair',source='archive',ready=false,dx=0,dz=0,overhead=false;
+let id,mode='pair',ready=false,dx=0,dz=0,overhead=false;
 let timer,playing=false,seam='';
 const requestedModel=new URLSearchParams(location.search).get('find');
 let target=null;
 for(const [file,pkg] of Object.entries(collection)){
   if(Object.hasOwn(pkg.items,requestedModel)){
     target={file,id:requestedModel,name:pkg.items[requestedModel].name};
-    source='live';
   }
 }
 const cameraKey=()=> 'bianjing.view.v1.'+(target?.id||seam||id);
@@ -77,19 +75,15 @@ window.addEventListener('message',event=>{
   }
 });
 function updateDisplay(){
-  const single=mode==='single',live=source==='live'&&!single;
+  const single=mode==='single',live=!single;
   for(const key of ['pair','overlay','single'])pressed($('#'+key),key===mode);
-  for(const key of ['archive','live'])pressed($('#'+key),key===source&&!single);
   $('#stage').className=mode;
   $('#render').hidden=single;
   $('#blend').hidden=mode!=='overlay';
   $('#camera').hidden=!live;
-  $('#still').hidden=live||single;
   frame.hidden=!live;
-  $('#caption').textContent=live?'纸上汴京':'归档实图';
-  $('#note').textContent=
-    !stills[id]?'此处暂无归档实图。实时取景用于核对布局，机位需另行校准。':
-    chapterOf(id)===2?'第二章归档为旧图，模型调整后需复拍。':'已有当前机位归档实图。';
+  $('#caption').textContent='纸上汴京';
+  $('#note').textContent='实时取景用于核对布局，机位可按需微调并保存。';
   if(target && live)$('#note').textContent='红框标出离参考机位最近的一件。可切换俯视或隐藏遮挡物。';
   if(seam)$('#note').textContent='原画取自接缝邻近画段。右侧镜头跨越两章，便于核对道路和水岸。';
   if(live){
@@ -101,8 +95,7 @@ function updateDisplay(){
   }else{
     if(ready)frame.contentWindow.postMessage({type:'compare-view',stop:true},location.origin);
     $('#metrics').textContent='';
-    $('#result').textContent=chapterOf(id)===2?'旧图 · 待复拍':'';
-    if(!single)$('#still').src=stills[id];
+    $('#result').textContent='';
   }
 }
 function reset(){
@@ -130,8 +123,6 @@ function select(key,joint=''){
   $('select').value=id;
   $('#prev').disabled=id===ids[0];
   $('#next').disabled=id===ids.at(-1);
-  $('#archive').disabled=!!seam||!stills[id];
-  if(!stills[id])source='live';
   const model=target?target.file+'/'+target.id:Object.keys(points).find(key=>points[key]===id);
   $('#model').hidden=!model;
   if(model)$('#model').href='/tools/gallery/#'+model;
@@ -147,7 +138,6 @@ function select(key,joint=''){
   img.src=originals[id];
   updateDisplay();
 }
-$('#still').onerror=()=>$('#result').textContent='归档图载入失败';
 chapters.forEach((name,i)=>{
   const button=document.createElement('button');
   button.textContent=name;
@@ -158,11 +148,6 @@ $('select').onchange=e=>select(e.target.value);
 $('#prev').onclick=()=>select(ids[ids.indexOf(id)-1]);
 $('#next').onclick=()=>select(ids[ids.indexOf(id)+1]);
 for(const key of ['pair','overlay','single'])$('#'+key).onclick=()=>{mode=key;updateDisplay()};
-for(const key of ['archive','live'])$('#'+key).onclick=()=>{
-  source=key;
-  if(mode==='single')mode='pair';
-  updateDisplay();
-};
 $('#alpha').oninput=e=>{
   $('#stage').style.setProperty('--alpha',e.target.value/100);
   $('output').textContent=e.target.value+'%';
@@ -206,7 +191,7 @@ for(const [joint,ref] of Object.entries(seams)){
   const n=chapterOf(joint);
   button.textContent=n+'–'+(n+1);
   button.dataset.joint=joint;
-  button.onclick=()=>{source='live';mode='pair';select(ref,joint)};
+  button.onclick=()=>{mode='pair';select(ref,joint)};
   $('#seams').append(button);
   if(requested===joint)button.click();
 }

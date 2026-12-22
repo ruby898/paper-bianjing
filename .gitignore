@@ -3,3 +3,5 @@ dist/
 .DS_Store
 *.blend1
 __pycache__/
+doc/scenes/*/implementation/
+doc/references/original/**/*.png

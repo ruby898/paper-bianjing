@@ -59,22 +59,18 @@ test('单字题签无除零，取消动画不会残留文字',async t=>{
   assert.ok(label.hidden);
 });
 
-test('原稿和实图均可完整解码，截断、尺寸不符或损坏的输出不覆盖上次实图',async t=>{
+test('原稿均可完整解码，截断、尺寸不符或损坏的输出不覆盖上次文件',async t=>{
   const root=new URL('../doc/',import.meta.url);
   const register=JSON.parse(await readFile(new URL('references/original/regions.json',root)));
   for(const {id,box} of register.regions){
     const [x,y,right,bottom]=id==='01-01'?register.comparison:box;
-    const scale=id==='01-02'||id.startsWith('02-')?2:1;
     const original=await readFile(new URL('references/original/'+id+'.png',root));
     checkImage(original,right-x,bottom-y);
-    const folder=id.startsWith('02-')?'02-wharf':'01-countryside';
-    const shot=await readFile(new URL('scenes/'+folder+'/implementation/'+id+'.png',root));
-    checkImage(shot,(right-x)/scale,(bottom-y)/scale);
   }
   const dir=await mkdtemp(join(tmpdir(),'inlet-proof-')),out=join(dir,'last.png');
   await writeFile(out,'previous');
   t.after(async()=>{await unlink(out);await rmdir(dir)});
-  const png=await readFile(new URL('scenes/01-countryside/implementation/01-01.png',root));
+  const png=await readFile(new URL('references/original/01-01.png',root));
   assert.throws(()=>checkImage(png,1,2));
   const bad=Buffer.from(png);
   bad[bad.length-20]^=4;

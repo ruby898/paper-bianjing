@@ -13,7 +13,6 @@
   <section class="bar">
     <div><button id="prev" title="上一处">‹</button><select aria-label="观察点"></select><button id="next" title="下一处">›</button></div>
     <div id="seams" aria-label="章节接缝">接缝</div>
-    <div id="sources"><button id="archive">归档实图</button><button id="live">实时取景</button></div>
     <div><button id="pair">并排</button><button id="overlay">叠加</button><button id="single">仅原画</button></div>
   </section>
   <aside id="camera" hidden>
@@ -37,7 +36,7 @@
       <div class="frame"><img id="original" alt="原画局部"></div>
     </figure>
     <figure id="render"><figcaption><a id="model" hidden>查看模型 ↗</a><span id="caption"></span><small id="result" role="status"></small></figcaption>
-      <div class="frame"><img id="still" alt="归档实图"><iframe hidden title="实时场景" tabindex="-1"></iframe></div>
+      <div class="frame"><iframe hidden title="实时场景" tabindex="-1"></iframe></div>
     </figure>
   </div>
   <footer><span id="note"></span><small id="metrics"></small><label hidden id="blend">实景透明度 <input type="range" id="alpha" min="0" max="100" value="50"><output>50%</output></label></footer>
