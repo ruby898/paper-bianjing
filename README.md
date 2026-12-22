@@ -12,11 +12,17 @@
 | :---: | :---: |
 | ![展卷立景](doc/previews/02-unroll.jpg) | ![全卷总览](doc/previews/03-panorama.jpg) |
 
-| 叁 · 虹桥上下（木拱飞虹、大船放桅、桥面争道） | 伍 · 城门内外（护城河水湾、东岸柳摊、城门楼与驼队） |
+| 壹 · 郊外驴队（卷首溪桥、老柳与驮炭驴队） | 贰 · 汴河码头（临水商铺、泊岸大船与纤夫） |
 | :---: | :---: |
-| ![虹桥上下](doc/previews/04-rainbow-bridge.jpg) | ![城门内外](doc/previews/05-city-gate.jpg) |
+| ![郊外驴队](doc/previews/ch01-countryside.jpg) | ![汴河码头](doc/previews/ch02-wharf.jpg) |
 
-![陆 · 城内百业（孙羊正店彩楼欢门与十字街口）](doc/previews/06-city-street.jpg)
+| 叁 · 虹桥上下（木拱飞虹、大船放桅、桥面争道） | 肆 · 沿河街市（彩楼商肆、牛车、卦摊与双轿） |
+| :---: | :---: |
+| ![虹桥上下](doc/previews/04-rainbow-bridge.jpg) | ![沿河街市](doc/previews/ch04-market.jpg) |
+
+| 伍 · 城门内外（护城河水湾、东岸柳摊、城门楼与驼队） | 陆 · 城内百业（孙羊正店彩楼欢门与十字街口） |
+| :---: | :---: |
+| ![城门内外](doc/previews/05-city-gate.jpg) | ![城内百业](doc/previews/06-city-street.jpg) |
 
 ---
 
