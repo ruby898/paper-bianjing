@@ -291,7 +291,7 @@ async function start(){
       loop.stop();
       controls.resetInput();
     }else{
-      if(audio.context?.state==='suspended')audio.context.resume().catch(()=>{});
+      if(audio.context&&audio.context.state!=='running')audio.context.resume().catch(()=>{});
       loop.start();
     }
   }

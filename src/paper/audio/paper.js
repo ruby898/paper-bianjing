@@ -725,6 +725,10 @@ function buildEngine(ctx) {
 // ------------------------------------------------------------------------------------------------
 // Public API
 // ------------------------------------------------------------------------------------------------
+// 1-sample silent PCM WAV used inside a user gesture so iOS Safari / WebViews switch the hardware
+// audio session from "ambient" (muted by the physical silent switch) to "playback".
+const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
 export function createPaperAudio({ muted = false } = {}) {
   const A = CONFIG.audio;
   let music = null;
@@ -732,7 +736,39 @@ export function createPaperAudio({ muted = false } = {}) {
   let engine = null;
   let isMuted = !!muted;
   let gestureSeen = false;
+  let silentAudio = null;
   let stepCount = 0;
+
+  function primeMobileSession() {
+    try {
+      const session = globalThis.navigator?.audioSession;
+      if (session && session.type !== 'playback') session.type = 'playback';
+    } catch { /* audioSession is optional (iOS 17+). */ }
+    try {
+      if (!silentAudio && typeof globalThis.Audio === 'function') {
+        silentAudio = new globalThis.Audio(SILENT_WAV);
+        silentAudio.playsInline = true;
+        silentAudio.setAttribute?.('playsinline', '');
+      }
+      if (silentAudio && silentAudio.paused !== false) {
+        silentAudio.play?.()?.catch?.(() => {});
+      }
+    } catch { /* Ignore in non-browser runtimes or strict autoplay environments. */ }
+  }
+
+  function nudgeContext() {
+    if (!ctx) return;
+    try {
+      const buf = ctx.createBuffer?.(1, 1, ctx.sampleRate || 22050);
+      const src = buf && ctx.createBufferSource?.();
+      if (src) {
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start(0);
+      }
+    } catch { /* Ignore if mocked or closed. */ }
+    if (ctx.state !== 'running') ctx.resume?.().catch?.(() => {});
+  }
 
   function ensure() {
     if (ctx || isMuted) return;
@@ -773,6 +809,19 @@ export function createPaperAudio({ muted = false } = {}) {
   });
   const offFirst = bus.on('input:first', () => { api.unlock(); });
 
+  // Mobile Safari / WeChat WebView can leave AudioContext suspended or enter 'interrupted' after
+  // long asset loads or app switches. Re-unlock on any subsequent user gesture if not running.
+  const onGesture = () => {
+    if (!gestureSeen || isMuted) return;
+    if (!ctx || ctx.state !== 'running') api.unlock();
+  };
+  const win = typeof window !== 'undefined' && typeof window.addEventListener === 'function' ? window : null;
+  if (win) {
+    win.addEventListener('pointerdown', onGesture, { capture: true, passive: true });
+    win.addEventListener('touchstart', onGesture, { capture: true, passive: true });
+    win.addEventListener('keydown', onGesture, { capture: true, passive: true });
+  }
+
   const api = {
     /** The live AudioContext (null until the first gesture). */
     get context() { return ctx; },
@@ -780,8 +829,10 @@ export function createPaperAudio({ muted = false } = {}) {
     /** Create/resume the AudioContext. Must be called from a user gesture (main wires 'input:first'). */
     unlock() {
       gestureSeen = true;
+      if (isMuted) return;
+      primeMobileSession();
       ensure();
-      if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+      if (ctx && ctx.state !== 'running') nudgeContext();
     },
     prepareOpening() { music?.prepare(); },
     openingAt(time) { music?.openingAt(time); },
@@ -791,7 +842,11 @@ export function createPaperAudio({ muted = false } = {}) {
     },
     setMuted(m) {
       isMuted = !!m;
-      if (!isMuted && gestureSeen) { ensure(); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); }
+      if (!isMuted && gestureSeen) {
+        primeMobileSession();
+        ensure();
+        if (ctx && ctx.state !== 'running') nudgeContext();
+      }
       if (engine) {
         const g = engine.master.gain;
         const t = ctx.currentTime;
@@ -804,6 +859,15 @@ export function createPaperAudio({ muted = false } = {}) {
       return { live: engine ? { ...engine.stats, voices: engine.activeVoices(ctx.currentTime), state: ctx.state, sampleRate: ctx.sampleRate, time: ctx.currentTime } : null };
     },
     dispose() {
+      if (win) {
+        win.removeEventListener('pointerdown', onGesture, { capture: true });
+        win.removeEventListener('touchstart', onGesture, { capture: true });
+        win.removeEventListener('keydown', onGesture, { capture: true });
+      }
+      if (silentAudio) {
+        try { silentAudio.pause?.(); } catch { /* ignore */ }
+        silentAudio = null;
+      }
       music?.dispose();
       music = null;
       offFold?.(); offStep(); offFirst();

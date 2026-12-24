@@ -39,6 +39,40 @@ test('声音设备不可用时可以安全静音、恢复、释放',t=>{
   audio.dispose();
 });
 
+test('移动端音频解锁切换 playback 会话并在 interrupted 后随手势重唤',t=>{
+  const listeners=new Map();
+  let silentPlays=0;
+  const session={type:'ambient'};
+  const prevNav=Object.getOwnPropertyDescriptor(globalThis,'navigator');
+  Object.defineProperty(globalThis,'navigator',{value:{audioSession:session},configurable:true});
+  globalThis.Audio=class{
+    constructor(src){this.src=src;this.paused=true}
+    play(){silentPlays++;return Promise.resolve()}
+    pause(){}
+  };
+  globalThis.window={
+    addEventListener(type,fn){listeners.set(type,fn)},
+    removeEventListener(type,fn){if(listeners.get(type)===fn)listeners.delete(type)},
+    AudioContext:class{constructor(){throw Error('unavailable')}},
+  };
+  t.after(()=>{
+    delete globalThis.window;
+    delete globalThis.Audio;
+    if(prevNav)Object.defineProperty(globalThis,'navigator',prevNav);
+    else delete globalThis.navigator;
+  });
+  const audio=createPaperAudio();
+  assert.ok(listeners.has('pointerdown')&&listeners.has('touchstart'));
+  audio.unlock();
+  assert.equal(session.type,'playback');
+  assert.equal(silentPlays,1);
+  // Subsequent touch gesture retries unlock while context is not running
+  listeners.get('touchstart')();
+  assert.equal(silentPlays,2);
+  audio.dispose();
+  assert.equal(listeners.size,0);
+});
+
 test('纸景收展不接入声音，仍监听旅人脚步',t=>{
   const listen=t.mock.method(bus,'on');
   const audio=createPaperAudio();
