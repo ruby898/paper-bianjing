@@ -12,9 +12,10 @@ function loadPackage(name){
   return packages.get(name);
 }
 
-export async function loadStock(names){
+export async function loadStock(names,onItem=null){
   const stock=new Group();
-  const scenes=await Promise.all([...new Set(names)].map(loadPackage));
+  const unique=[...new Set(names)];
+  const scenes=await Promise.all(unique.map(name=>loadPackage(name).then(scene=>{onItem?.(name);return scene})));
   for(const scene of scenes){
     for(const child of scene.children)stock.add(child.clone());
   }

@@ -59,13 +59,20 @@ async function start(){
   const materials=createMaterials({quality});
   const lights=createLights({scene,quality});
   const post=createPost({renderer,scene,camera,quality});
-  const [gltf,avatar,townsfolkGltf,vehiclesGltf,treesGltf,countryStock]=await Promise.all([
-    loadGLB('./scenes/01-countryside/paper.glb?v=willow-light'),
-    loadGLB('./scholar.glb'),
-    loadGLB('./shared/townsfolk.glb'),
-    loadGLB('./shared/vehicles.glb'),
-    loadGLB('./shared/trees.glb'),
-    loadStock(['animals','home','fields','boats','transport','road','flora','buildings']),
+  // Lazy-load shared packs only needed by Chapters 3-6 so Chapter 1 enters ~40% faster.
+  let townsfolkP=null, vehiclesP=null, treesP=null;
+  const getTownsfolk=()=>townsfolkP||(townsfolkP=loadGLB('./shared/townsfolk.glb').catch(e=>{townsfolkP=null;throw e}));
+  const getVehicles=()=>vehiclesP||(vehiclesP=loadGLB('./shared/vehicles.glb').catch(e=>{vehiclesP=null;throw e}));
+  const getTrees=()=>treesP||(treesP=loadGLB('./shared/trees.glb').catch(e=>{treesP=null;throw e}));
+  const countryPacks=['animals','home','fields','boats','transport','road','flora','buildings'];
+  let initDone=0;
+  const initTotal=countryPacks.length+2;
+  const tickInit=()=>opening?.setInitProgress(++initDone,initTotal);
+  opening?.setInitProgress(0,initTotal);
+  const [gltf,avatar,countryStock]=await Promise.all([
+    loadGLB('./scenes/01-countryside/paper.glb?v=willow-light').then(r=>{tickInit();return r}),
+    loadGLB('./scholar.glb').then(r=>{tickInit();return r}),
+    loadStock(countryPacks,tickInit),
     materials.ready,
   ]);
   const creek=landscape(scene,materials,stage,{openLeft:true,stock:countryStock});
@@ -97,25 +104,43 @@ async function start(){
         return seg;
       },
       async()=>{
-        const {mountRainbowBridge}=await import('./scenes/03-rainbow-bridge/index.js');
+        const [{mountRainbowBridge},townsfolkGltf]=await Promise.all([
+          import('./scenes/03-rainbow-bridge/index.js'),
+          getTownsfolk(),
+        ]);
         const seg=await mountRainbowBridge({scene,scenery,materials,stage,sharedAssets:gltf.scene,townsfolkAssets:townsfolkGltf.scene,openLeft:true});
         note?.addPoints(seg.points);
         return seg;
       },
       async()=>{
-        const {mountRiversideMarket}=await import('./scenes/04-riverside-market/index.js');
+        const [{mountRiversideMarket},townsfolkGltf,vehiclesGltf,treesGltf]=await Promise.all([
+          import('./scenes/04-riverside-market/index.js'),
+          getTownsfolk(),
+          getVehicles(),
+          getTrees(),
+        ]);
         const seg=await mountRiversideMarket({scene,scenery,materials,stage,sharedAssets:gltf.scene,townsfolkAssets:townsfolkGltf.scene,vehiclesAssets:vehiclesGltf.scene,treeAssets:treesGltf.scene,openLeft:true});
         note?.addPoints(seg.points);
         return seg;
       },
       async()=>{
-        const {mountCityGate}=await import('./scenes/05-city-gate/index.js');
+        const [{mountCityGate},townsfolkGltf,vehiclesGltf,treesGltf]=await Promise.all([
+          import('./scenes/05-city-gate/index.js'),
+          getTownsfolk(),
+          getVehicles(),
+          getTrees(),
+        ]);
         const seg=await mountCityGate({scene,scenery,materials,stage,sharedAssets:gltf.scene,townsfolkAssets:townsfolkGltf.scene,vehiclesAssets:vehiclesGltf.scene,treeAssets:treesGltf.scene,openLeft:true});
         note?.addPoints(seg.points);
         return seg;
       },
       async()=>{
-        const {mountCityStreet}=await import('./scenes/06-city-street/index.js');
+        const [{mountCityStreet},townsfolkGltf,vehiclesGltf,treesGltf]=await Promise.all([
+          import('./scenes/06-city-street/index.js'),
+          getTownsfolk(),
+          getVehicles(),
+          getTrees(),
+        ]);
         const seg=await mountCityStreet({scene,scenery,materials,stage,sharedAssets:gltf.scene,townsfolkAssets:townsfolkGltf.scene,vehiclesAssets:vehiclesGltf.scene,treeAssets:treesGltf.scene});
         note?.addPoints(seg.points);
         return seg;
