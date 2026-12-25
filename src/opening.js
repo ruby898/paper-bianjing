@@ -42,7 +42,7 @@ export function createOpening(canvas,audio,reduced){
   const startBox=getComputedStyle(roll);
   let startHeight=roll.offsetHeight;
   let startX=parseFloat(startBox.left)/innerWidth,startY=parseFloat(startBox.top)/innerHeight;
-  let requested=false, bypass=false, failed=false, loading=false, count=0, initDone=0, initTotal=0;
+  let requested=false, bypass=false, failed=false, loading=false, count=0;
   let wake;
   const ready=new Promise(resolve=>{wake=resolve});
   canvas.inert=true;
@@ -52,14 +52,8 @@ export function createOpening(canvas,audio,reduced){
     skip.hidden=bypass;
     skip.textContent=failed?'先入郊外':'跳过动画';
     retry.hidden=!failed||bypass;
-    const initLabel=initTotal>0?`正在备卷　${initDone} / ${initTotal}`:'正在装裱　0 / 6';
-    status.textContent=bypass?'正在入画…':failed?'后续画卷未能载入':count===0?initLabel:count<6?'正在装裱　'+count+' / 6':'';
+    status.textContent=bypass?'正在入画…':failed?'后续画卷未能载入':count<6?'正在装裱　'+count+' / 6':'';
     if(bypass||count===6)wake();
-  }
-  function setInitProgress(done,total){
-    initDone=done;
-    initTotal=total;
-    if(count===0)progress();
   }
   function enter(direct){
     requested=true;
@@ -218,5 +212,5 @@ export function createOpening(canvas,audio,reduced){
     if(!success)return;
     try{localStorage.setItem(seenKey,'1')}catch{/* private mode */}
   }
-  return {play,finish,setInitProgress};
+  return {play,finish};
 }

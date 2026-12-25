@@ -65,14 +65,10 @@ async function start(){
   const getVehicles=()=>vehiclesP||(vehiclesP=loadGLB('./shared/vehicles.glb').catch(e=>{vehiclesP=null;throw e}));
   const getTrees=()=>treesP||(treesP=loadGLB('./shared/trees.glb').catch(e=>{treesP=null;throw e}));
   const countryPacks=['animals','home','fields','boats','transport','road','flora','buildings'];
-  let initDone=0;
-  const initTotal=countryPacks.length+2;
-  const tickInit=()=>opening?.setInitProgress(++initDone,initTotal);
-  opening?.setInitProgress(0,initTotal);
   const [gltf,avatar,countryStock]=await Promise.all([
-    loadGLB('./scenes/01-countryside/paper.glb?v=willow-light').then(r=>{tickInit();return r}),
-    loadGLB('./scholar.glb').then(r=>{tickInit();return r}),
-    loadStock(countryPacks,tickInit),
+    loadGLB('./scenes/01-countryside/paper.glb?v=willow-light'),
+    loadGLB('./scholar.glb'),
+    loadStock(countryPacks),
     materials.ready,
   ]);
   const creek=landscape(scene,materials,stage,{openLeft:true,stock:countryStock});
@@ -229,22 +225,40 @@ async function start(){
   const tagStreet=hud?.querySelector('[data-chapter="city-street"]');
   const tagGate=hud?.querySelector('[data-chapter="city-gate"]');
   const hudPt=new T.Vector3();
+  const hudToggle=document.querySelector('#hud-toggle');
+  const hudMenu=document.querySelector('#hud-menu');
   const hudMap=document.querySelector('#hud-map');
   const hudView=document.querySelector('#hud-view');
   const hudSound=document.querySelector('#hud-sound');
   const hudController=new AbortController();
+  function setMenuOpen(open){
+    if(hudMenu)hudMenu.hidden=!open;
+    if(hudToggle)hudToggle.setAttribute('aria-expanded',String(open));
+  }
   function syncMobileHud(){
     if(hudMap)hudMap.setAttribute('aria-pressed',String(view.overview));
     if(hudView)hudView.hidden=view.overview;
     if(hudSound)hudSound.setAttribute('aria-pressed',String(audio.muted));
   }
-  hudMap?.addEventListener('click',()=>{view.toggleOverview();syncMobileHud()},{signal:hudController.signal});
-  hudView?.addEventListener('click',()=>{view.nextView()},{signal:hudController.signal});
+  hudToggle?.addEventListener('click',()=>{
+    setMenuOpen(hudMenu?.hidden??false);
+    syncMobileHud();
+  },{signal:hudController.signal});
+  hudMap?.addEventListener('click',()=>{
+    view.toggleOverview();
+    setMenuOpen(false);
+    syncMobileHud();
+  },{signal:hudController.signal});
+  hudView?.addEventListener('click',()=>{
+    view.nextView();
+    setMenuOpen(false);
+  },{signal:hudController.signal});
   hudSound?.addEventListener('click',()=>{
     audio.setMuted(!audio.muted);
     audio.unlock();
     syncMobileHud();
   },{signal:hudController.signal});
+  canvas.addEventListener('pointerdown',()=>{if(hudMenu&&!hudMenu.hidden)setMenuOpen(false)},{passive:true,signal:hudController.signal});
   function syncOverviewHud(){
     const on=view.overview && !note.open;
     // 漫游画面不显示鼠标，Tab 全景（可拖动、可点选）恢复指针

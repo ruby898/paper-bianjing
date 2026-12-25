@@ -259,7 +259,7 @@
       <p class="era">北宋 · 张择端</p>
       <p class="spec">纵 24.8 厘米 · 横 528 厘米 · 故宫博物院藏</p>
     </div>
-    <p id="overview-hint">点击画中路面可移步前往 · 按 Tab 返回</p>
+    <p id="overview-hint"><span class="keys">点击画中路面可移步前往 · 按 Tab 返回</span><span class="touch">点按画中路面移步前往</span></p>
   </div>
   <p id="inscription" hidden><span>清明上河图</span><small>郊外　溪桥驴队</small></p>
   <div id="walk-hint" hidden>
@@ -267,10 +267,20 @@
     <p class="touch"><span>点地行走</span><span>拖动转向</span><span>停下点景读画</span></p>
   </div>
   <nav id="mobile-hud" aria-label="画卷控制">
-    <button type="button" id="hud-map" aria-label="全景地图" aria-pressed="false">图</button>
-    <button type="button" id="hud-view" aria-label="切换视角">景</button>
-    <button type="button" id="hud-sound" aria-label="静音" aria-pressed="false">
-      <svg viewBox="0 0 24 24" width="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="sound-on" d="M16 8q4 4 0 8m3-11q6 7 0 14"/><path class="sound-off" d="m16 9 6 6m0-6-6 6"/></svg>
+    <div id="hud-menu" hidden>
+      <button type="button" id="hud-map" aria-label="全景地图" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20Z"/><path d="M9 4v13.5M15 6.5V20"/></svg>
+      </button>
+      <button type="button" id="hud-view" aria-label="切换视角">
+        <svg viewBox="0 0 24 24" width="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.8-6 10-6 10 6 10 6-3.8 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>
+      </button>
+      <button type="button" id="hud-sound" aria-label="声音开关" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="sound-on" d="M16 8q4 4 0 8m3-11q6 7 0 14"/><path class="sound-off" d="m16 9 6 6m0-6-6 6"/></svg>
+      </button>
+    </div>
+    <button type="button" id="hud-toggle" aria-label="展开工具栏" aria-expanded="false" aria-controls="hud-menu">
+      <svg class="icon-menu" viewBox="0 0 24 24" width="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="icon-close" viewBox="0 0 24 24" width="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
     </button>
   </nav>
   <script type="module" src="/src/main.js"></script>
