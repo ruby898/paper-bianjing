@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {createOpening} from './opening.js';
 import { loadGLB } from './paper/core/gltf.js';
+import { createPerfHud } from './paper/core/perf-hud.js';
 import { createLoop } from './paper/core/loop.js';
 import { state } from './paper/core/state.js';
 import { createRenderer } from './paper/render/renderer.js';
@@ -321,10 +322,22 @@ async function start(){
     syncOverviewHud();
     syncMobileHud();
   }
+  const perfHud=createPerfHud({renderer,getMeta:()=>`${state.quality} ${scroll.segmentCount}/6`});
+  let shadowTick=0;
+  renderer.shadowMap.autoUpdate=false;
+  renderer.shadowMap.needsUpdate=true;
   function render(dt){
+    if(dt===0){
+      renderer.shadowMap.needsUpdate=true;
+    }else if(!note.open){
+      shadowTick++;
+      const step=view.overview?4:(quality==='low'||player.speed<=.02)?2:1;
+      if(shadowTick%step===0)renderer.shadowMap.needsUpdate=true;
+    }
     post.enabled=!view.overview;
     post.setFocus(view.focus);
     post.render(dt);
+    perfHud.sample();
   }
   if(opening){
     blank.visible=false;
@@ -335,10 +348,12 @@ async function start(){
     post.setFocus(view.focus);
     post.render(0);
     await opening.play({scroll,stage,camera,player,view,render(dt,frame){
+      renderer.shadowMap.needsUpdate=true;
       post.enabled=frame.depthOfField;
       post.setFocus(view.focus);
       lights.update(dt,player,camera);
       post.render(dt);
+      perfHud.sample();
     }});
     controls.resetInput();
     view.update(0,player);
@@ -386,6 +401,7 @@ async function start(){
     loop.stop();
     clearTimeout(loadWarnTimer);
     hudController.abort();
+    perfHud.dispose();
     controls.dispose();
     view.dispose();
     note.dispose();
