@@ -821,6 +821,17 @@ export function createPaperAudio({ muted = false } = {}) {
     win.addEventListener('touchstart', onGesture, { capture: true, passive: true });
     win.addEventListener('keydown', onGesture, { capture: true, passive: true });
   }
+  // Pause Web Audio when switching tabs or backgrounding the browser; resume on return.
+  const doc = typeof document !== 'undefined' && typeof document.addEventListener === 'function' ? document : null;
+  const onVisibility = () => {
+    if (!ctx) return;
+    if (doc.hidden) {
+      if (ctx.state === 'running') ctx.suspend?.().catch?.(() => {});
+    } else if (!isMuted && ctx.state !== 'running') {
+      ctx.resume?.().catch?.(() => {});
+    }
+  };
+  if (doc) doc.addEventListener('visibilitychange', onVisibility);
 
   const api = {
     /** The live AudioContext (null until the first gesture). */
@@ -864,6 +875,7 @@ export function createPaperAudio({ muted = false } = {}) {
         win.removeEventListener('touchstart', onGesture, { capture: true });
         win.removeEventListener('keydown', onGesture, { capture: true });
       }
+      if (doc) doc.removeEventListener('visibilitychange', onVisibility);
       if (silentAudio) {
         try { silentAudio.pause?.(); } catch { /* ignore */ }
         silentAudio = null;

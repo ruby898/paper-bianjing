@@ -105,7 +105,17 @@ export function barFor(chapter, bar) {
 export function createMusic(ctx, output, volume, chapter) {
   const piano = ctx.createGain();
   piano.gain.value = 0;
-  piano.gain.linearRampToValueAtTime(volume, ctx.currentTime + 2);
+  let fadedIn = false;
+  function startFadeIn() {
+    if (fadedIn) return;
+    fadedIn = true;
+    const now = ctx.currentTime;
+    // WebKit/iOS Safari requires an explicit setValueAtTime anchor before linearRampToValueAtTime,
+    // otherwise the gain can stay pinned at 0 after entering walking mode.
+    piano.gain.setValueAtTime?.(0, now);
+    piano.gain.linearRampToValueAtTime(volume, now + 2);
+  }
+  if (ctx.state === 'running') startFadeIn();
   piano.connect(output);
 
   // Two quiet, filtered room reflections. No feedback into the next phrase.
@@ -140,6 +150,7 @@ export function createMusic(ctx, output, volume, chapter) {
   let next = ctx.currentTime + .2;
   function schedule() {
     if (ctx.state !== 'running') return;
+    startFadeIn();
     const now = ctx.currentTime;
     // Background timer ticks may be a second apart. Queue ahead there,
     // keeping the shorter foreground window for chapter changes.
