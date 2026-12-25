@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
 import {mkdtemp,readFile,writeFile,unlink,rmdir,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -93,7 +94,8 @@ test('单字题签无除零，取消动画不会残留文字',async t=>{
   assert.ok(label.hidden);
 });
 
-test('原稿均可完整解码，截断、尺寸不符或损坏的输出不覆盖上次文件',async t=>{
+const hasOriginalRefs=existsSync(new URL('../doc/references/original/01-01.png',import.meta.url));
+test('原稿均可完整解码，截断、尺寸不符或损坏的输出不覆盖上次文件',{skip:!hasOriginalRefs},async t=>{
   const root=new URL('../doc/',import.meta.url);
   const register=JSON.parse(await readFile(new URL('references/original/regions.json',root)));
   for(const {id,box} of register.regions){
