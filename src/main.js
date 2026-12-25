@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {createOpening} from './opening.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadGLB } from './paper/core/gltf.js';
 import { createLoop } from './paper/core/loop.js';
 import { state } from './paper/core/state.js';
 import { createRenderer } from './paper/render/renderer.js';
@@ -38,8 +38,16 @@ const audio=createPaperAudio();
 const opening=review||document.body.dataset.shot?null:createOpening(canvas,audio,reduced);
 if(!opening)document.querySelector('#opening').remove();
 
+function pickQuality(){
+  const override=new URLSearchParams(location.search).get('quality');
+  if(override==='low'||override==='med'||override==='high')return override;
+  const isTouch=matchMedia('(pointer: coarse)').matches;
+  const narrow=Math.min(innerWidth,innerHeight)<600;
+  return (isTouch||narrow)?'low':'med';
+}
+
 async function start(){
-  const quality=state.quality='med';
+  const quality=state.quality=pickQuality();
   const {renderer,setSize}=createRenderer({canvas,quality});
   const scene=new T.Scene();
   const scenery=new T.Group();
@@ -51,13 +59,12 @@ async function start(){
   const materials=createMaterials({quality});
   const lights=createLights({scene,quality});
   const post=createPost({renderer,scene,camera,quality});
-  const loader=new GLTFLoader();
   const [gltf,avatar,townsfolkGltf,vehiclesGltf,treesGltf,countryStock]=await Promise.all([
-    loader.loadAsync('./scenes/01-countryside/paper.glb?v=willow-light'),
-    loader.loadAsync('./scholar.glb'),
-    loader.loadAsync('./shared/townsfolk.glb'),
-    loader.loadAsync('./shared/vehicles.glb'),
-    loader.loadAsync('./shared/trees.glb'),
+    loadGLB('./scenes/01-countryside/paper.glb?v=willow-light'),
+    loadGLB('./scholar.glb'),
+    loadGLB('./shared/townsfolk.glb'),
+    loadGLB('./shared/vehicles.glb'),
+    loadGLB('./shared/trees.glb'),
     loadStock(['animals','home','fields','boats','transport','road','flora','buildings']),
     materials.ready,
   ]);
@@ -70,10 +77,18 @@ async function start(){
   const west=crossroads(stage,gltf.scene,materials,scenery,village,countryStock);
   const procession=caravan(gltf.scene,materials,stage,countryStock);
   let note=null;
+  let loadWarnTimer=0;
   const scroll=createScrollWorld({
     seamX:paper.left,
     paper,
     basePath:path,
+    onError(){
+      if(document.querySelector('#opening'))return;
+      hint.textContent='网络波动，稍后自动续载画卷…';
+      hint.hidden=false;
+      clearTimeout(loadWarnTimer);
+      loadWarnTimer=setTimeout(()=>{if(!lost&&!hint.dataset.failed)hint.hidden=true},3500);
+    },
     loaders:[
       async()=>{
         const {mountWharf}=await import('./scenes/02-wharf/index.js');
@@ -189,6 +204,22 @@ async function start(){
   const tagStreet=hud?.querySelector('[data-chapter="city-street"]');
   const tagGate=hud?.querySelector('[data-chapter="city-gate"]');
   const hudPt=new T.Vector3();
+  const hudMap=document.querySelector('#hud-map');
+  const hudView=document.querySelector('#hud-view');
+  const hudSound=document.querySelector('#hud-sound');
+  const hudController=new AbortController();
+  function syncMobileHud(){
+    if(hudMap)hudMap.setAttribute('aria-pressed',String(view.overview));
+    if(hudView)hudView.hidden=view.overview;
+    if(hudSound)hudSound.setAttribute('aria-pressed',String(audio.muted));
+  }
+  hudMap?.addEventListener('click',()=>{view.toggleOverview();syncMobileHud()},{signal:hudController.signal});
+  hudView?.addEventListener('click',()=>{view.nextView()},{signal:hudController.signal});
+  hudSound?.addEventListener('click',()=>{
+    audio.setMuted(!audio.muted);
+    audio.unlock();
+    syncMobileHud();
+  },{signal:hudController.signal});
   function syncOverviewHud(){
     const on=view.overview && !note.open;
     // 漫游画面不显示鼠标，Tab 全景（可拖动、可点选）恢复指针
@@ -249,6 +280,7 @@ async function start(){
     blank.scale.x=scroll.paper.left-scrollFrame.left+8;
     lights.update(dt,player,camera);
     syncOverviewHud();
+    syncMobileHud();
   }
   function render(dt){
     post.enabled=!view.overview;
@@ -313,6 +345,8 @@ async function start(){
   window.addEventListener('pagehide',event=>{
     if(event.persisted)return;
     loop.stop();
+    clearTimeout(loadWarnTimer);
+    hudController.abort();
     controls.dispose();
     view.dispose();
     note.dispose();

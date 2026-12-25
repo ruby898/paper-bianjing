@@ -2,14 +2,14 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {Group,MeshBasicMaterial,Raycaster,Vector3} from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {createGLTFLoader} from '../src/paper/core/gltf.js';
 import {spawnTownsfolk,TOWNSFOLK_ROLES} from '../src/paper/actors/townsfolk.js';
 import {distanceAt,turnAt} from '../src/paper/actors/rhythm.js';
 import {addArticulatedWalker} from '../src/scenes/04-riverside-market/motion.js';
 import {paperStage} from '../src/scenes/01-countryside/stage.js';
 
 const data=await readFile(new URL('../public/shared/townsfolk.glb',import.meta.url));
-const townsfolkAssets=(await new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'')).scene;
+const townsfolkAssets=(await createGLTFLoader().parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'')).scene;
 const mat=new MeshBasicMaterial();
 const materials={paper:()=>mat};
 

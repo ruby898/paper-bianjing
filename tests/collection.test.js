@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {createGLTFLoader} from '../src/paper/core/gltf.js';
 import {MeshBasicMaterial,Scene,Group,Vector3,Matrix4,Triangle} from 'three';
 import {dressWharf} from '../src/paper/actors/collection.js';
 import {bindGestures} from '../src/paper/actors/gestures.js';
@@ -19,7 +19,7 @@ import {buildWestSouth} from '../src/scenes/03-rainbow-bridge/west_south.js';
 const catalog=JSON.parse(await readFile(new URL('../tools/gallery/collection.json',import.meta.url)));
 async function load(path){
   const bytes=await readFile(new URL('../public/'+path,import.meta.url));
-  return (await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')).scene;
+  return (await createGLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')).scene;
 }
 
 test('共享纸艺库逐件对应模型、原画点位和生成脚本，不以改色重复计数',async()=>{

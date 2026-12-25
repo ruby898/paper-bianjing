@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {loadStock} from '../../paper/actors/stock.js';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {loadGLB} from '../../paper/core/gltf.js';
 import {MARKET_SEAM_X,MARKET_LEFT,createMarketPath} from './terrain.js';
 import {marketLandscape} from './landscape.js';
 import {buildEastCailou} from './east_cailou.js';
@@ -42,13 +42,12 @@ export function createMarketPoints({eastCailou,riverbendTeahouse,wheelwrightCart
 export const MARKET_STOCK = ['home','market','fields','buildings','flora','animals','road','boats','transport','table'];
 
 export async function mountRiversideMarket({scene,scenery,materials,stage,sharedAssets,townsfolkAssets=null,vehiclesAssets=null,treeAssets=null,gltfs=null,stock=null,openLeft=false}){
-  const loader=new GLTFLoader();
   // Injected chapter GLBs stay entirely offline in tools and tests.
   const [eastGltf,riverbendGltf,wheelwrightGltf,mansionGltf,prototypes]=gltfs ? [...gltfs,stock] : await Promise.all([
-    loader.loadAsync('./scenes/04-riverside-market/east_cailou.glb'),
-    loader.loadAsync('./scenes/04-riverside-market/riverbend_teahouse.glb'),
-    loader.loadAsync('./scenes/04-riverside-market/wheelwright_carts.glb'),
-    loader.loadAsync('./scenes/04-riverside-market/mansion_west.glb'),
+    loadGLB('./scenes/04-riverside-market/east_cailou.glb'),
+    loadGLB('./scenes/04-riverside-market/riverbend_teahouse.glb'),
+    loadGLB('./scenes/04-riverside-market/wheelwright_carts.glb'),
+    loadGLB('./scenes/04-riverside-market/mansion_west.glb'),
     stock ?? loadStock(MARKET_STOCK),
   ]);
   const {river}=marketLandscape(scene,materials,{openLeft});

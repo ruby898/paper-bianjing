@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {Box3, Scene, MeshStandardMaterial, Ray, Raycaster, Vector3} from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {createGLTFLoader} from '../src/paper/core/gltf.js';
 import {paperStage} from '../src/scenes/01-countryside/stage.js';
 import {paper as eastPaper} from '../src/scenes/01-countryside/terrain.js';
 import {path as eastPath} from '../src/scenes/01-countryside/route.js';
@@ -34,7 +34,7 @@ import {GATE_STOCK, createCityGatePoints} from '../src/scenes/05-city-gate/index
 import {TREE_NAMES, plantCutPaperTree} from '../src/paper/actors/trees.js';
 import {createScrollWorld} from '../src/scroll-world.js';
 
-const loader = new GLTFLoader();
+const loader = createGLTFLoader();
 async function loadGlb(rel) {
   const buf = await readFile(new URL(rel, import.meta.url));
   return new Promise((resolve, reject) =>

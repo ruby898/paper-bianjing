@@ -3,7 +3,7 @@ import {CONFIG} from './paper/core/config.js';
 // Coordinates multi-segment scroll roaming. The opening chapter stays self-contained;
 // when the next segment loads, its bounds, clearance, ground height and road guidance
 // splice onto the seam without resetting actors or camera.
-export function createScrollWorld({seamX,paper,basePath,loadNext,loaders}){
+export function createScrollWorld({seamX,paper,basePath,loadNext,loaders,onError=null}){
   const radius=CONFIG.player.radius;
   const scrollPaper={...paper};
   const bounds={...basePath.bounds};
@@ -13,6 +13,7 @@ export function createScrollWorld({seamX,paper,basePath,loadNext,loaders}){
   let nextIdx=0;
   let loading=null;
   let loaded=false;
+  let retryAt=0;
 
   function segmentAt(x){
     for(const seg of segments){
@@ -110,6 +111,7 @@ export function createScrollWorld({seamX,paper,basePath,loadNext,loaders}){
 
   function ensureLoaded(playerX,force=false,westEdge=playerX){
     if(loading || nextIdx>=queue.length)return loading;
+    if(!force && Date.now()<retryAt)return null;
     // Allow a full street block for decoding, and at least 14 units beyond
     // the viewport even in the wide or oblique views. X decreases westward.
     if(!force && playerX-scrollPaper.left>28 && westEdge-scrollPaper.left>14)return null;
@@ -117,11 +119,14 @@ export function createScrollWorld({seamX,paper,basePath,loadNext,loaders}){
     loading=Promise.resolve(loader()).then(seg=>{
       nextIdx++;
       loading=null;
+      retryAt=0;
       if(seg)attachSegment(seg);
       return seg;
     }).catch(err=>{
       console.error('Failed to load next scroll segment:',err);
       loading=null;
+      retryAt=Date.now()+4000;
+      onError?.(err);
       return null;
     });
     return loading;

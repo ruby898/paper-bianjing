@@ -209,6 +209,17 @@ export function scrollCamera(canvas,follow,controls,audio,reduced,pitchDip,paper
     }
     scale(Math.exp(T.MathUtils.clamp(event.deltaY*.0015,-.23,.23)));
   },{passive:false,signal});
+  function toggleOverview(){
+    if(!audio?.context)audio?.unlock();
+    overview=!overview;
+    controls.resetInput();
+    releaseDrag();
+  }
+  function nextView(){
+    if(overview)return;
+    views.next();
+    follow.reconsider();
+  }
   window.addEventListener('keydown',event=>{
     if(event.metaKey||event.ctrlKey||event.altKey)return;
     if(event.code==='Tab')event.preventDefault();
@@ -217,12 +228,9 @@ export function scrollCamera(canvas,follow,controls,audio,reduced,pitchDip,paper
       case 'Escape': if(!overview)return;
       // fall through
       case 'Tab':
-        if(!audio?.context)audio?.unlock();
-        overview=!overview;
-        controls.resetInput();
-        releaseDrag();
+        toggleOverview();
         break;
-      case 'KeyV': if(!overview){views.next();follow.reconsider()}break;
+      case 'KeyV': nextView();break;
       case 'KeyM': audio.setMuted(!audio.muted);break;
       case 'Equal': case 'NumpadAdd': scale(.88);break;
       case 'Minus': case 'NumpadSubtract': scale(1/.88);break;
@@ -333,7 +341,7 @@ export function scrollCamera(canvas,follow,controls,audio,reduced,pitchDip,paper
     controls.resetInput();
     releaseDrag();
   }
-  return {update,closeOverview,dispose(){releaseDrag();events.abort();follow.setAssistFrame(null)},get overview(){return overview},get zoom(){return zoom},
+  return {update,closeOverview,toggleOverview,nextView,dispose(){releaseDrag();events.abort();follow.setAssistFrame(null)},get overview(){return overview},get zoom(){return zoom},
     inFrame:reveal.intersects,
     get margin(){return overview ? 0 : revealMargin(camera.aspect,Math.max(zoom,target),VIEWS[views.index].cam)},
     get westEdge(){return westEdge},get focus(){return overview?center:follow.focusPoint}};

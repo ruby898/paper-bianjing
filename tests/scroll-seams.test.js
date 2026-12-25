@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {Box3,Frustum,Matrix4,Scene,Group,MeshBasicMaterial,Vector3,Ray,Raycaster} from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {createGLTFLoader} from '../src/paper/core/gltf.js';
 import {createFollowCamera} from '../src/paper/camera/follow.js';
 import {scrollFrame} from '../src/scroll-layout.js';
 import {scrollCamera} from '../src/scroll-camera.js';
@@ -44,7 +44,7 @@ import {bridgePacks} from '../src/scenes/03-rainbow-bridge/index.js';
 import {MARKET_STOCK} from '../src/scenes/04-riverside-market/index.js';
 import {GATE_STOCK} from '../src/scenes/05-city-gate/index.js';
 
-const loader=new GLTFLoader();
+const loader=createGLTFLoader();
 async function model(file){
   const buf=await readFile(new URL('../public/'+file+'.glb',import.meta.url));
   return (await loader.parseAsync(buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength),'')).scene;

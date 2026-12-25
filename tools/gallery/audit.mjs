@@ -3,7 +3,7 @@ import {readFile,readdir,access} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {Box3,Vector3} from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {createGLTFLoader} from '../../src/paper/core/gltf.js';
 import {mergeCatalog,scripts} from './catalog.js';
 import {points} from '../review/points.js';
 
@@ -13,7 +13,7 @@ const catalog=JSON.parse(await read('tools/gallery/collection.json'));
 const labels=mergeCatalog(JSON.parse(await read('tools/gallery/labels.json')),catalog);
 const paths=(await readdir(new URL('public/',root),{recursive:true})).map(f=>f.replaceAll('\\','/')).filter(f=>f.endsWith('.glb')).sort();
 assert.deepEqual(paths,Object.keys(labels).sort(),'模型包与登记不一致');
-const library=[],fingerprints=new Map(),loader=new GLTFLoader();
+const library=[],fingerprints=new Map(),loader=createGLTFLoader();
 let bytes=0;
 for(const file of paths){
   const buf=await read('public/'+file);

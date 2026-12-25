@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {createGLTFLoader} from '../../src/paper/core/gltf.js';
 import {state} from '../../src/paper/core/state.js';
 import {createRenderer} from '../../src/paper/render/renderer.js';
 import {createLights} from '../../src/paper/render/lights.js';
@@ -84,7 +84,7 @@ async function run() {
   const post = createPost({renderer, scene, camera, quality});
   post.setSize(WIDTH, HEIGHT);
 
-  const loader = new GLTFLoader();
+  const loader = createGLTFLoader();
   const [gltf, avatar, townsfolkGltf, vehiclesGltf, treesGltf, countryStock] = await Promise.all([
     loader.loadAsync('/scenes/01-countryside/paper.glb?v=willow-light'),
     loader.loadAsync('/scholar.glb'),

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {loadStock} from '../../paper/actors/stock.js';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {loadGLB} from '../../paper/core/gltf.js';
 import {GATE_SEAM_X, GATE_LEFT, createCityGatePath} from './terrain.js';
 import {cityGateLandscape} from './landscape.js';
 import {buildMoatEast} from './moat_east.js';
@@ -52,13 +52,12 @@ export async function mountCityGate({
   stock = null,
   openLeft = false,
 }) {
-  const loader = new GLTFLoader();
   const [moatEastGltf, gateTowerGltf, innerCamelsGltf, loadedStock] =
     gltfs ||
     (await Promise.all([
-      loader.loadAsync('./scenes/05-city-gate/moat_east.glb'),
-      loader.loadAsync('./scenes/05-city-gate/city_gate.glb'),
-      loader.loadAsync('./scenes/05-city-gate/inner_camels.glb'),
+      loadGLB('./scenes/05-city-gate/moat_east.glb'),
+      loadGLB('./scenes/05-city-gate/city_gate.glb'),
+      loadGLB('./scenes/05-city-gate/inner_camels.glb'),
       stock ?? loadStock(GATE_STOCK),
     ]));
   const {river} = cityGateLandscape(scene, materials, {openLeft});

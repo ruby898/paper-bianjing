@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createGLTFLoader } from '../src/paper/core/gltf.js';
 import { Scene, Vector3, MeshBasicMaterial } from 'three';
 import { paperStage } from '../src/scenes/01-countryside/stage.js';
 import { traveller } from '../src/scenes/01-countryside/traveller.js';
@@ -13,7 +13,7 @@ import { buildWharf } from '../src/scenes/02-wharf/wharf.js';
 
 async function load(file){
   const bytes=await readFile(new URL('../public/'+file,import.meta.url));
-  return new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
+  return createGLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
 }
 
 const sharedGltf=await load('scenes/01-countryside/paper.glb');

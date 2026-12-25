@@ -1,12 +1,11 @@
 import {Group} from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {loadGLB} from '../core/gltf.js';
 
 // Overlapping chapter requests share downloads and geometry, never parent transforms.
 const packages=new Map();
 function loadPackage(name){
   if(!packages.has(name)){
-    const loader=new GLTFLoader();
-    packages.set(name,loader.loadAsync('./shared/bianjing_'+name+'.glb')
+    packages.set(name,loadGLB('./shared/bianjing_'+name+'.glb')
       .then(gltf=>gltf.scene)
       .catch(error=>{packages.delete(name);throw error}));
   }

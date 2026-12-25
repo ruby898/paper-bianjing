@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {Box3,Group,MeshStandardMaterial,Scene,Vector3} from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {createGLTFLoader} from '../src/paper/core/gltf.js';
 import {paperStage} from '../src/scenes/01-countryside/stage.js';
 import {MARKET_STOCK} from '../src/scenes/04-riverside-market/index.js';
 import {buildEastCailou} from '../src/scenes/04-riverside-market/east_cailou.js';
@@ -11,7 +11,7 @@ import {buildWheelwrightCarts} from '../src/scenes/04-riverside-market/wheelwrig
 import {buildMansionWest} from '../src/scenes/04-riverside-market/mansion_west.js';
 import {MARKET_LEFT,MARKET_SEAM_X,createMarketPath,ditchBridges,DITCH_Z,road} from '../src/scenes/04-riverside-market/terrain.js';
 
-const loader=new GLTFLoader();
+const loader=createGLTFLoader();
 async function model(path){
   const buf=await readFile(new URL('../public/'+path+'.glb',import.meta.url));
   return (await loader.parseAsync(buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength),'')).scene;

@@ -9,7 +9,7 @@
 <canvas aria-label="驮驴八面检查，方向键旋转，空格切换步态"></canvas>
 <script type="module">
   import * as T from 'three';
-  import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+  import {createGLTFLoader} from '../../src/paper/core/gltf.js';
   import {createMaterials} from '../../src/paper/render/materials.js';
   import {traveller} from '../../src/scenes/01-countryside/traveller.js';
   import {donkey} from '../../src/scenes/01-countryside/caravan.js';
@@ -26,7 +26,7 @@
   const query=new URLSearchParams(location.search);
   const scholar=query.has('scholar');
   const [assets]=await Promise.all([
-    new GLTFLoader().loadAsync(scholar?'/scholar.glb':'/scenes/01-countryside/paper.glb?v=willow-light'),
+    createGLTFLoader().loadAsync(scholar?'/scholar.glb':'/scenes/01-countryside/paper.glb?v=willow-light'),
     materials.ready
   ]);
   const camera=new T.OrthographicCamera(-1,1,1,-1,.1,20);

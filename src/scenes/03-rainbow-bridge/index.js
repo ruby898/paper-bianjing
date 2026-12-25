@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {loadGLB} from '../../paper/core/gltf.js';
 import {
   BRIDGE_SEAM_X,BRIDGE_LEFT,BRIDGE_CENTER,BRIDGE_YAW,NORTH_CORRIDOR,
   bridgeToWorld,createBridgePath,
@@ -83,12 +83,11 @@ export function createBridgePoints({base,drama,westSouth}){
 export const bridgePacks=['table','home','market','boats','transport','flora','road'];
 
 export async function mountRainbowBridge({scene,scenery,materials,stage,sharedAssets,townsfolkAssets=null,gltfs=null,stock=null,openLeft=false}){
-  const loader=new GLTFLoader();
   const [bridgeGltf,eastNorthGltf,dramaGltf,westSouthGltf,library]=gltfs ? [...gltfs,stock] : await Promise.all([
-    loader.loadAsync('./scenes/03-rainbow-bridge/bridge.glb'),
-    loader.loadAsync('./scenes/03-rainbow-bridge/east_north.glb'),
-    loader.loadAsync('./scenes/03-rainbow-bridge/drama.glb'),
-    loader.loadAsync('./scenes/03-rainbow-bridge/west_south.glb'),
+    loadGLB('./scenes/03-rainbow-bridge/bridge.glb'),
+    loadGLB('./scenes/03-rainbow-bridge/east_north.glb'),
+    loadGLB('./scenes/03-rainbow-bridge/drama.glb'),
+    loadGLB('./scenes/03-rainbow-bridge/west_south.glb'),
     loadStock(bridgePacks),
   ]);
   const {river}=bridgeLandscape(scene,materials,{openLeft});

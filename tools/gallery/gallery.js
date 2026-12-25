@@ -4,7 +4,7 @@ import {attachSigns} from '../../src/scenes/06-city-street/signs.js';
 import {gateLift} from '../../src/scenes/01-countryside/stage.js';
 import {bindGestures} from '../../src/paper/actors/gestures.js';
 import * as T from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {createGLTFLoader} from '../../src/paper/core/gltf.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {spawnTownsfolk} from '../../src/paper/actors/townsfolk.js';
 import {donkey,walker} from '../../src/scenes/01-countryside/caravan.js';
@@ -32,7 +32,7 @@ const chapters=['共享库','郊外驴队','汴河码头','虹桥上下','沿河
 const sources=import.meta.glob(['/src/scenes/**/*.js','/src/paper/actors/collection.js','/src/paper/actors/sedan.js'],{query:'?raw',import:'default',eager:true});
 const paper=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1});
 const materials={paper:()=>paper};
-const loader=new GLTFLoader();
+const loader=createGLTFLoader();
 const packages=Object.keys(labels);
 const groups=[];
 const wire=paper.clone();

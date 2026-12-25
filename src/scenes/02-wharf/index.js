@@ -1,4 +1,4 @@
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {loadGLB} from '../../paper/core/gltf.js';
 import {SEAM_X,WHARF_LEFT,createWharfPath} from './terrain.js';
 import {wharfLandscape} from './landscape.js';
 import {loadStock} from '../../paper/actors/stock.js';
@@ -8,9 +8,8 @@ import {buildWharf} from './wharf.js';
 export const wharfPacks=['table','home','market','buildings','fields','road','boats','animals','flora','transport'];
 
 export async function mountWharf({scene,scenery,materials,stage,sharedAssets,gltf=null,furnishings=null,stock=null,openLeft=false}){
-  const loader=new GLTFLoader();
   const [asset,library]=gltf?[gltf,stock]:await Promise.all([
-    loader.loadAsync('./scenes/02-wharf/paper.glb'),
+    loadGLB('./scenes/02-wharf/paper.glb'),
     loadStock(wharfPacks),
   ]);
   const table=library||furnishings?.scene;

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {loadGLB} from '../../paper/core/gltf.js';
 import {loadStock,placeStock} from '../../paper/actors/stock.js';
 import {carriedSedan} from '../../paper/actors/sedan.js';
 import {plantCutPaperTree} from '../../paper/actors/trees.js';
@@ -13,7 +13,7 @@ export const STREET_STOCK=['home','table','market','transport','animals','flora'
 
 export async function mountCityStreet(context) {
   const [glb,stock]=await Promise.all([
-    new GLTFLoader().loadAsync('./scenes/06-city-street/street.glb'),
+    loadGLB('./scenes/06-city-street/street.glb'),
     context.stock ?? loadStock(STREET_STOCK),
   ]);
   const path=createStreetPath();

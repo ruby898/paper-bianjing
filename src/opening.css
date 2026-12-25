@@ -12,7 +12,7 @@
 }
 #opening::before {
   content:""; position:absolute; inset:0; opacity:.17; mix-blend-mode:multiply;
-  background:url('/textures/paper/card_albedo.png') center / 620px;
+  background:url('/textures/paper/card_albedo.webp') center / 620px;
 }
 #opening button, #back-to-title {
   appearance:none; border:none; color:inherit; padding:0; background:none;
@@ -35,7 +35,7 @@
 .painting::before,.painting::after {
   content:""; position:absolute; inset-block:0;
   left:calc(36vw - var(--strip) * 11.04 + var(--trim)); width:var(--period);
-  background:url('/opening/qingming.jpg') center / var(--full) 100% no-repeat;
+  background:url('/opening/qingming.webp') center / var(--full) 100% no-repeat;
   animation:read-scroll 548.47s linear infinite;
 }
 .painting::before {margin-left:calc(-1 * var(--period))}
