@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="public/logo-512.png" alt="纸上汴京 Logo" width="112" />
+</p>
+
 # 纸上汴京 · Paper Bianjing
 
 > **展卷立景，步入北宋汴京** —— 以立体纸艺折纸书（Pop-up Book）风格重构北京故宫博物院藏张择端本《清明上河图》，打造一幅**可展卷、可漫游、可俯览、可读画**的 3D 交互长卷。
