@@ -5,8 +5,13 @@
 export function createPerfHud({ renderer, getMeta = () => '' } = {}) {
   const enabled = typeof location !== 'undefined' && new URLSearchParams(location.search).has('fps');
   if (!enabled || typeof document === 'undefined') {
-    return { sample() {}, dispose() {} };
+    return { beginFrame() {}, sample() {}, dispose() {} };
   }
+
+  // A frame includes the shadow pass, scene and every post-processing quad.
+  const { info } = renderer;
+  const autoReset = info.autoReset;
+  info.autoReset = false;
 
   const el = document.createElement('aside');
   el.id = 'perf-hud';
@@ -71,8 +76,10 @@ export function createPerfHud({ renderer, getMeta = () => '' } = {}) {
   }
 
   return {
+    beginFrame() { info.reset(); },
     sample,
     dispose() {
+      info.autoReset = autoReset;
       el.remove();
     },
   };

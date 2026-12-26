@@ -336,6 +336,7 @@ async function start(){
     }
     post.enabled=!view.overview;
     post.setFocus(view.focus);
+    perfHud.beginFrame();
     post.render(dt);
     perfHud.sample();
   }
@@ -346,12 +347,14 @@ async function start(){
     lights.update(0,player,camera);
     post.enabled=false;
     post.setFocus(view.focus);
+    perfHud.beginFrame();
     post.render(0);
     await opening.play({scroll,stage,camera,player,view,render(dt,frame){
       renderer.shadowMap.needsUpdate=true;
       post.enabled=frame.depthOfField;
       post.setFocus(view.focus);
       lights.update(dt,player,camera);
+      perfHud.beginFrame();
       post.render(dt);
       perfHud.sample();
     }});
