@@ -265,7 +265,10 @@ const VERT_MAIN = /* glsl */ `
   float paperId = 0.0;
   #ifdef USE_BATCHING
     paperM = paperM * batchingMatrix;
-    paperId = getIndirectIndex( gl_DrawID );
+    // Proxy draw order must not change the original mesh's paper tone.
+    #ifndef PAPER_PROXY
+      paperId = getIndirectIndex( gl_DrawID );
+    #endif
   #endif
   #ifdef USE_INSTANCING
     paperM = paperM * instanceMatrix;
@@ -604,6 +607,14 @@ function extend(material, flags) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\n' + VERT_PARS)
       .replace('#include <color_vertex>', patchColorVertex())
+      // Flattened hinges can shear their rotated children. Three's stock
+      // batching normal assumes orthogonal columns, unlike an ordinary Mesh.
+      .replace('#include <defaultnormal_vertex>', `
+        #ifdef PAPER_PROXY
+          vec3 transformedNormal = normalMatrix * transpose(inverse(mat3(batchingMatrix))) * objectNormal;
+        #else
+          #include <defaultnormal_vertex>
+        #endif`)
       .replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_MAIN);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + FRAG_PARS)
@@ -738,6 +749,7 @@ export function createMaterials({ quality = 'high' } = {}) {
         if (fibre === 'world') m.defines.PAPER_FIBRE_WORLD = 1;
         if (fibre === 'none') m.defines.PAPER_NO_FIBRE = 1;
         if (!vary) m.defines.PAPER_NO_VARY = 1;
+        if (variant === 'batch' || variant === 'batch-cuts') m.defines.PAPER_PROXY = 1;
         if (variant === 'traveller') m.defines.PAPER_NO_CUTOUT = 1; // the hero is never cut out of his own frame
         extend(m, { fibre, vary: !!vary, cut: variant !== 'traveller' });
         cache.set(key, m);

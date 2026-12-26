@@ -28,16 +28,19 @@ export function foldOpenness(node){
 }
 
 export function paperStage(scene){
-  const pieces=[], occluders=[], ray=new T.Raycaster();
+  const pieces=[], occluders=[], activeOccluders=[], ray=new T.Raycaster();
   const stageState={stepped:false,overview:false};
   const bounds=new T.Box3();
   const openAnchors=new Set();
   let sightDirty=true;
-  function add(group,kind,attach=true){
+  function forChapter(parent){
+    return {add:(group,kind,attach)=>add(group,kind,attach,parent)};
+  }
+  function add(group,kind,attach=true,chapter=scene){
     sightDirty=true;
     if(attach){
       group.name=kind;
-      scene.add(group);
+      chapter.add(group);
     }
     const gestures=bindGestures(group,pieces.length);
     // Cache both silhouettes once, before folding and after flattening.
@@ -49,13 +52,13 @@ export function paperStage(scene){
     group.userData.foldKind=kind;
     group.userData.foldStage=stageState;
     const plant=trees.includes(kind)||kind==='tree'||kind==='reed'||kind==='flowers';
-    if(['house','inn','thatch_house'].includes(kind)||(trees.includes(kind)&&kind!=='copse'))occluders.push(group);
+    if(['house','inn','thatch_house'].includes(kind)||(trees.includes(kind)&&kind!=='copse'))occluders.push({group,chapter});
     const scaleY=group.scale.y;
     applyLayers(group,kind,fold,false,scaleY);
     extent.union(bounds.setFromObject(group));
     extent.min.sub(group.position);
     extent.max.sub(group.position);
-    pieces.push({group,kind,fold,plant,gestures,scaleY,extent});
+    pieces.push({group,kind,fold,plant,gestures,scaleY,extent,chapter});
     if(stageState.overview){
       fold.previewOpen(true);
       applyLayers(group,kind,fold,true,scaleY);
@@ -67,13 +70,18 @@ export function paperStage(scene){
     // A sight check can run before the renderer has applied the latest
     // fold matrices, particularly on the first frame after leaving Tab.
     if(sightDirty){
-      for(const item of occluders)item.updateWorldMatrix(true,true);
+      activeOccluders.length=0;
+      for(const {group,chapter} of occluders){
+        if(!chapter.visible)continue;
+        group.updateWorldMatrix(true,true);
+        activeOccluders.push(group);
+      }
       sightDirty=false;
     }
     ray.ray.origin.set(x,y,z);
     ray.ray.direction.set(dx,dy,dz);
     ray.far=limit;
-    return ray.intersectObjects(occluders,true).length>0;
+    return ray.intersectObjects(activeOccluders,true).length>0;
   }
 
   function update(dt,time,player,actors,reduced=false,margin=0,inFrame=null){
@@ -86,7 +94,8 @@ export function paperStage(scene){
     // Props, bearers and tow crews may share an anchor assigned after add().
     // Any visible member holds the whole group up, regardless of draw order.
     openAnchors.clear();
-    for(const {group,kind,fold,extent} of pieces){
+    for(const {group,kind,fold,extent,chapter} of pieces){
+      if(!chapter.visible)continue;
       const ref=group.userData.foldAnchor||group;
       if(openAnchors.has(ref))continue;
       const dist=Math.hypot(ref.position.x-pos.x,(ref.position.z-pos.z)*.58);
@@ -102,6 +111,9 @@ export function paperStage(scene){
     for(const {group,kind,fold,plant,gestures,scaleY} of pieces){
       const ref=group.userData.foldAnchor||group;
       const open=openAnchors.has(ref);
+      // Closed cards already have their final layer transforms. Keep testing
+      // their anchor above so moving actors and camera changes can wake them.
+      if(!open && !fold.target && fold.settled && fold.progress===0)continue;
       if(reduced)fold.snap(open?1:0);
       else {
         const delay=time===0 && open ? Math.min(.34,Math.hypot(ref.position.x-pos.x,(ref.position.z-pos.z)*.58)*.045) : 0;
@@ -182,7 +194,7 @@ export function paperStage(scene){
   function previewGestures(time){
     for(const {gestures} of pieces)if(gestures)gestures(time);
   }
-  return {add,update,openingWave,previewGestures,sightBlocked,setOverview,forEachPiece:fn=>pieces.forEach(fn)};
+  return {add,forChapter,update,openingWave,previewGestures,sightBlocked,setOverview,forEachPiece:fn=>pieces.forEach(fn)};
 }
 
 export function plant(stage,assets,materials,name,x,z,size,angle){

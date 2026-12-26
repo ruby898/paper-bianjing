@@ -1,14 +1,19 @@
+import {Box3,Vector3} from 'three';
 import {CONFIG} from './paper/core/config.js';
 
 // Coordinates multi-segment scroll roaming. The opening chapter stays self-contained;
 // when the next segment loads, its bounds, clearance, ground height and road guidance
 // splice onto the seam without resetting actors or camera.
-export function createScrollWorld({seamX,paper,basePath,loadNext,loaders,onError=null}){
+export function createScrollWorld({seamX,paper,basePath,firstRoot,loadNext,loaders,onError=null}){
   const radius=CONFIG.player.radius;
   const scrollPaper={...paper};
   const bounds={...basePath.bounds};
-  const segments=[{left:paper.left,right:paper.right,path:basePath}];
-  const updaters=[];
+  function segment(left,right,path,root,update){
+    // Include overhanging roofs and the mirrored silhouettes below the page.
+    const volume=new Box3(new Vector3(left-5,-10,paper.top-5),new Vector3(right+5,10,paper.bottom+5));
+    return {left,right,path,root,update,volume,active:true};
+  }
+  const segments=[segment(paper.left,paper.right,basePath,firstRoot)];
   const queue=loaders ? [...loaders] : (loadNext ? [loadNext] : []);
   let nextIdx=0;
   let loading=null;
@@ -100,12 +105,11 @@ export function createScrollWorld({seamX,paper,basePath,loadNext,loaders,onError
     },
   };
 
-  function attachSegment({left,right,path:segPath,update}){
+  function attachSegment({left,right,path:segPath,chapter,update}){
     const segRight=right ?? scrollPaper.left;
-    segments.push({left,right:segRight,path:segPath});
+    segments.push(segment(left,segRight,segPath,chapter,update));
     scrollPaper.left=Math.min(scrollPaper.left,left);
     bounds.left=scrollPaper.left;
-    if(update)updaters.push(update);
     loaded=true;
   }
 
@@ -132,14 +136,25 @@ export function createScrollWorld({seamX,paper,basePath,loadNext,loaders,onError
     return loading;
   }
 
+  // Keep a generous shadow/animation apron. For wide screens and camera
+  // changes the live and destination frusta can extend it in either direction.
+  function setView(x,{overview,margin=0,inFrame}){
+    const reach=45+margin;
+    for(const seg of segments){
+      seg.active=overview || (x>=seg.left-reach && x<=seg.right+reach) || !!inFrame?.(seg.volume);
+      if(seg.root)seg.root.visible=seg.active;
+    }
+  }
+
   function update(dt,motionTime,playerPos){
-    for(const fn of updaters)fn(dt,motionTime,playerPos);
+    for(const seg of segments)if(seg.active)seg.update?.(dt,motionTime,playerPos);
   }
 
   return {
     paper:scrollPaper,
     path,
     chapterAt:x=>segments.indexOf(segmentAt(x)),
+    setView,
     attachSegment,
     ensureLoaded,
     update,

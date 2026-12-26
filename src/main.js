@@ -7,6 +7,7 @@ import { state } from './paper/core/state.js';
 import { createRenderer } from './paper/render/renderer.js';
 import { createLights } from './paper/render/lights.js';
 import { createMaterials } from './paper/render/materials.js';
+import { Chapter,prunePropShadows } from './paper/render/chapter.js';
 import { createPost } from './paper/render/post.js';
 import { createFollowCamera } from './paper/camera/follow.js';
 import { createControls } from './paper/player/controls.js';
@@ -51,9 +52,11 @@ async function start(){
   const quality=state.quality=pickQuality();
   const {renderer,setSize}=createRenderer({canvas,quality});
   const scene=new T.Scene();
-  const scenery=new T.Group();
-  scenery.name='world';
-  scene.add(scenery);
+  const world=new T.Group();
+  world.name='world';
+  scene.add(world);
+  const scenery=new Chapter();
+  world.add(scenery);
   const stage=paperStage(scenery);
   const follow=createFollowCamera({world:stage});
   const {camera}=follow;
@@ -80,12 +83,30 @@ async function start(){
   const yard=placeYard(stage,gltf.scene,materials,countryStock);
   const west=crossroads(stage,gltf.scene,materials,scenery,village,countryStock);
   const procession=caravan(gltf.scene,materials,stage,countryStock);
+  procession.root.name='life_animals';
+  scenery.add(procession.root);
   let note=null;
+  function prepareChapter(chapter){
+    if(review)return;
+    prunePropShadows(chapter);
+    if(renderer.extensions.has('WEBGL_multi_draw'))chapter.batchPaper(materials);
+  }
+  prepareChapter(scenery);
+  async function mountChapter(mount,assets={}){
+    const chapter=new Chapter();
+    const seg=await mount({scene,scenery:chapter,stage:stage.forChapter(chapter),
+      materials,sharedAssets:gltf.scene,...assets});
+    prepareChapter(chapter);
+    world.add(chapter);
+    note?.addPoints(seg.points);
+    return {...seg,chapter};
+  }
   let loadWarnTimer=0;
   const scroll=createScrollWorld({
     seamX:paper.left,
     paper,
     basePath:path,
+    firstRoot:scenery,
     onError(){
       if(document.querySelector('#opening'))return;
       hint.textContent='网络波动，稍后自动续载画卷…';
@@ -96,18 +117,14 @@ async function start(){
     loaders:[
       async()=>{
         const {mountWharf}=await import('./scenes/02-wharf/index.js');
-        const seg=await mountWharf({scene,scenery,materials,stage,sharedAssets:gltf.scene,openLeft:true});
-        note?.addPoints(seg.points);
-        return seg;
+        return mountChapter(mountWharf,{openLeft:true});
       },
       async()=>{
         const [{mountRainbowBridge},townsfolkGltf]=await Promise.all([
           import('./scenes/03-rainbow-bridge/index.js'),
           getTownsfolk(),
         ]);
-        const seg=await mountRainbowBridge({scene,scenery,materials,stage,sharedAssets:gltf.scene,townsfolkAssets:townsfolkGltf.scene,openLeft:true});
-        note?.addPoints(seg.points);
-        return seg;
+        return mountChapter(mountRainbowBridge,{townsfolkAssets:townsfolkGltf.scene,openLeft:true});
       },
       async()=>{
         const [{mountRiversideMarket},townsfolkGltf,vehiclesGltf,treesGltf]=await Promise.all([
@@ -116,9 +133,7 @@ async function start(){
           getVehicles(),
           getTrees(),
         ]);
-        const seg=await mountRiversideMarket({scene,scenery,materials,stage,sharedAssets:gltf.scene,townsfolkAssets:townsfolkGltf.scene,vehiclesAssets:vehiclesGltf.scene,treeAssets:treesGltf.scene,openLeft:true});
-        note?.addPoints(seg.points);
-        return seg;
+        return mountChapter(mountRiversideMarket,{townsfolkAssets:townsfolkGltf.scene,vehiclesAssets:vehiclesGltf.scene,treeAssets:treesGltf.scene,openLeft:true});
       },
       async()=>{
         const [{mountCityGate},townsfolkGltf,vehiclesGltf,treesGltf]=await Promise.all([
@@ -127,9 +142,7 @@ async function start(){
           getVehicles(),
           getTrees(),
         ]);
-        const seg=await mountCityGate({scene,scenery,materials,stage,sharedAssets:gltf.scene,townsfolkAssets:townsfolkGltf.scene,vehiclesAssets:vehiclesGltf.scene,treeAssets:treesGltf.scene,openLeft:true});
-        note?.addPoints(seg.points);
-        return seg;
+        return mountChapter(mountCityGate,{townsfolkAssets:townsfolkGltf.scene,vehiclesAssets:vehiclesGltf.scene,treeAssets:treesGltf.scene,openLeft:true});
       },
       async()=>{
         const [{mountCityStreet},townsfolkGltf,vehiclesGltf,treesGltf]=await Promise.all([
@@ -138,9 +151,7 @@ async function start(){
           getVehicles(),
           getTrees(),
         ]);
-        const seg=await mountCityStreet({scene,scenery,materials,stage,sharedAssets:gltf.scene,townsfolkAssets:townsfolkGltf.scene,vehiclesAssets:vehiclesGltf.scene,treeAssets:treesGltf.scene});
-        note?.addPoints(seg.points);
-        return seg;
+        return mountChapter(mountCityStreet,{townsfolkAssets:townsfolkGltf.scene,vehiclesAssets:vehiclesGltf.scene,treeAssets:treesGltf.scene});
       },
     ],
   });
@@ -172,23 +183,28 @@ async function start(){
     if(!hit)return;
     player.teleport(hit.x,hit.z);
     view.closeOverview(1.28);
+    scroll.setView(player.position.x,view);
     stage.setOverview(false);
     follow.snap(player);
     view.update(0,player);
     stage.update(0,state.time,player,procession.root.children,reduced.matches,view.margin,view.inFrame);
   }
   view=scrollCamera(canvas,follow,controls,audio,reduced,bridgeDip,scrollFrame,porchDip,jumpFromOverview);
-  procession.root.name='life_animals';
-  scene.add(procession.root);
   note=sceneNotes({canvas,panel:document.querySelector('#scene-note'),scene,camera,player,procession,inn,yard,points:west.points,view,controls});
   let motionTime=0;
+  let notePainted=false;
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w || !h)return;
     setSize(w,h);
     follow.setAspect(w/h);
     post.setSize(w,h);
-    if(note.open)view.update(0,player);
+    notePainted=false;
+    if(note.open){
+      view.update(0,player);
+      scroll.setView(player.position.x,view);
+      lights.update(0,player,camera);
+    }
   }
   window.addEventListener('resize',resize);
   resize();
@@ -293,6 +309,7 @@ async function start(){
   function update(dt){
     if(note.open)return;
     const p=player.position;
+    scroll.setView(p.x,view);
     stage.setOverview(view.overview);
     if(!view.overview){
       state.time+=dt;
@@ -304,11 +321,13 @@ async function start(){
       Object.assign(state.listener,{x:p.x,z:p.z,rightX:e[0],rightZ:e[2]});
       if(!reduced.matches){
         motionTime+=dt;
-        village.update(motionTime);
-        west.update(dt,motionTime,player.position);
+        if(scenery.visible){
+          village.update(motionTime);
+          west.update(dt,motionTime,player.position);
+        }
         scroll.update(dt,motionTime,player.position);
       }
-      procession.update(dt,player.speed>.05);
+      if(scenery.visible)procession.update(dt,player.speed>.05);
       creek.time.value=motionTime;
       materials.update(dt);
     }
@@ -326,19 +345,29 @@ async function start(){
   let shadowTick=0;
   renderer.shadowMap.autoUpdate=false;
   renderer.shadowMap.needsUpdate=true;
+  function draw(dt,overview=false){
+    perfHud.beginFrame();
+    try{
+      for(const chapter of world.children)chapter.beginFrame(overview);
+      post.render(dt);
+    }finally{
+      for(const chapter of world.children)chapter.endFrame();
+    }
+    perfHud.sample();
+  }
   function render(dt){
-    if(dt===0){
+    if(note.open && notePainted)return;
+    notePainted=note.open;
+    if(dt===0 || note.open){
       renderer.shadowMap.needsUpdate=true;
-    }else if(!note.open){
+    }else{
       shadowTick++;
       const step=view.overview?4:(quality==='low'||player.speed<=.02)?2:1;
       if(shadowTick%step===0)renderer.shadowMap.needsUpdate=true;
     }
     post.enabled=!view.overview;
     post.setFocus(view.focus);
-    perfHud.beginFrame();
-    post.render(dt);
-    perfHud.sample();
+    draw(dt,view.overview);
   }
   if(opening){
     blank.visible=false;
@@ -347,16 +376,13 @@ async function start(){
     lights.update(0,player,camera);
     post.enabled=false;
     post.setFocus(view.focus);
-    perfHud.beginFrame();
-    post.render(0);
+    draw(0);
     await opening.play({scroll,stage,camera,player,view,render(dt,frame){
       renderer.shadowMap.needsUpdate=true;
       post.enabled=frame.depthOfField;
       post.setFocus(view.focus);
       lights.update(dt,player,camera);
-      perfHud.beginFrame();
-      post.render(dt);
-      perfHud.sample();
+      draw(dt);
     }});
     controls.resetInput();
     view.update(0,player);
@@ -411,6 +437,7 @@ async function start(){
     audio.dispose();
     post.dispose();
     lights.dispose();
+    for(const chapter of world.children)chapter.dispose();
     materials.dispose();
     renderer.dispose();
     window.removeEventListener('resize',resize);

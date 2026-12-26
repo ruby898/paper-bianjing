@@ -9,9 +9,8 @@ export function createPerfHud({ renderer, getMeta = () => '' } = {}) {
   }
 
   // A frame includes the shadow pass, scene and every post-processing quad.
-  const { info } = renderer;
-  const autoReset = info.autoReset;
-  info.autoReset = false;
+  const autoReset = renderer.info.autoReset;
+  renderer.info.autoReset = false;
 
   const el = document.createElement('aside');
   el.id = 'perf-hud';
@@ -76,10 +75,10 @@ export function createPerfHud({ renderer, getMeta = () => '' } = {}) {
   }
 
   return {
-    beginFrame() { info.reset(); },
+    beginFrame() { renderer.info.reset(); },
     sample,
     dispose() {
-      info.autoReset = autoReset;
+      renderer.info.autoReset = autoReset;
       el.remove();
     },
   };
